@@ -1,0 +1,52 @@
+{
+    "name": "fateboard-desktop",
+    "productName": "Fateboard",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Fateboard desktop app (Electron shell around the apps/web build)",
+    "author": "Fateboard",
+    "homepage": "https://www.fateboard.com",
+    "main": "dist/main/main.js",
+    "engines": {
+        "node": "26.13.0"
+    },
+    "scripts": {
+        "web:copy": "node scripts/copy-web.mjs",
+        "build": "node scripts/build.mjs",
+        "start": "npm run build && electron .",
+        "type-check": "tsc --noEmit",
+        "test": "vitest run",
+        "e2e": "playwright test",
+        "check": "npm run lint && npm run type-check && npm run format:check && npm run test:coverage",
+        "package": "npm run build && electron-builder --publish never",
+        "package:dir": "npm run build && electron-builder --dir --publish never",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "smoke:packaged": "node scripts/smoke-packaged.mjs",
+        "lint": "eslint . --max-warnings 0",
+        "test:coverage": "vitest run --coverage",
+        "electron:support": "node scripts/electron-support.mjs",
+        "audit": "npm audit --audit-level=high"
+    },
+    "devDependencies": {
+        "@electron/fuses": "2.1.3",
+        "@eslint/js": "10.0.1",
+        "@playwright/test": "1.65.0",
+        "@types/node": "26.6.6",
+        "@vitest/coverage-v8": "5.1.0",
+        "electron": "45.5.0",
+        "electron-builder": "26.18.0",
+        "esbuild": "0.28.2",
+        "eslint": "10.14.0",
+        "globals": "17.14.0",
+        "prettier": "3.9.10",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.72.1",
+        "vitest": "5.1.0"
+    },
+    "allowScripts": {
+        "esbuild@0.28.2": true,
+        "electron-winstaller": false,
+        "fsevents": false
+    }
+}

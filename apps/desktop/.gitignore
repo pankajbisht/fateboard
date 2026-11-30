@@ -1,0 +1,6 @@
+# Generated: compiled main process, copied web build, packaged installers, icon copied from the web build
+dist
+renderer
+release
+build/icon.png
+coverage

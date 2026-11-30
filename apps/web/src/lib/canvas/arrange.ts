@@ -23,8 +23,10 @@ export interface ArrangeCanvas {
 const isLocked = (o: unknown) => (o as Obj | null | undefined)?._locked === true;
 
 // fabric v6+ types are PascalCase ("ActiveSelection"), so compare with instanceof.
-export const isSelection = (o: unknown): boolean => o instanceof fabric.ActiveSelection;
-export const isGroup = (o: unknown): boolean => o instanceof fabric.Group && !isSelection(o);
+export const isSelection = (o: unknown): o is fabric.ActiveSelection =>
+    o instanceof fabric.ActiveSelection;
+export const isGroup = (o: unknown): o is fabric.Group =>
+    o instanceof fabric.Group && !isSelection(o);
 
 /** The Fabric flags a lock sets: no move, scale, rotate, skew, no handles. */
 const lockFlags = (locked: boolean) => ({

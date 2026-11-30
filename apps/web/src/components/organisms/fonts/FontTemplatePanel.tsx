@@ -169,7 +169,7 @@ function FontTemplateCard({
 /* Panel                                                              */
 /* ------------------------------------------------------------------ */
 export function FontTemplatePanel() {
-    const canvas = useStore((s: any) => s.canvas);
+    const canvas = useStore((s) => s.canvas);
 
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState<FontTemplateFilter>('All');

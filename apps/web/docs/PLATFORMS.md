@@ -272,6 +272,10 @@ save / reopen.
 
 ### Phase 3: desktop (Tauri 2)
 
+**Owner decision 2026-11-30: Electron first, Tauri 2 later** (DECISIONS.md Q14); this replaces the
+"Tauri first" rows in section 1 and 5 for desktop. Full plan (Electron phases D0–D8, Tauri switch criteria
+and migration, security, tests, releases, download page): [DESKTOP.md](DESKTOP.md).
+
 **Spike first (2–3 days, throwaway branch)**: run the current build in Tauri on macOS (WebKit) and Windows
 (WebView2), and Linux if Linux matters. Measure: 1500-object board frame time (same as the existing many-objects
 spec), video export (WebCodecs on WebKit `UNKNOWN - verify`, MediaRecorder fallback exists), paper.js boolean ops,

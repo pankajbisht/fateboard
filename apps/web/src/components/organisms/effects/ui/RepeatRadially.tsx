@@ -59,8 +59,8 @@ const num = (raw: string, fallback: number, min: number, max: number) => {
 };
 
 export const RepeatRadially = () => {
-    const canvas = useStore((s: any) => s.canvas);
-    const repeatRadially = useStore((s: any) => s.repeatRadially);
+    const canvas = useStore((s) => s.canvas);
+    const repeatRadially = useStore((s) => s.repeatRadially);
     const originX = useStore((s) => s.transform.originX);
     const originY = useStore((s) => s.transform.originY);
 

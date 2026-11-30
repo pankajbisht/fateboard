@@ -1,4 +1,5 @@
 import * as fabric from 'fabric';
+import type { CanvasEvent, CanvasObject, EventHandler, SliceGet, SliceSet } from './canvas/types';
 
 import { fateboardCanvasConfig } from '@/components/config/fateboard.config';
 import { canvasPxPerCss } from '@/lib/canvas/deepZoom';
@@ -31,13 +32,7 @@ const WHEEL_ZOOM_RATE = 0.0015;
 const PINCH_ZOOM_RATE = 0.01;
 const PINCH_DELTA_MAX = 50;
 
-type CanvasObject = any;
 type CanvasInstance = fabric.Canvas;
-type CanvasEvent = any;
-type SliceSet = (partial: any, replace?: boolean, action?: string) => void;
-type SliceGet = () => any;
-
-type EventHandler = (...args: any[]) => void;
 
 // interface EditingSession {
 //     canvas: CanvasInstance;
@@ -1026,7 +1021,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             };
 
             Object.entries(eventHandlers).forEach(([name, handler]) => {
-                canvas.on(name as any, handler as any);
+                canvas.on(name as keyof fabric.CanvasEvents, handler as (e: unknown) => void);
             });
 
             if (typeof document !== 'undefined' && !visibilityHandler) {
@@ -1058,7 +1053,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             if (!eventHandlers) return;
 
             Object.entries(eventHandlers).forEach(([name, handler]) => {
-                canvas.off(name as any, handler as any);
+                canvas.off(name as keyof fabric.CanvasEvents, handler as (e: unknown) => void);
             });
 
             eventHandlers = null;

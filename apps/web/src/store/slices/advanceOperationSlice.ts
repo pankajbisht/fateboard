@@ -1,5 +1,6 @@
 import { readLocalList, writeLocalList } from '@/lib/storage';
 import * as fabric from 'fabric';
+import type { SliceCreator } from '../types';
 import { nanoid } from 'nanoid';
 import {
     LIMITS,
@@ -15,6 +16,7 @@ import {
     type GridOptions,
     type PatternSource,
     type PatternTile,
+    isSavedPattern,
     type SavedPattern,
 } from '@/lib/patternRules';
 import {
@@ -53,15 +55,6 @@ const PATTERN_LIST = 'patterns'; // fateboard:patterns (BUG-036); was canvas.pat
 const LEGACY_PATTERN_KEYS = ['canvas.patterns.v1'];
 
 /* ---------------------------- pattern persistence --------------------------- */
-const isSavedPattern = (p: any): p is SavedPattern =>
-    !!p &&
-    typeof p.id === 'string' &&
-    typeof p.dataUrl === 'string' &&
-    p.dataUrl.startsWith('data:image/') &&
-    typeof p.width === 'number' &&
-    typeof p.height === 'number' &&
-    typeof p.multiplier === 'number';
-
 const loadPatterns = (): SavedPattern[] =>
     readLocalList(PATTERN_LIST, isSavedPattern, LEGACY_PATTERN_KEYS);
 
@@ -72,8 +65,8 @@ const persistPatterns = (list: SavedPattern[]) => {
 
 /* ---------------------------------- slice ---------------------------------- */
 export const advanceOperationSlice = (
-    set: (partial: any) => void,
-    get: () => any,
+    set: Parameters<SliceCreator<object>>[0],
+    get: Parameters<SliceCreator<object>>[1],
     _store?: unknown,
 ) => {
     const imageCache = new Map<string, Promise<HTMLImageElement>>();

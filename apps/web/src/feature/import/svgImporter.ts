@@ -16,23 +16,24 @@ export async function importSVG(canvas: fabric.Canvas, file: File) {
 
     try {
         const svgText = await file.text();
-        const result: any = await fabric.loadSVGFromString(svgText);
+        // the shape of the result changed between Fabric versions: array, object, or { objects }
+        const result: unknown = await fabric.loadSVGFromString(svgText);
 
         let objects: fabric.Object[] = [];
 
         // ✅ Case 1: Array
         if (Array.isArray(result)) {
-            objects = result;
+            objects = result as fabric.Object[];
         }
 
         // ✅ Case 2: Single Fabric object
-        else if (result?.type) {
-            objects = [result];
+        else if ((result as fabric.Object | null)?.type) {
+            objects = [result as fabric.Object];
         }
 
         // ✅ Case 3: { objects, options }
-        else if (result?.objects) {
-            objects = result.objects;
+        else if ((result as { objects?: fabric.Object[] } | null)?.objects) {
+            objects = (result as { objects: fabric.Object[] }).objects;
         }
 
         // Fabric leaves a hole for every element it cannot build

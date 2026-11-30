@@ -65,14 +65,14 @@ const ErrorText = ({ message }: { message: string | null }) =>
 
 /* ---------------------------------- panel ---------------------------------- */
 export const PathEffects = () => {
-    const canvas = useStore((s: any) => s.canvas);
-    const repeatGrid = useStore((s: any) => s.repeatGrid);
-    const createPattern = useStore((s: any) => s.createPattern);
-    const previewPatternTile = useStore((s: any) => s.previewPatternTile);
-    const applyPattern = useStore((s: any) => s.applyPattern);
-    const clearPattern = useStore((s: any) => s.clearPattern);
-    const deletePattern = useStore((s: any) => s.deletePattern);
-    const patterns = useStore((s: any) => s.patterns) as SavedPattern[];
+    const canvas = useStore((s) => s.canvas);
+    const repeatGrid = useStore((s) => s.repeatGrid);
+    const createPattern = useStore((s) => s.createPattern);
+    const previewPatternTile = useStore((s) => s.previewPatternTile);
+    const applyPattern = useStore((s) => s.applyPattern);
+    const clearPattern = useStore((s) => s.clearPattern);
+    const deletePattern = useStore((s) => s.deletePattern);
+    const patterns = useStore((s) => s.patterns) as SavedPattern[];
 
     const activeObjects = useActiveObjects(canvas);
     const multiple = activeObjects.length > 1;

@@ -1,9 +1,10 @@
 import * as fabricNS from 'fabric';
+import type { SliceCreator } from '../types';
 
 export type BackgroundStyle = 'none' | 'grid' | 'ruled' | 'dots' | 'isometric';
 
 type PatternFactoryCtx = {
-    get: () => any;
+    get: Parameters<SliceCreator<object>>[1];
 };
 
 type PatternFactory = (ctx: PatternFactoryCtx) => fabricNS.Pattern | null;

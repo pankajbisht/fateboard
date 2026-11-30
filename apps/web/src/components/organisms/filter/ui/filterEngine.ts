@@ -3,66 +3,24 @@
 import * as fabric from 'fabric';
 import { filters as F } from 'fabric';
 
-/* ======================================================
-   TYPES
-====================================================== */
+import type {
+    AnyFilter,
+    FilterImage,
+    FilterState,
+    MatrixName,
+    PresetKey,
+    SourceElement,
+} from './filterTypes';
 
-export type AnyFilter = F.BaseFilter<string, any>;
-
-export type NumericKey =
-    | 'exposure' // -1 → 1
-    | 'brightness' // -1 → 1
-    | 'contrast' // -1 → 1
-    | 'gamma' // 0.2 → 2.2 (1 = neutral)
-    | 'fade' // 0 → 1 (lifts blacks, matte look)
-    | 'opacity' // 0 → 1 (object opacity)
-    | 'saturation' // -1 → 1
-    | 'vibrance' // -1 → 1
-    | 'hue' // -1 → 1 (Fabric v6 range, 1 = 180deg)
-    | 'temperature' // -1 → 1 (cool → warm)
-    | 'tint' // -1 → 1 (green → magenta)
-    | 'sharpen' // 0 → 1
-    | 'blur' // 0 → 1
-    | 'noise' // 0 → 1
-    | 'pixelate' // 1 → 20 (1 = neutral)
-    | 'threshold' // 0 → 1 (0 = off, black/white cut-off)
-    | 'tintAmount' // 0 → 1 (color overlay strength)
-    | 'removeColorDistance'; // 0 → 1
-
-export type ToggleKey =
-    'grayscale' | 'sepia' | 'invert' | 'edge' | 'emboss' | 'duotone' | 'removeColor';
-
-export type ColorKey = 'duotoneShadow' | 'duotoneHighlight' | 'tintColor' | 'removeColorValue';
-
-export type MatrixName = 'vintage' | 'polaroid' | 'kodachrome' | 'technicolor' | 'brownie';
-
-export type PresetKey =
-    | 'none'
-    | 'vivid'
-    | 'dramatic'
-    | 'cinematic'
-    | 'noir'
-    | 'warm'
-    | 'cool'
-    | 'faded'
-    | 'matte'
-    | 'vintage'
-    | 'polaroid'
-    | 'kodachrome'
-    | 'technicolor'
-    | 'brownie'
-    | 'sunset'
-    | 'ocean'
-    | 'sharpPro';
-
-export type FilterState = Record<NumericKey, number> &
-    Record<ToggleKey, boolean> &
-    Record<ColorKey, string> & {
-        matrix: MatrixName | null;
-        matrixAmount: number; // 0 → 1
-        preset: PresetKey | null;
-        presetIntensity: number; // 0 → 1
-    };
+export type {
+    AnyFilter,
+    ColorKey,
+    FilterState,
+    MatrixName,
+    NumericKey,
+    PresetKey,
+    ToggleKey,
+} from './filterTypes';
 
 /* ======================================================
    DEFAULTS
@@ -327,13 +285,13 @@ export const PRESET_KEYS = Object.keys(FILTER_PRESETS) as PresetKey[];
 
 /** Full state for a preset at a given intensity (0 → 1). Numbers blend from neutral. */
 export function stateFromPreset(key: PresetKey, intensity = 1): FilterState {
-    const next: any = {
+    const next: Record<string, unknown> = {
         ...DEFAULT_FILTER_STATE,
         preset: key === 'none' ? null : key,
         presetIntensity: intensity,
     };
-    const values: any = FILTER_PRESETS[key].values;
-    const defaults: any = DEFAULT_FILTER_STATE;
+    const values = FILTER_PRESETS[key].values as Record<string, unknown>;
+    const defaults = DEFAULT_FILTER_STATE as unknown as Record<string, number>;
 
     for (const k of Object.keys(values)) {
         const v = values[k];
@@ -344,7 +302,7 @@ export function stateFromPreset(key: PresetKey, intensity = 1): FilterState {
         else if (typeof v === 'boolean') next[k] = v && intensity >= 0.5;
         else if (typeof v === 'string') next[k] = v; // colors
     }
-    return next as FilterState;
+    return next as unknown as FilterState;
 }
 
 /* ======================================================
@@ -355,21 +313,21 @@ export const isFabricImage = (o: unknown): o is fabric.FabricImage =>
     o instanceof fabric.FabricImage;
 
 export function getImageFilterState(img: fabric.FabricImage): FilterState {
-    const saved = (img as any).filterState as Partial<FilterState> | undefined;
+    const saved = (img as FilterImage).filterState;
     // an image that was never filtered keeps whatever opacity it already had
     return { ...DEFAULT_FILTER_STATE, opacity: img.opacity ?? 1, ...(saved ?? {}) };
 }
 
 export function applyStateToImage(img: fabric.FabricImage, state: FilterState) {
-    (img as any).filterState = state;
-    img.filters = buildFilters(state) as any;
+    (img as FilterImage).filterState = state;
+    img.filters = buildFilters(state);
     img.applyFilters();
     img.set({ opacity: state.opacity, dirty: true });
 }
 
 /** Temporarily show the untouched image (for "hold to compare"). Does not change saved state. */
 export function previewOriginal(img: fabric.FabricImage, showOriginal: boolean) {
-    img.filters = (showOriginal ? [] : buildFilters(getImageFilterState(img))) as any;
+    img.filters = showOriginal ? [] : buildFilters(getImageFilterState(img));
     img.applyFilters();
     img.set('dirty', true);
 }
@@ -381,7 +339,12 @@ export function previewOriginal(img: fabric.FabricImage, showOriginal: boolean) 
 const THUMB = 72;
 
 export function makeThumbSource(img: fabric.FabricImage): HTMLCanvasElement | null {
-    const el: any = (img as any).getOriginalElement?.() ?? (img as any)._originalElement;
+    // getOriginalElement: older Fabric builds; _originalElement: Fabric 7
+    const legacy = img as unknown as {
+        getOriginalElement?: () => SourceElement;
+        _originalElement?: SourceElement;
+    };
+    const el = legacy.getOriginalElement?.() ?? legacy._originalElement;
     if (!el) return null;
 
     const w = el.naturalWidth ?? el.videoWidth ?? el.width;
@@ -416,7 +379,7 @@ export async function renderPresetThumbs(
         if (isCancelled()) break;
         try {
             const t = new fabric.FabricImage(source);
-            t.filters = buildFilters(stateFromPreset(key, 1)) as any;
+            t.filters = buildFilters(stateFromPreset(key, 1));
             t.applyFilters();
 
             const out = document.createElement('canvas');

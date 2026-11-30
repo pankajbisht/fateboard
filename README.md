@@ -69,7 +69,7 @@ fate/                         git root
 │   │   ├── .nvmrc / .npmrc   Node version pin / npm settings
 │   │   ├── Dockerfile        self-hosting image (build context: apps/web)
 │   │   └── vite / vitest / playwright / eslint / tsconfig configs
-│   └── desktop/              placeholder for a future desktop app (README only)
+│   └── desktop/              Electron desktop app (own project; uses the web BUILD only, see its README)
 ├── packages/
 │   └── core/                 placeholder for future shared code (README only)
 └── deadcode/                 git-ignored: removed code + old backups, kept locally only (section 10)

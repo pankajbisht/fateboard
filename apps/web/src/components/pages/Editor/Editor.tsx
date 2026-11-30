@@ -49,8 +49,8 @@ export default function EditorPage({ onToolChange }: EditorPageProps = {}) {
 
     // The store is the single source of truth for the canvas size
     // (before: a second useState here that nothing else could see).
-    const selectedPreset = useStore((s: any) => s.selectedPreset) as CanvasPreset;
-    const setSelectedPreset = useStore((s: any) => s.setSelectedPreset);
+    const selectedPreset = useStore((s) => s.selectedPreset) as CanvasPreset;
+    const setSelectedPreset = useStore((s) => s.setSelectedPreset);
 
     // Settings > Freehand ON = whiteboard, OFF = design (DECISIONS Q3, BUG-015)
     const isWhiteboard = useBoardMode() === 'whiteboard';

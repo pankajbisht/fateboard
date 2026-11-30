@@ -8,7 +8,7 @@ Goal: production grade (no known bugs, docs, unit + E2E tests). Details live in 
 **Open Claude Code and run every command here, in `apps/web`.** The git root is two levels up (`fate/`) and only
 holds `apps/`, `packages/`, `.github/` (one separate CI/CD pipeline per app; the web one is `web-ci.yml` +
 `_web-*.yml`, every step runs in `apps/web`), `.gitignore`, the root README and the git-ignored `deadcode/`.
-`apps/desktop` and `packages/core` are empty placeholders. CI details: root README "CI/CD and deployment".
+`apps/desktop` is the separate Electron app (own project and `CLAUDE.md`; it copies this app's `dist/`, never its source, and nothing here may import Electron); `packages/core` is an empty placeholder. CI details: root README "CI/CD and deployment".
 
 ### Commands (from package.json)
 
@@ -19,7 +19,7 @@ holds `apps/`, `packages/`, `.github/` (one separate CI/CD pipeline per app; the
 | Build | `npm run build` | `prebuild` runs type-check, then `tsc -b && vite build`. Needs `VITE_SITE_URL` in `.env` (see `.env.example`); fails without it |
 | Build (no type-check) | `npm run build:no-check` | `vite build` only; CI uses `npm run build` |
 | Preview | `npm run preview` | serves `dist/` on 0.0.0.0 |
-| Lint | `npm run lint` | ESLint flat config; `--max-warnings 243` ratchet (only `any` warnings left, Q10): never raise it, lower it when you remove `any`s |
+| Lint | `npm run lint` | ESLint flat config; `--max-warnings 1` ratchet (Q10): the one warning left is the `any` in `SliceCreator` (`src/store/types.ts`); never raise it |
 | Format | `npm run format` / `npm run format:check` | Prettier, `src/**` |
 | Typecheck | `npm run type-check` | app + strict island (`tsconfig.strict.json`) + node + e2e configs, must be 0 errors |
 | All checks | `npm run check` | lint + type-check + format:check |
@@ -120,6 +120,7 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - [Agent workflow](docs/AGENT_WORKFLOW.md): skills `fate-task` / `fate-review` / `fate-refactor` / `fate-readiness` / `fate-new-slice` / `fate-seo` / `fate-perf` / `fate-ship` / `fate-character`, agents `fate-reviewer` / `fate-architect` / `fate-verifier` / `fate-debugger` / `fate-character-inspector`; hooks (guard, format + lint per edit, type-check + related tests at the end of a turn) and path-scoped rules in `.claude/`
 - [Agent guide](docs/AGENT_GUIDE.md): how to use every skill, agent, hook and built-in command, with example prompts
 - [Platforms](docs/PLATFORMS.md): plan for PWA, browser extension (WXT), desktop + mobile (Tauri 2), platform adapters, Claude / MCP; phases + working rules (section 12), owner questions Q14–Q18
+- [Desktop](docs/DESKTOP.md): Electron now, Tauri 2 later; Windows / macOS / Linux app plan (expands PLATFORMS Phase 3): phases D0–D8, security, performance budgets, tests, signed releases + updates, download page + version history, enterprise, agent flow
 - [Backend](docs/BACKEND.md): local-first backend plan (Supabase + Hono API: accounts, sync, sharing, AI proxy, remote MCP), data model, API, rules (section 12)
 - [Limitations](docs/LIMITATIONS.md): browser version vs a native C++ editor (canvas size, zoom, memory, colour, input, files), with this app's real limits
 - [Design](docs/DESIGN.md): brand tokens (colors from the logo), text styles, radius, contrast rules, dark mode, panel rules

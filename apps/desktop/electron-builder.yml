@@ -1,0 +1,45 @@
+# Packaging for Windows, macOS, Linux (apps/web/docs/DESKTOP.md §9). Unsigned for now: signing, notarization
+# and publishing are added in D5 with secrets in the protected "release" environment, never here.
+appId: com.fateboard.app
+productName: Fateboard
+copyright: Copyright © Fateboard
+directories:
+    output: release
+    buildResources: build
+files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - renderer/**/*
+    - package.json
+asar: true
+# Build-time locks on the Electron binary (DESKTOP.md §5.2). Tests read these values.
+electronFuses:
+    runAsNode: false
+    enableCookieEncryption: true
+    enableNodeOptionsEnvironmentVariable: false
+    enableNodeCliInspectArguments: false
+    enableEmbeddedAsarIntegrityValidation: true
+    onlyLoadAppFromAsar: true
+    grantFileProtocolExtraPrivileges: false
+    # Re-applies the ad-hoc macOS signature after the fuses change the binary; real signing (D5) runs later.
+    resetAdHocDarwinSignature: true
+win:
+    target: [nsis, msi]
+nsis:
+    oneClick: false
+    perMachine: false
+    allowToChangeInstallationDirectory: true
+mac:
+    category: public.app-category.graphics-design
+    target:
+        - target: dmg
+          arch: [universal]
+        - target: zip
+          arch: [universal]
+    hardenedRuntime: true
+    extendInfo:
+        NSMicrophoneUsageDescription: Fateboard uses the microphone only when you turn on sound-reactive symmetry animation.
+linux:
+    category: Graphics
+    target: [AppImage, deb, rpm]
+    maintainer: Fateboard

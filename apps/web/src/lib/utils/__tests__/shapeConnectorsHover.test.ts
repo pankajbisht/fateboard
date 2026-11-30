@@ -21,7 +21,7 @@ const fakeContext = () => ({
 function setup() {
     const contextTop = fakeContext();
     const canvas = Object.assign(createFakeCanvas(), { contextTop });
-    installConnectorBehavior(canvas, {} as never);
+    installConnectorBehavior(canvas as never, {});
     const shape = {
         customType: 'shape',
         canvas,

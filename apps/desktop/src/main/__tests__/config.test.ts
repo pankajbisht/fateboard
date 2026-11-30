@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const desktop = path.resolve(__dirname, '../../..');
+const read = (p: string) => readFileSync(path.join(desktop, p), 'utf8');
+
+describe('packaging config', () => {
+    const yml = read('electron-builder.yml');
+    const fuse = (name: string) =>
+        new RegExp(`^\\s+${name}:\\s*(true|false)\\s*$`, 'm').exec(yml)?.[1];
+
+    it('locks the Electron binary with fuses', () => {
+        expect(fuse('runAsNode')).toBe('false');
+        expect(fuse('enableNodeOptionsEnvironmentVariable')).toBe('false');
+        expect(fuse('enableNodeCliInspectArguments')).toBe('false');
+        expect(fuse('grantFileProtocolExtraPrivileges')).toBe('false');
+        expect(fuse('enableCookieEncryption')).toBe('true');
+        expect(fuse('enableEmbeddedAsarIntegrityValidation')).toBe('true');
+        expect(fuse('onlyLoadAppFromAsar')).toBe('true');
+        expect(yml).toMatch(/^asar: true$/m);
+    });
+
+    it('ships no source maps and no web source', () => {
+        expect(yml).toContain("'!dist/**/*.map'");
+        expect(yml).not.toMatch(/src\//);
+    });
+});
+
+describe('main process wiring', () => {
+    const main = read('src/main/main.ts');
+
+    it('uses the shared secure webPreferences and starts on the app origin', () => {
+        expect(main).toContain('webPreferences: { ...SECURE_WEB_PREFERENCES }');
+        expect(main).toContain('loadURL(APP_START_URL)');
+        expect(main).toContain('app.enableSandbox()');
+        expect(main).toContain('requestSingleInstanceLock()');
+        expect(main).toMatch(/app\.isPackaged && hasDebugSwitch\(/);
+        // user data is set before the single-instance lock (the lock lives in that folder)
+        expect(main.indexOf("app.setPath('userData'")).toBeGreaterThan(-1);
+        expect(main.indexOf("app.setPath('userData'")).toBeLessThan(
+            main.indexOf('requestSingleInstanceLock()'),
+        );
+        expect(main).not.toMatch(/loadFile|file:\/\/|http:\/\/localhost/);
+    });
+
+    it('recovers from page crashes and logs main-process errors', () => {
+        expect(main).toContain("'render-process-gone'");
+        expect(main).toContain('planReload(');
+        expect(main).toContain("process.on('uncaughtException'");
+        expect(main).toContain("process.on('unhandledRejection'");
+    });
+
+    it('creates windows only in main.ts', () => {
+        for (const file of [
+            'menu.ts',
+            'protocol.ts',
+            'security.ts',
+            'assets.ts',
+            'policy.ts',
+            'recovery.ts',
+        ]) {
+            expect(read(`src/main/${file}`)).not.toContain('new BrowserWindow');
+        }
+    });
+});

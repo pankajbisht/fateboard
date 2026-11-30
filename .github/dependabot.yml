@@ -23,6 +23,22 @@ updates:
       commit-message:
           prefix: chore(deps)
 
+    # Desktop: Electron gets its own PRs (security releases must not wait in a group); dev tools grouped.
+    - package-ecosystem: npm
+      directory: /apps/desktop
+      schedule:
+          interval: weekly
+          day: monday
+      versioning-strategy: increase
+      open-pull-requests-limit: 10
+      groups:
+          dev-tooling:
+              dependency-type: development
+              update-types: [minor, patch]
+              exclude-patterns: [electron]
+      commit-message:
+          prefix: chore(deps-desktop)
+
     - package-ecosystem: github-actions
       directory: /
       schedule:

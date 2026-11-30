@@ -142,9 +142,9 @@ export function ShapePanel({ closePanel }: { closePanel?: (type?: string) => voi
     const strokeWidth = useStore((s) => s.strokeWidth);
     const setStrokeWidth = useStore((s) => s.setStrokeWidth);
 
-    const activeConnector = useStore((s: any) => s.activeConnector);
-    const updateConnectorStyle = useStore((s: any) => s.updateConnectorStyle);
-    const normalizePathData = useStore((s: any) => s.normalizePathData);
+    const activeConnector = useStore((s) => s.activeConnector);
+    const updateConnectorStyle = useStore((s) => s.updateConnectorStyle);
+    const normalizePathData = useStore((s) => s.normalizePathData);
 
     const {
         shapesList,

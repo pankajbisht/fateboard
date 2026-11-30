@@ -1,3 +1,4 @@
+import type { SliceCreator } from '../types';
 /** A runnable command (keyboard shortcut / command palette entry). */
 export interface CommandEntry {
     id: string;
@@ -25,12 +26,19 @@ export interface CommandSlice {
     loadCommands: () => Promise<void>;
 }
 
+type SliceSet = Parameters<SliceCreator<CommandSlice>>[0];
+type SliceGet = Parameters<SliceCreator<CommandSlice>>[1];
+
 type ConfigCommand = {
     id: string;
-    handler: (ctx: { get: () => any; set: (partial: any) => void }) => unknown;
+    handler: (ctx: { get: SliceGet; set: SliceSet }) => unknown;
 };
 
-export const createCommandSlice = (set: any, get: any, _store?: unknown): CommandSlice => {
+export const createCommandSlice = (
+    set: SliceSet,
+    get: SliceGet,
+    _store?: unknown,
+): CommandSlice => {
     const build = (registry: ConfigCommand[]): CommandEntry[] =>
         registry.map((cmd) => ({
             ...(cmd as unknown as Record<string, unknown>),

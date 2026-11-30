@@ -9,17 +9,19 @@ import { BRAND } from '@/lib/theme';
 import { canvasPxPerCss, windowOf } from '@/lib/canvas/deepZoom';
 import * as fabric from 'fabric';
 
+import type { TextShapeGroup, TextShapeText } from './textShape.types';
+
 export interface ShapeTextEditorOptions {
     /** returns the fabric Textbox that lives inside the group */
-    getText: (group: any) => any;
+    getText: (group: TextShapeGroup) => TextShapeText | undefined;
     /** re-wrap the text and grow the shape if needed */
-    fit: (group: any) => void;
+    fit: (group: TextShapeGroup) => void;
     /** editing finished */
     onEnd?: (changed: boolean, reselect: boolean) => void;
 }
 
 interface Active {
-    group: any;
+    group: TextShapeGroup;
     ta: HTMLTextAreaElement;
     finish: (commit: boolean, reselect: boolean) => void;
 }
@@ -42,7 +44,11 @@ export function closeShapeTextEditor(commit = true): void {
     active?.finish(commit, false);
 }
 
-export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEditorOptions): void {
+export function openShapeTextEditor(
+    canvas: fabric.Canvas,
+    group: TextShapeGroup,
+    opts: ShapeTextEditorOptions,
+): void {
     const text = opts.getText(group);
     if (!canvas || !text) return;
 

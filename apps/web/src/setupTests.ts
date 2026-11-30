@@ -47,8 +47,8 @@ if (typeof window !== 'undefined') {
             rotate: vi.fn(),
             rect: vi.fn(),
             clip: vi.fn(),
-        } as any;
-    });
+        } as unknown as CanvasRenderingContext2D;
+    }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
     const fabric = await import('fabric');
     vi.spyOn(fabric.Canvas.prototype, 'requestRenderAll').mockImplementation(() => {});

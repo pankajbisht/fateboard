@@ -13,6 +13,7 @@ import {
     viewRect,
     type Rect,
 } from '@/lib/canvas/arrange';
+import type { FGroup, FObj, LayerCanvas } from './layers/types';
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Same slice pattern, same file, same action names as before.
@@ -46,15 +47,15 @@ export interface LayerItem {
     depth: number;
     isGroup: boolean;
     thumbRev: number;
-    object: any;
+    object: fabric.FabricObject;
 }
 
 export interface LayerSlice {
     layers: LayerItem[];
     selectedLayerIds: LayerId[];
-    clipboard: any | null;
-    setLayers: (layers: any[]) => void;
-    addLayer: (shape: any, shapeType: string) => void;
+    clipboard: fabric.FabricObject | null;
+    setLayers: (layers: LayerItem[]) => void;
+    addLayer: (shape: fabric.FabricObject, shapeType: string) => void;
     renameLayer: (id: LayerId, name: string) => void;
     removeLayer: (id?: LayerId) => void;
     toggleVisibility: (id: LayerId) => void;
@@ -104,7 +105,7 @@ export interface LayerSlice {
     // new
     syncLayers: () => void;
     syncSelection: () => void;
-    bindLayerEvents: (canvas?: any) => () => void;
+    bindLayerEvents: (canvas?: fabric.Canvas) => () => void;
     handleLayerKeyDown: (e: KeyboardEvent) => boolean;
     selectLayer: (id: LayerId, mode?: SelectMode) => void;
     soloLayer: (id: LayerId) => void;
@@ -119,8 +120,6 @@ export interface LayerSlice {
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
-type FObj = any;
-
 /** Pass to clone()/toObject() so id, name and lock survive. */
 export const LAYER_PROPS = ['id', 'name', '_locked'];
 
@@ -130,8 +129,8 @@ let pasteCount = 0;
 let anchorId: LayerId | null = null;
 const makeId = () => `l_${Date.now().toString(36)}_${(idCounter++).toString(36)}`;
 
-const typeOf = (o: any) => String(o?.type ?? 'object').toLowerCase();
-const same = (a: any, b: any) => String(a) === String(b);
+const typeOf = (o?: { type?: string }) => String(o?.type ?? 'object').toLowerCase();
+const same = (a: unknown, b: unknown) => String(a) === String(b);
 
 /** Guides, rulers, node handles etc. stay out of the panel. Tweak to match your helpers. */
 const isLayerObject = (o: FObj) => !(o.excludeFromLayers || o.excludeFromExport || o.isHelper);
@@ -156,7 +155,7 @@ const labelOf = (o: FObj) => LABELS[typeOf(o)] ?? 'Layer';
 
 /** Padlock badge drawn on the canvas (replaces the old text-object icon, which leaked into
  *  exports, undo history and the z-order). Called from the after:render listener. */
-function drawLockBadges(canvas: FObj, ctx: CanvasRenderingContext2D) {
+function drawLockBadges(canvas: fabric.Canvas, ctx: CanvasRenderingContext2D) {
     const vpt = canvas.viewportTransform;
     canvas.getObjects().forEach((o: FObj) => {
         if (!o._locked || o.visible === false || !o.aCoords) return;
@@ -179,7 +178,7 @@ function drawLockBadges(canvas: FObj, ctx: CanvasRenderingContext2D) {
     });
 }
 
-function buildLayers(canvas: FObj): LayerItem[] {
+function buildLayers(canvas: fabric.Canvas): LayerItem[] {
     const counters = new Map<string, number>();
     const learn = (list: FObj[]) =>
         list.forEach((o) => {
@@ -226,7 +225,7 @@ function buildLayers(canvas: FObj): LayerItem[] {
                 thumbRev: o.__thumbRev ?? 0,
                 object: o,
             });
-            if (group) walk(o.getObjects(), o.id, depth + 1);
+            if (group) walk((o as FGroup).getObjects(), (o as FObj).id, depth + 1);
         }
     };
     walk(canvas.getObjects(), null, 0);
@@ -239,7 +238,7 @@ interface Located {
     parent: FObj | null;
 }
 
-function locate(canvas: FObj, id: LayerId): Located | null {
+function locate(canvas: fabric.Canvas, id: LayerId): Located | null {
     const walk = (list: FObj[], top: FObj | null, parent: FObj | null): Located | null => {
         for (const o of list) {
             const t = top ?? o;
@@ -254,14 +253,14 @@ function locate(canvas: FObj, id: LayerId): Located | null {
     return walk(canvas.getObjects(), null, null);
 }
 
-function setSelection(canvas: FObj, objs: FObj[]) {
+function setSelection(canvas: fabric.Canvas, objs: FObj[]) {
     canvas.discardActiveObject();
     if (objs.length === 1) canvas.setActiveObject(objs[0]);
     else if (objs.length > 1) canvas.setActiveObject(new fabric.ActiveSelection(objs, { canvas }));
     canvas.requestRenderAll();
 }
 
-const sortByStack = (canvas: FObj, objs: FObj[]) => {
+const sortByStack = (canvas: fabric.Canvas, objs: FObj[]) => {
     const all = canvas.getObjects();
     return objs.filter((o) => all.includes(o)).sort((a, b) => all.indexOf(a) - all.indexOf(b));
 };
@@ -284,7 +283,7 @@ const COPY_PROPS = [...new Set([...LAYER_PROPS, ...CUSTOM_PROPS])];
  * Copies of the selected objects, each exactly on top of (and one layer above) its original;
  * `linked` keeps them in the original's link. The copies end up selected.
  */
-async function copyInPlace(canvas: FObj, linked: boolean): Promise<FObj[]> {
+async function copyInPlace(canvas: fabric.Canvas, linked: boolean): Promise<FObj[]> {
     const sources = sortByStack(canvas, canvas.getActiveObjects()) as FObj[];
     if (!sources.length) return [];
     canvas.discardActiveObject(); // absolute coordinates for objects of a multi-selection
@@ -306,13 +305,13 @@ async function copyInPlace(canvas: FObj, linked: boolean): Promise<FObj[]> {
     return copies;
 }
 
-function placeClone(canvas: FObj, clone: FObj, left: number, top: number) {
+function placeClone(canvas: fabric.Canvas, clone: FObj, left: number, top: number) {
     canvas.discardActiveObject();
     freshMeta(clone);
     clone.set({ left, top, evented: true });
     if (isSelection(clone)) {
         clone.canvas = canvas;
-        clone.forEachObject((o: FObj) => canvas.add(o));
+        (clone as FGroup).forEachObject((o) => canvas.add(o));
         clone.setCoords();
     } else {
         canvas.add(clone);
@@ -343,14 +342,14 @@ const unionRect = (rs: Rect[]): Rect => {
 /* ───────────────────────────── slice ───────────────────────────── */
 
 export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) => {
-    const cv = () => (get() as any).canvas as FObj | null;
+    const cv = () => get().canvas as LayerCanvas | null;
     /** Calls your undo slice if it exists. Delete the body if undo already listens to canvas events. */
-    const commit = () => (get() as any).saveState?.();
+    const commit = () => get().saveState?.();
     const touch = (o: FObj) => {
         o.__thumbRev = (o.__thumbRev ?? 0) + 1;
         o.set('dirty', true);
     };
-    const refresh = (canvas: FObj) => {
+    const refresh = (canvas: fabric.Canvas) => {
         get().syncLayers();
         canvas.requestRenderAll();
     };
@@ -406,7 +405,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
          * Returns an unbind function.
          */
         bindLayerEvents: (target) => {
-            const canvas = target ?? cv();
+            const canvas: LayerCanvas | null = target ?? cv();
             if (!canvas) return () => {};
             canvas.__layerUnbind?.();
 
@@ -415,12 +414,13 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
                 cancelAnimationFrame(raf);
                 raf = requestAnimationFrame(() => get().syncLayers());
             };
-            const onModified = (e: any) => {
+            const onModified = (e: { target?: FObj }) => {
                 if (e?.target) e.target.__thumbRev = (e.target.__thumbRev ?? 0) + 1;
                 schedule();
             };
             const onSelection = () => get().syncSelection();
-            const onAfterRender = ({ ctx }: any) => drawLockBadges(canvas, ctx);
+            const onAfterRender = ({ ctx }: { ctx: CanvasRenderingContext2D }) =>
+                drawLockBadges(canvas, ctx);
 
             canvas.on('object:added', schedule);
             canvas.on('object:removed', schedule);
@@ -451,7 +451,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
             const el = e.target as HTMLElement | null;
             if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))
                 return false;
-            if (cv()?.getActiveObject()?.isEditing) return false;
+            if ((cv()?.getActiveObject() as FObj | undefined)?.isEditing) return false;
 
             const s = get();
             const mod = e.metaKey || e.ctrlKey;
@@ -484,11 +484,11 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
         /* ───── layers ───── */
 
-        addLayer: (shape: any, shapeType: string) => {
+        addLayer: (shape: FObj, shapeType: string) => {
             const canvas = cv();
             if (!canvas) return;
             if (shape.id === undefined || shape.id === null)
-                shape.id = shape.toObject?.().id || Date.now();
+                shape.id = (shape.toObject?.() as { id?: LayerId } | undefined)?.id || Date.now();
             if (!shape.name && shapeType) shape.name = shapeType;
             if (!canvas.getObjects().includes(shape)) canvas.add(shape);
             refresh(canvas);
@@ -549,7 +549,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
             if (!removable.length) return;
             canvas.discardActiveObject();
             removable.forEach(({ obj, parent }) =>
-                parent ? parent.remove(obj) : canvas.remove(obj),
+                parent ? (parent as FGroup).remove(obj) : canvas.remove(obj),
             );
             refresh(canvas);
             commit();
@@ -780,7 +780,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
             canvas.discardActiveObject(); // objects of a multi-selection return to scene coordinates
             const parts = groups.flatMap((g) => ungroupInto(canvas, g));
-            const others = selected.filter((o) => !groups.includes(o));
+            const others = selected.filter((o) => !groups.includes(o as FGroup));
             setSelection(canvas, sortByStack(canvas, [...parts, ...others]));
             refresh(canvas);
             commit();

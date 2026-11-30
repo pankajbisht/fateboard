@@ -94,8 +94,8 @@ export function CanvasBoard({
     mode?: CanvasMode;
     pageSize?: CanvasPreset | null;
 }) {
-    const freehand = useStore((s: any) => s.settings?.freehand);
-    const storePreset = useStore((s: any) => s.selectedPreset);
+    const freehand = useStore((s) => s.settings?.freehand);
+    const storePreset = useStore((s) => s.selectedPreset);
 
     // the Editor passes the mode; without it, follow Settings > Freehand (boolean)
     const resolved: CanvasMode = mode ?? (freehand ? 'whiteboard' : DEFAULT_MODE);
@@ -114,14 +114,14 @@ export default CanvasBoard;
 function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: CanvasPreset | null }) {
     const isWhiteboard = mode === 'whiteboard';
 
-    const canvas = useStore((s: any) => s.canvas);
-    const openMenu = useStore((s: any) => s.openMenu);
-    const selectedObject = useStore((s: any) => s.selectedObject);
-    const nodeMode = useStore((s: any) => s.nodeMode as boolean);
-    const nodePath = useStore((s: any) => s.activePath);
-    const userZoom = useStore((s: any) => (typeof s.zoom === 'number' ? s.zoom : 1));
-    const rulerUnit = useStore((s: any) => s.settings?.unit ?? 'px') as RulerUnit;
-    const setBoardMode = useStore((s: any) => s.setBoardMode);
+    const canvas = useStore((s) => s.canvas);
+    const openMenu = useStore((s) => s.openMenu);
+    const selectedObject = useStore((s) => s.selectedObject);
+    const nodeMode = useStore((s) => s.nodeMode as boolean);
+    const nodePath = useStore((s) => s.activePath);
+    const userZoom = useStore((s) => (typeof s.zoom === 'number' ? s.zoom : 1));
+    const rulerUnit = useStore((s) => s.settings?.unit ?? 'px') as RulerUnit;
+    const setBoardMode = useStore((s) => s.setBoardMode);
     const themeVersion = useThemeVersion();
 
     /* selection handles take the current brand color (on mount and on theme change) */
@@ -173,7 +173,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
             }
             c.requestRenderAll();
 
-            openMenu(e.clientX, e.clientY, contextMenuRegistry, target);
+            openMenu(e.clientX, e.clientY, contextMenuRegistry);
         };
         c.on('contextmenu', onContextMenu);
 
@@ -397,7 +397,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
     // right-clicks AROUND the canvas (Fabric handles the ones on it)
     const onOutsideContextMenu = (e: React.MouseEvent) => {
         e.preventDefault();
-        openMenu(e.clientX, e.clientY, contextMenuRegistry, null);
+        openMenu(e.clientX, e.clientY, contextMenuRegistry);
     };
 
     // Fabric v6 types are 'Textbox'

@@ -15,45 +15,31 @@
 import { BRAND } from '@/lib/theme';
 import * as fabric from 'fabric';
 
-export type ConnectorMode = 'simple' | 'elbow' | 'smooth';
-export type ArrowMode = 'none' | 'end' | 'both';
-export type PortName = 'top' | 'right' | 'bottom' | 'left';
+import type {
+    ArrowMode,
+    Attach,
+    Connector,
+    ConnectorData,
+    ConnectorHooks,
+    ConnectorMode,
+    ConnectorStylePatch,
+    Handle,
+    HandleRole,
+    Obj,
+    Port,
+    PortName,
+    Pt,
+} from './shapeConnectors.types';
 
-interface Pt {
-    x: number;
-    y: number;
-}
-
-interface Attach {
-    id: string;
-    port: PortName;
-}
-
-export interface ConnectorData {
-    mode: ConnectorMode;
-    start: Pt;
-    end: Pt;
-    from: Attach | null;
-    to: Attach | null;
-    /** simple mode: offset of the curve's midpoint from the straight midpoint */
-    bend: Pt | null;
-    arrow: ArrowMode;
-}
-
-export interface ConnectorStylePatch {
-    mode?: ConnectorMode;
-    arrow?: ArrowMode;
-    dashed?: boolean;
-    stroke?: string;
-    strokeWidth?: number;
-}
-
-export interface ConnectorHooks {
-    /** the selected connector changed (null = none) */
-    onActive?: (connector: any | null) => void;
-    /** something changed that should be saved (persist + undo state) */
-    onCommit?: () => void;
-}
+export type {
+    ArrowMode,
+    Connector,
+    ConnectorData,
+    ConnectorHooks,
+    ConnectorMode,
+    ConnectorStylePatch,
+    PortName,
+};
 
 const TRANSPARENT = 'rgba(0,0,0,0)';
 const PORTS: PortName[] = ['top', 'right', 'bottom', 'left'];
@@ -91,10 +77,12 @@ const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
 const n2 = (v: number) => +v.toFixed(2);
 const fmt = (p: Pt) => `${n2(p.x)} ${n2(p.y)}`;
 
-export const isConnector = (o: any) => o?.customType === 'connector';
-const isHandle = (o: any) => o?.customType === 'connector-handle';
+export const isConnector = (o: fabric.FabricObject | null | undefined): o is Connector =>
+    (o as Obj | undefined)?.customType === 'connector';
+const isHandle = (o: fabric.FabricObject | null | undefined): o is Handle =>
+    (o as Obj | undefined)?.customType === 'connector-handle';
 
-const connectable = (o: any) =>
+const connectable = (o: Obj | null | undefined): o is Obj =>
     !!o &&
     o.visible !== false &&
     !o.excludeFromExport &&
@@ -102,7 +90,7 @@ const connectable = (o: any) =>
     !isHandle(o) &&
     String(o.type).toLowerCase() !== 'activeselection';
 
-const ensureId = (o: any): string => {
+const ensureId = (o: Obj): string => {
     if (!o.shapeId) o.shapeId = uid();
     return o.shapeId;
 };
@@ -110,7 +98,7 @@ const ensureId = (o: any): string => {
 /* --------------------------------- ports ----------------------------------- */
 
 /** Port position (scene coords) + outward axis direction, honouring rotate/scale/groups. */
-function getPort(obj: any, port: PortName): { pt: Pt; dir: Pt } {
+function getPort(obj: fabric.FabricObject, port: PortName): { pt: Pt; dir: Pt } {
     const m = obj.calcTransformMatrix();
     const [lx, ly] = LOCAL[port];
     const p = fabric.util.transformPoint(new fabric.Point(lx * obj.width, ly * obj.height), m);
@@ -122,9 +110,9 @@ function getPort(obj: any, port: PortName): { pt: Pt; dir: Pt } {
     return { pt: { x: p.x, y: p.y }, dir };
 }
 
-function resolveEnd(canvas: any, fallback: Pt, attach: Attach | null) {
+function resolveEnd(canvas: fabric.StaticCanvas, fallback: Pt, attach: Attach | null) {
     if (attach) {
-        const o = canvas.getObjects().find((x: any) => x.shapeId === attach.id);
+        const o = canvas.getObjects().find((x) => (x as Obj).shapeId === attach.id);
         if (o) {
             const p = getPort(o, attach.port);
             return { pt: p.pt, dir: p.dir as Pt | null, attach };
@@ -267,7 +255,11 @@ export function head(tip: Pt, dir: Pt, size: number): string {
 }
 
 /** Re-resolves attached ends (writes them back into data) and returns the path string. */
-function buildPathString(canvas: any, data: ConnectorData, strokeWidth: number): string {
+function buildPathString(
+    canvas: fabric.StaticCanvas,
+    data: ConnectorData,
+    strokeWidth: number,
+): string {
     const S = resolveEnd(canvas, data.start, data.from);
     const E = resolveEnd(canvas, data.end, data.to);
 
@@ -301,7 +293,7 @@ function buildPathString(canvas: any, data: ConnectorData, strokeWidth: number):
 interface Hint {
     pt: Pt;
     on: boolean;
-    ref?: any;
+    ref?: Port;
 }
 
 const HOVER_LINE_WIDTH = 1.5;
@@ -311,10 +303,10 @@ const HOVER_CLEAR_MARGIN = 3;
 interface State {
     installed: boolean;
     hooks: ConnectorHooks;
-    active: any | null;
-    handles: any[];
+    active: Connector | null;
+    handles: Handle[];
     hints: Hint[];
-    hover: any | null;
+    hover: Obj | null;
     /** Where the hover outline was last painted on the top canvas. */
     hoverBox: { x: number; y: number; w: number; h: number } | null;
     busy: boolean;
@@ -323,7 +315,7 @@ interface State {
 
 const states = new WeakMap<object, State>();
 
-function stateOf(canvas: any): State {
+function stateOf(canvas: object): State {
     let s = states.get(canvas);
     if (!s) {
         s = {
@@ -344,7 +336,7 @@ function stateOf(canvas: any): State {
 
 /* -------------------------------- connector -------------------------------- */
 
-export function applyConnectorDefaults(conn: any) {
+export function applyConnectorDefaults(conn: Connector) {
     Object.assign(conn, {
         fill: TRANSPARENT,
         hasControls: false,
@@ -364,7 +356,7 @@ export function applyConnectorDefaults(conn: any) {
     });
 }
 
-export function updateConnector(conn: any, skipHandle?: any) {
+export function updateConnector(conn: Connector, skipHandle?: Handle) {
     const canvas = conn?.canvas;
     const data: ConnectorData | undefined = conn?.connectorData;
     if (!canvas || !data) return;
@@ -382,7 +374,7 @@ export function updateConnector(conn: any, skipHandle?: any) {
 }
 
 export function createConnector(
-    canvas: any,
+    canvas: fabric.Canvas,
     opts: {
         mode: ConnectorMode;
         start: Pt;
@@ -401,11 +393,11 @@ export function createConnector(
         arrow: 'end',
     };
 
-    const conn: any = new fabric.Path('M 0 0 L 1 1', {
+    const conn = new fabric.Path('M 0 0 L 1 1', {
         stroke: '#111827',
         strokeWidth: 2,
         fill: TRANSPARENT,
-    });
+    }) as Connector;
 
     Object.assign(conn, { shapeId: uid(), connectorData: data });
     applyConnectorDefaults(conn);
@@ -418,7 +410,7 @@ export function createConnector(
     return conn;
 }
 
-function bestPortPair(a: any, b: any): { from: Attach; to: Attach } {
+function bestPortPair(a: Obj, b: Obj): { from: Attach; to: Attach } {
     const pa = PORTS.map((name) => ({ name, ...getPort(a, name) }));
     const pb = PORTS.map((name) => ({ name, ...getPort(b, name) }));
     let best = { cost: Infinity, i: 0, j: 0 };
@@ -445,7 +437,7 @@ function bestPortPair(a: any, b: any): { from: Attach; to: Attach } {
  *  - 1 shape selected    -> starts attached to its right port
  *  - nothing selected    -> free connector in the middle of the viewport
  */
-export function addConnectorSmart(canvas: any, mode: ConnectorMode) {
+export function addConnectorSmart(canvas: fabric.Canvas, mode: ConnectorMode) {
     const targets = canvas.getActiveObjects().filter(connectable);
 
     if (targets.length >= 2) {
@@ -474,7 +466,7 @@ export function addConnectorSmart(canvas: any, mode: ConnectorMode) {
     });
 }
 
-export function applyConnectorStyle(conn: any, patch: ConnectorStylePatch) {
+export function applyConnectorStyle(conn: Connector, patch: ConnectorStylePatch) {
     const canvas = conn?.canvas;
     const data: ConnectorData | undefined = conn?.connectorData;
     if (!canvas || !data) return;
@@ -499,19 +491,19 @@ export function applyConnectorStyle(conn: any, patch: ConnectorStylePatch) {
 
 /* --------------------------------- handles --------------------------------- */
 
-function handlePoint(data: ConnectorData, role: string): Pt {
+function handlePoint(data: ConnectorData, role: HandleRole): Pt {
     if (role === 'start') return data.start;
     if (role === 'end') return data.end;
     const mid = { x: (data.start.x + data.end.x) / 2, y: (data.start.y + data.end.y) / 2 };
     return data.bend ? add(mid, data.bend) : mid;
 }
 
-function placeHandle(h: any, p: Pt) {
+function placeHandle(h: fabric.FabricObject, p: Pt) {
     h.setPositionByOrigin(new fabric.Point(p.x, p.y), 'center', 'center');
     h.setCoords();
 }
 
-function clearHandles(canvas: any) {
+function clearHandles(canvas: fabric.StaticCanvas) {
     const st = stateOf(canvas);
     const list = st.handles;
     st.handles = [];
@@ -523,14 +515,15 @@ function clearHandles(canvas: any) {
     }
 }
 
-function showHandles(canvas: any, conn: any) {
+function showHandles(canvas: fabric.StaticCanvas, conn: Connector) {
     clearHandles(canvas);
     const st = stateOf(canvas);
     const data: ConnectorData = conn.connectorData;
-    const roles = data.mode === 'simple' ? ['start', 'end', 'bend'] : ['start', 'end'];
+    const roles: HandleRole[] =
+        data.mode === 'simple' ? ['start', 'end', 'bend'] : ['start', 'end'];
 
     roles.forEach((role) => {
-        const h: any = new fabric.Circle({
+        const h = new fabric.Circle({
             radius: role === 'bend' ? 5 : 7,
             fill: role === 'bend' ? BRAND.primary : '#ffffff',
             stroke: BRAND.primary,
@@ -546,7 +539,7 @@ function showHandles(canvas: any, conn: any) {
             excludeFromExport: true,
             hoverCursor: 'move',
             moveCursor: 'move',
-        });
+        }) as Handle;
 
         Object.assign(h, { customType: 'connector-handle', __conn: conn, __role: role });
         placeHandle(h, handlePoint(data, role));
@@ -557,7 +550,7 @@ function showHandles(canvas: any, conn: any) {
     st.handles.forEach((h) => canvas.bringObjectToFront(h));
 }
 
-function syncHandles(canvas: any, conn: any, skip?: any) {
+function syncHandles(canvas: object, conn: Connector, skip?: Handle) {
     const st = stateOf(canvas);
     if (st.active !== conn) return;
     st.handles.forEach((h) => {
@@ -566,7 +559,7 @@ function syncHandles(canvas: any, conn: any, skip?: any) {
     });
 }
 
-function activate(canvas: any, conn: any) {
+function activate(canvas: fabric.StaticCanvas, conn: Connector) {
     const st = stateOf(canvas);
     if (st.active === conn) return;
     st.active = conn;
@@ -574,7 +567,7 @@ function activate(canvas: any, conn: any) {
     st.hooks.onActive?.(conn);
 }
 
-function deactivate(canvas: any) {
+function deactivate(canvas: fabric.StaticCanvas) {
     const st = stateOf(canvas);
     if (!st.active && !st.handles.length) return;
     st.active = null;
@@ -586,14 +579,14 @@ function deactivate(canvas: any) {
 
 /* ---------------------------------- snapping -------------------------------- */
 
-function findSnap(canvas: any, p: Pt): { pt: Pt; attach: Attach } | null {
+function findSnap(canvas: fabric.StaticCanvas, p: Pt): { pt: Pt; attach: Attach } | null {
     const st = stateOf(canvas);
     const z = canvas.getZoom() || 1;
     const R = SNAP_PX / z;
     const H = HINT_PX / z;
     const point = new fabric.Point(p.x, p.y);
 
-    let best: { o: any; port: any; dist: number } | null = null;
+    let best: { o: Obj; port: Port; dist: number } | null = null;
     const hints: Hint[] = [];
 
     for (const o of canvas.getObjects()) {
@@ -623,7 +616,7 @@ function findSnap(canvas: any, p: Pt): { pt: Pt; attach: Attach } | null {
         : null;
 }
 
-function onHandleMoving(canvas: any, h: any) {
+function onHandleMoving(canvas: fabric.StaticCanvas, h: Handle) {
     const conn = h.__conn;
     const data: ConnectorData | undefined = conn?.connectorData;
     if (!data) return;
@@ -706,14 +699,16 @@ function paintHover(
 
 /* --------------------------------- install --------------------------------- */
 
-function connectorsOf(canvas: any): any[] {
+function connectorsOf(canvas: fabric.StaticCanvas): Connector[] {
     return canvas.getObjects().filter(isConnector);
 }
 
-function refreshFor(canvas: any, target: any) {
+function refreshFor(canvas: fabric.StaticCanvas, target: fabric.FabricObject | undefined) {
     if (!target) return;
-    const objs: any[] =
-        String(target.type).toLowerCase() === 'activeselection' ? target.getObjects() : [target];
+    const objs: Obj[] =
+        String(target.type).toLowerCase() === 'activeselection'
+            ? (target as fabric.ActiveSelection).getObjects()
+            : [target];
     const ids = objs.map((o) => o.shapeId).filter(Boolean);
     if (!ids.length) return;
 
@@ -726,17 +721,17 @@ function refreshFor(canvas: any, target: any) {
     });
 }
 
-export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
+export function installConnectorBehavior(canvas: fabric.Canvas, hooks: ConnectorHooks) {
     const st = stateOf(canvas);
     if (st.installed) return;
     st.installed = true;
     st.hooks = hooks;
 
-    const hoverable = (o: any) =>
+    const hoverable = (o: Obj | undefined) =>
         !!o && !isHandle(o) && (o.customType === 'shape' || o.isTextShape || isConnector(o));
 
     // connectors that come back from JSON (load / undo) lose their runtime flags
-    canvas.on('object:added', (e: any) => {
+    canvas.on('object:added', (e) => {
         const t = e?.target;
         if (isConnector(t)) applyConnectorDefaults(t);
     });
@@ -750,7 +745,7 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
     canvas.on('selection:updated', syncSelection);
     canvas.on('selection:cleared', syncSelection);
 
-    const onTransform = (e: any) => {
+    const onTransform = (e: { target?: fabric.FabricObject }) => {
         const t = e?.target;
         if (isHandle(t)) {
             onHandleMoving(canvas, t);
@@ -761,7 +756,7 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
     canvas.on('object:moving', onTransform);
     canvas.on('object:scaling', onTransform);
     canvas.on('object:rotating', onTransform);
-    canvas.on('object:modified', (e: any) => {
+    canvas.on('object:modified', (e) => {
         if (!isHandle(e?.target)) refreshFor(canvas, e?.target);
     });
 
@@ -775,7 +770,7 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
     });
 
     // double-click the bend handle to straighten the connector again
-    canvas.on('mouse:dblclick', (e: any) => {
+    canvas.on('mouse:dblclick', (e) => {
         const t = e?.target;
         if (isHandle(t) && t.__role === 'bend' && t.__conn?.connectorData) {
             t.__conn.connectorData.bend = null;
@@ -784,8 +779,8 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
         }
     });
 
-    canvas.on('object:removed', (e: any) => {
-        const t = e?.target;
+    canvas.on('object:removed', (e) => {
+        const t: Obj | undefined = e?.target;
         if (!t) return;
 
         if (isHandle(t)) {
@@ -808,7 +803,7 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
     });
 
     // hover outline
-    canvas.on('mouse:over', (e: any) => {
+    canvas.on('mouse:over', (e) => {
         const t = e?.target;
         if (hoverable(t) && t !== canvas.getActiveObject()) {
             st.hover = t;
@@ -823,7 +818,7 @@ export function installConnectorBehavior(canvas: any, hooks: ConnectorHooks) {
     });
 
     // port dots while dragging an end + hover outline
-    canvas.on('after:render', (e: any) => {
+    canvas.on('after:render', (e) => {
         paintHover(canvas, st); // the hovered shape may have moved, been selected or removed
         if (!st.hints.length) return;
         const ctx: CanvasRenderingContext2D | undefined = e?.ctx ?? canvas.getContext?.();

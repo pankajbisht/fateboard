@@ -51,7 +51,6 @@ const LEGACY_CEILINGS: Record<string, number> = {
     '/src/components/organisms/effects/ui/TemplateGallery.tsx': 818,
     '/src/components/organisms/layer/LayersPanel.tsx': 791, // -23: key labels moved to layer/layerKeys.ts (2026-11-13)
     '/src/store/slices/createNotebookSlice.ts': 756,
-    '/src/store/slices/createBrushSlice.ts': 458, // was 502: symmetry copies moved to store/brushes/symmetryCopies.ts, preset key table replaced by isBrushId (2026-11-16)
     '/src/store/slices/advanceOperationSlice.ts': 726,
     '/src/animation/engine.ts': 647, // was 725: preset catalogue → animation/presets.ts, ambient presets → ambientPresets.ts (2026-11-26)
     '/src/store/slices/createShapeSlice.ts': 699,

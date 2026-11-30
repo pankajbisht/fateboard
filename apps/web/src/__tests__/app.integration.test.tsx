@@ -19,8 +19,8 @@ vi.mock('@/components/pages/Command/CommandPalette.tsx', () => ({
 // Lightweight Fabric mock to avoid pulling in native canvas implementation
 vi.mock('fabric', () => {
     class Canvas {
-        node: any;
-        constructor(node: any) {
+        node: unknown;
+        constructor(node: unknown) {
             this.node = node;
         }
         toJSON() {

@@ -1,4 +1,5 @@
 import type { SliceCreator } from '../types';
+import type * as fabric from 'fabric';
 import { timed, timedAsync } from '@/lib/perf/perfMarks';
 import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
 import { createSnapshotAssets } from '@/lib/snapshotAssets';
@@ -22,9 +23,14 @@ export interface UndoRedoSlice {
     initHistory: () => void;
     pauseHistory: () => void;
     resumeHistory: () => void;
-    registerHistoryEvents: (canvas: any) => void;
-    unregisterHistoryEvents: (canvas: any) => void;
+    registerHistoryEvents: (canvas: fabric.Canvas) => void;
+    unregisterHistoryEvents: (canvas: fabric.Canvas) => void;
 }
+
+/** Object events: the target, plus the app's helper flags the history ignores. */
+type HistoryEvent = {
+    target?: fabric.FabricObject & { _isHelper?: boolean };
+};
 
 type HistoryCanvas = Parameters<typeof serializeCanvas>[0] & {
     loadFromJSON: (json: string | Record<string, unknown>) => Promise<unknown>;
@@ -78,7 +84,7 @@ type PageState = {
  */
 export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let handlers: Record<string, (e?: any) => void> | null = null;
+    let handlers: Record<string, (e?: HistoryEvent) => void> | null = null;
     /** Parked history of the pages that are not shown. */
     const pageStacks = new Map<string, { undo: string[]; redo: string[] }>();
     const peers = () => get() as unknown as UndoRedoSlice & Peers;
@@ -353,7 +359,7 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
 
         registerHistoryEvents: (canvas) => {
             if (handlers) peers().unregisterHistoryEvents(canvas);
-            const onChange = (e: any) => {
+            const onChange = (e?: HistoryEvent) => {
                 const o = e?.target;
                 // ignore UI helpers (node anchors, connector lines, guides...)
                 if (!o || o.excludeFromExport || o._isHelper) return;
@@ -361,7 +367,7 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
             };
             // a modified object may not be the selection (node tool commit, programmatic changes):
             // its linked clones follow it before the step is recorded
-            const onModified = (e: any) => {
+            const onModified = (e?: HistoryEvent) => {
                 const o = e?.target;
                 const { _isRestoring, isPageSwitching } = peers();
                 if (o && !o.excludeFromExport && !_isRestoring && !isPageSwitching)
@@ -374,12 +380,16 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
                 'object:modified': onModified,
                 'text:editing:exited': () => get().saveState(),
             };
-            Object.entries(handlers).forEach(([name, fn]) => canvas.on(name, fn));
+            Object.entries(handlers).forEach(([name, fn]) =>
+                canvas.on(name as keyof fabric.CanvasEvents, fn as (e: unknown) => void),
+            );
         },
 
         unregisterHistoryEvents: (canvas) => {
             if (!handlers) return;
-            Object.entries(handlers).forEach(([name, fn]) => canvas.off(name, fn));
+            Object.entries(handlers).forEach(([name, fn]) =>
+                canvas.off(name as keyof fabric.CanvasEvents, fn as (e: unknown) => void),
+            );
             handlers = null;
             cancelTimer();
         },

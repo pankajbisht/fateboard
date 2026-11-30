@@ -1,0 +1,108 @@
+{
+    "$schema": "https://json.schemastore.org/claude-code-settings.json",
+    "permissions": {
+        "allow": [
+            "Bash(npm run check)",
+            "Bash(npm run type-check)",
+            "Bash(npm run format)",
+            "Bash(npm run format:check)",
+            "Bash(npx eslint *)",
+            "Bash(npm run electron:support)",
+            "Bash(npm run audit)",
+            "Bash(npm run test:coverage)",
+            "Bash(npm run lint)",
+            "Bash(npm test)",
+            "Bash(npm test *)",
+            "Bash(npm run build)",
+            "Bash(npm run web:copy)",
+            "Bash(npm run e2e)",
+            "Bash(npm run e2e *)",
+            "Bash(npm run package:dir)",
+            "Bash(npm run smoke:packaged)",
+            "Bash(npx vitest *)",
+            "Bash(npx playwright test *)",
+            "Bash(npx prettier *)",
+            "Bash(npx tsc *)",
+            "Bash(npx electron-fuses read *)",
+            "Bash(git status)",
+            "Bash(git status *)",
+            "Bash(git diff)",
+            "Bash(git diff *)",
+            "Bash(git log *)",
+            "Bash(git show *)",
+            "Bash(uptime)"
+        ],
+        "ask": [
+            "Bash(git push *)",
+            "Bash(git reset --hard *)",
+            "Bash(git clean *)",
+            "Bash(git checkout -- *)",
+            "Bash(npm install *)",
+            "Bash(npm uninstall *)",
+            "Bash(npm run package)",
+            "Edit(../../.github/**)",
+            "Edit(./.claude/settings.json)",
+            "Edit(./.claude/hooks/**)",
+            "Edit(./package.json)",
+            "Edit(./electron-builder.yml)",
+            "Edit(./vitest.config.ts)",
+            "Edit(./playwright.config.ts)",
+            "Edit(./tsconfig.json)",
+            "Edit(./eslint.config.mjs)"
+        ],
+        "deny": [
+            "Read(./.env)",
+            "Read(./.env.*)",
+            "Edit(./.env)",
+            "Edit(./.env.*)",
+            "Edit(./node_modules/**)",
+            "Edit(./dist/**)",
+            "Edit(./renderer/**)",
+            "Edit(./release/**)",
+            "Edit(./package-lock.json)",
+            "Edit(../web/src/**)",
+            "Bash(git push --force *)",
+            "Bash(git push -f *)",
+            "Bash(npm publish *)"
+        ]
+    },
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Edit|Write|MultiEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit.mjs\"",
+                        "timeout": 60,
+                        "statusMessage": "Formatting the edited file"
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.mjs\"",
+                        "timeout": 180,
+                        "statusMessage": "Type-check and related tests"
+                    }
+                ]
+            }
+        ]
+    }
+}
