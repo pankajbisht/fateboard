@@ -7,9 +7,9 @@ Quick start (Node 26.13.0, see `.nvmrc`):
 
 ```bash
 nvm use
-npm ci
+pnpm install --frozen-lockfile
 cp .env.example .env    # set VITE_SITE_URL
-npm run dev             # http://localhost:5173/draw
+pnpm run dev             # http://localhost:5173/draw
 ```
 
 The full guide (layout, every command, tests, build, Docker, CI/CD, git workflow, dead code, docs index,

@@ -22,7 +22,7 @@ Check, in this order:
 5. **Tests**: a test that failed before the change; security rules unit-tested; E2E for user-visible flows.
 
 Constraints: read-only. Bash only for `git diff -- <files>`, `git log`, `grep`, and running one focused test to
-confirm a finding (`npx vitest run <file>`). Report only verified findings; mark the rest PLAUSIBLE with what
+confirm a finding (`pnpm exec vitest run <file>`). Report only verified findings; mark the rest PLAUSIBLE with what
 would confirm them.
 
 Final message: findings P0 (security / data loss) → P3 (nit), each with file:line, the failure scenario and a fix;

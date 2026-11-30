@@ -43,8 +43,8 @@ Nothing public touched → say "no SEO impact" with the reason and stop.
 ## 3. Build and audit what crawlers get
 
 ```
-npx vitest run src/__tests__/seo.test.ts src/app/seo 2>&1 | grep -E "FAIL|×|Test Files|Tests "
-npm run build 2>&1 | grep -iE "error|built in"
+pnpm exec vitest run src/__tests__/seo.test.ts src/app/seo 2>&1 | grep -E "FAIL|×|Test Files|Tests "
+pnpm run build 2>&1 | grep -iE "error|built in"
 node .claude/skills/fate-seo/scripts/seo-audit.mjs | grep -E "ERROR|WARN|errors|pages,"
 ```
 
@@ -60,7 +60,7 @@ renders either way; the risk is a redirect hop and a canonical mismatch.
 ## 4. Browser checks (for route or head changes)
 
 ```
-npm run e2e -- e2e/seo.spec.ts e2e/a11y.spec.ts --reporter=line 2>&1 | grep -E "passed|failed|✘"
+pnpm run e2e -- e2e/seo.spec.ts e2e/a11y.spec.ts --reporter=line 2>&1 | grep -E "passed|failed|✘"
 ```
 
 A new public route also gets a line in `e2e/a11y.spec.ts` `ROUTES` and a direct-visit HTTP 200 assertion in

@@ -8,24 +8,24 @@ Goal: production grade (no known bugs, docs, unit + E2E tests). Details live in 
 **Open Claude Code and run every command here, in `apps/web`.** The git root is two levels up (`fate/`) and only
 holds `apps/`, `packages/`, `.github/` (one separate CI/CD pipeline per app; the web one is `web-ci.yml` +
 `_web-*.yml`, every step runs in `apps/web`), `.gitignore`, the root README and the git-ignored `deadcode/`.
-`apps/desktop` is the separate Electron app (own project and `CLAUDE.md`; it copies this app's `dist/`, never its source, and nothing here may import Electron); `packages/core` is an empty placeholder. CI details: root README "CI/CD and deployment".
+`apps/desktop` is the separate Electron app (own project and `CLAUDE.md`; it copies this app's `dist/`, never its source, and nothing here may import Electron); The repo is a pnpm workspace + Turborepo (root `package.json`, `pnpm-workspace.yaml`, `turbo.json`); `packages/core` (`@fateboard/core`) holds pure shared code (import e.g. `@fateboard/core/random`, never a web alias inside it; its purity test enforces this) and `packages/tsconfig` the compiler baselines this app extends. CI details: root README "CI/CD and deployment".
 
 ### Commands (from package.json)
 
 | Task | Command | Notes |
 |---|---|---|
-| Install | `npm ci` | Node 26.13.0 exactly (`.nvmrc`, `engines`, `engine-strict`); husky installs on `prepare`. All versions exact; never add `^`/`~` |
-| Dev | `npm run dev` | Vite dev server |
-| Build | `npm run build` | `prebuild` runs type-check, then `tsc -b && vite build`. Needs `VITE_SITE_URL` in `.env` (see `.env.example`); fails without it |
-| Build (no type-check) | `npm run build:no-check` | `vite build` only; CI uses `npm run build` |
-| Preview | `npm run preview` | serves `dist/` on 0.0.0.0 |
-| Lint | `npm run lint` | ESLint flat config; `--max-warnings 1` ratchet (Q10): the one warning left is the `any` in `SliceCreator` (`src/store/types.ts`); never raise it |
-| Format | `npm run format` / `npm run format:check` | Prettier, `src/**` |
-| Typecheck | `npm run type-check` | app + strict island (`tsconfig.strict.json`) + node + e2e configs, must be 0 errors |
-| All checks | `npm run check` | lint + type-check + format:check |
-| Unit tests | `npm run test:run` · `npm test` (watch) · `npm run test:changed` (only what uncommitted changes touch) | Vitest, files in parallel; jsdom by default, `// @vitest-environment node` for pure logic; CI shards it (docs/TESTING.md "Speed") |
-| Coverage | `npm run test:coverage` | HTML at `coverage/index.html`; `npm run report` = coverage + E2E (docs/TESTING.md "Health report") |
-| E2E | `npm run e2e` (report: `npm run e2e:report`) | Playwright 1.64.1, Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `npx playwright install chromium` |
+| Install | `pnpm install` **at the repo root** (CI: `--frozen-lockfile`) | pnpm workspace: one root `pnpm-lock.yaml`; Node 26.13.0 exactly (root `.nvmrc`, `engines`, `engineStrict`); husky installs on the root `prepare`. All versions exact; never add `^`/`~`. Shared tools (TypeScript, ESLint, Prettier, Vitest, Playwright, `@types/node`) are `catalog:`: bump them in the root `pnpm-workspace.yaml`, never here. Add a dependency: `pnpm add <pkg>` in `apps/web` |
+| Dev | `pnpm run dev` | Vite dev server |
+| Build | `pnpm run build` | `tsc -b && vite build` (pnpm runs no `pre*` scripts; the full `type-check` is its own gate). Needs `VITE_SITE_URL` in `.env` (see `.env.example`); fails without it |
+| Build (no type-check) | `pnpm run build:no-check` | `vite build` only; CI uses `pnpm run build` |
+| Preview | `pnpm run preview` | serves `dist/` on 0.0.0.0 |
+| Lint | `pnpm run lint` | ESLint flat config; `--max-warnings 1` ratchet (Q10): the one warning left is the `any` in `SliceCreator` (`src/store/types.ts`); never raise it |
+| Format | `pnpm run format` / `pnpm run format:check` | Prettier, `src/**` |
+| Typecheck | `pnpm run type-check` | app + strict island (`tsconfig.strict.json`) + node + e2e configs, must be 0 errors |
+| All checks | `pnpm run check` | lint + type-check + format:check |
+| Unit tests | `pnpm run test:run` = `pnpm test` (once) · `pnpm run test:watch` · `pnpm run test:changed` (only what uncommitted changes touch) | Vitest, files in parallel; jsdom by default, `// @vitest-environment node` for pure logic; CI shards it (docs/TESTING.md "Speed") |
+| Coverage | `pnpm run test:coverage` | HTML at `coverage/index.html`; `pnpm run report` = coverage + E2E (docs/TESTING.md "Health report") |
+| E2E | `pnpm run e2e` (report: `pnpm run e2e:report`) | Playwright 1.64.1, Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `pnpm exec playwright install chromium` |
 
 ## Folder map
 
@@ -61,8 +61,8 @@ Dead code was deleted in batch 1. Every file under `src/` is now reachable from 
 Area rules load by themselves when you touch those files (`.claude/rules/`: components + hooks, store, canvas,
 tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serialization, slice rules. Always:
 
-- Prettier: 4 spaces, single quotes, width 100, trailing commas. Run `npm run format` on touched files.
-- Dependencies: exact versions in this `package.json` (`npm install <pkg>` here); one `package-lock.json` here.
+- Prettier: 4 spaces, single quotes, width 100, trailing commas. Run `pnpm run format` on touched files.
+- Dependencies: exact versions in this `package.json` (`pnpm install <pkg>` here); one `pnpm-lock.yaml` here.
   Dead code goes to the git-ignored `../../deadcode/` (same path inside), never into the repo.
 - Import the store via `import { useStore } from '@store'`; aliases `@/`, `@components/`, `@lib/`, `@hooks/`.
 - One store: new slices go in `combinedSlice` (`src/store/index.ts`) **before** `createAnimationSlice`; keys unique
@@ -75,7 +75,7 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - Docs are large: read **sections**, not files (`grep -n '^## ' docs/X.md`, then Read with offset / limit). Bugs:
   `grep -n "BUG-0xx" docs/BUGS*.md` (open bugs in BUGS.md, fixed ones in BUGS_ARCHIVE.md). Never read DECISIONS.md
   or BUGS_ARCHIVE.md whole.
-- Print summaries, not logs: `npm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "`, the same for `check`,
+- Print summaries, not logs: `pnpm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "`, the same for `check`,
   `build`, `e2e` (`--reporter=line`); rerun only a failing file for its full message. Run E2E for the touched specs;
   the full suite only before a PR.
 - Subagents start cold and re-read context: use `fate-reviewer` / `fate-verifier` for multi-area or risky changes
@@ -99,9 +99,9 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - [ ] Root cause fixed; related issues listed, not silently fixed.
 - [ ] No file over its size ceiling (`fileBudget.test.ts`); new code in focused modules.
 - [ ] Failing test written first, now passing (unit/RTL and, for user flows, Playwright).
-- [ ] `npm run lint` (0 errors), `npm run type-check`, `npm run test:run`, `npm run build` all pass.
+- [ ] `pnpm run lint` (0 errors), `pnpm run type-check`, `pnpm run test:run`, `pnpm run build` all pass.
 - [ ] Matching `docs/` file updated; bug marked `fixed (<ref>)` and moved to `docs/BUGS_ARCHIVE.md`; decisions logged in `docs/DECISIONS.md`.
-- [ ] Manually checked in `npm run dev` for UI changes (state what you checked).
+- [ ] Manually checked in `pnpm run dev` for UI changes (state what you checked).
 - [ ] Final report lists files changed.
 
 ## Docs

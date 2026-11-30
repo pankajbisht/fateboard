@@ -2,9 +2,9 @@
 
 ## End-to-end tests (Playwright) — implemented 2026-11-07
 
-`npm run e2e` (report: `npm run e2e:report`). Config: `playwright.config.ts`; specs: `e2e/`.
+`pnpm run e2e` (report: `pnpm run e2e:report`). Config: `playwright.config.ts`; specs: `e2e/`.
 
-- **What runs:** a production-like bundle (`npm run build:e2e` = `vite build --mode e2e --outDir dist-e2e`) served by
+- **What runs:** a production-like bundle (`pnpm run build:e2e` = `vite build --mode e2e --outDir dist-e2e`) served by
   `vite preview` on port 4173. The only difference from production is the read-only `window.__fateboard` hook
   (`src/test/e2eHook.ts`, loaded from `templates/RootLayout.tsx` (editor routes; BUG-209 keeps site pages store-free) only when `import.meta.env.MODE === 'e2e'`; the production bundle has no
   reference to it, verified). Owner decision Q9.
@@ -14,7 +14,7 @@
   a console error or uncaught exception**. Helpers: `openPanel`, `openDockTab`, `addShape`, `clickEmptyCanvas`,
   `objects`, `selection`, `state`, `footer`, `footerView`, `textFloat`.
 - **Projects:** `desktop-chromium` (1440×900, all specs), `laptop-chromium` (1024×700, `layout.spec.ts`) and
-  `desktop-firefox` (1440×900, all specs; **CI only**, locally `E2E_FIREFOX=1` after `npx playwright install firefox`).
+  `desktop-firefox` (1440×900, all specs; **CI only**, locally `E2E_FIREFOX=1` after `pnpm exec playwright install firefox`).
   Firefox could not start inside the agent's sandbox, so its first results come from CI: **UNKNOWN - verify on the first CI run**.
 - **Known bugs** are `test.fail` in `e2e/known-bugs.spec.ts` (undo, ⌘B, Delete key): they pass while the bug exists and
   turn red when it is fixed; remove the marker with the fix.
@@ -91,9 +91,9 @@ a merge step that checks the whole result once.
 | Level            | Unit (Vitest)                                                                                          | E2E (Playwright)                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | One machine      | files in parallel (`forks` pool, one worker per core); tests inside a file run in order                | `fullyParallel`: every test on its own worker (local: half the cores; CI: 2)                     |
-| CI shards        | `Quality / Unit tests (shard n/3)`: `npm run test:shard -- --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
-| Merge            | `Quality / Unit tests (coverage)`: `npm run test:merge` fails on any shard's failed test and checks the coverage ratchet over all shards (a shard skips it: `vitest.config.ts`) | `Test / E2E report`: `playwright merge-reports` into one HTML report (artifact `playwright-report`) |
-| Local shortcuts  | `npm run test:changed` (only tests touched by uncommitted changes); `npx vitest run <path>`            | `npx playwright test <spec>`; `--workers=2` on a loaded machine                                  |
+| CI shards        | `Quality / Unit tests (shard n/3)`: `pnpm run test:shard -- --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
+| Merge            | `Quality / Unit tests (coverage)`: `pnpm run test:merge` fails on any shard's failed test and checks the coverage ratchet over all shards (a shard skips it: `vitest.config.ts`) | `Test / E2E report`: `playwright merge-reports` into one HTML report (artifact `playwright-report`) |
+| Local shortcuts  | `pnpm run test:changed` (only tests touched by uncommitted changes); `pnpm exec vitest run <path>`            | `pnpm exec playwright test <spec>`; `--workers=2` on a loaded machine                                  |
 
 To rebalance, change `shard` and `shard-total` together in `_web-quality.yml` / `_web-e2e.yml`. The E2E bundle is
 built in each shard: `build:e2e` takes about a second, less than an artifact round trip.
@@ -118,7 +118,7 @@ and got the job cancelled. Rules for a sweep:
   `src/character/__tests__/sweep.ts`), a different set for each, so every style, pose and angle is still drawn.
   `render.sweep.<body>.test.ts` keep the full pose × 15° geometry sweep on three bodies.
 - A deterministic solver (pair poses) is solved once per input for the whole file (a `Map`), not once per test.
-- Find the slow files with `npx vitest run --reporter=json --outputFile=<file>` and sort `testResults` by
+- Find the slow files with `pnpm exec vitest run --reporter=json --outputFile=<file>` and sort `testResults` by
   `endTime - startTime`.
 
 ## Guardrails
@@ -140,14 +140,14 @@ base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: doc
 - **How they were run:** the agent shell could not run Vitest (macOS `node_modules`, Linux shell, no network for
   Linux binaries). The tests were executed with a throwaway Node runner (TypeScript transpile + jsdom + a small
   `vitest` shim) and all passed except `app.integration.test.tsx`, which needs `vi.mock` hoisting. **Run
-  `npm run test:run` locally to confirm under real Vitest.**
+  `pnpm run test:run` locally to confirm under real Vitest.**
 - **Color task (after batch 1): 17 test files, 135 tests** (133 passed + 1 skipped under the agent runner; app
   integration still needs real Vitest). New: `src/store/slices/__tests__/paletteRouting.test.ts` (palette →
   target / selection / defaults, `toOpaqueHex`) and `src/components/molecules/__tests__/PaintTargetSwatch.test.tsx`.
-- `npm run type-check` now really checks (`tsc -p tsconfig.app.json` + `tsconfig.node.json`) and passes with 0 errors.
+- `pnpm run type-check` now really checks (`tsc -p tsconfig.app.json` + `tsconfig.node.json`) and passes with 0 errors.
 - Helpers: `createHarness([...sliceCreators], extraState)` runs slices without zustand/React;
   `createFakeCanvas(objects)` implements the canvas API slices use (events, JSON round-trip, z-order, size/VPT).
-- CI: `ci.yml` is the only entry point and wires reusable workflows (`workflow_call`, `_`-prefixed, one file per stage); shared setup in `.github/actions/setup-node-deps`. Check names read `<Stage> / <Job>`. In parallel: `Quality / Static analysis` and `Quality / Unit tests (shard n/3)` + `Quality / Unit tests (coverage)` (`_quality.yml`: guardrails, signatures + prod `npm audit`, format, lint, type-check; unit shards, then the merge checks the coverage ratchet; see "Speed"), `Test / E2E (<browser>, shard n/3)` + `Test / E2E report` (`_e2e.yml`: matrix chromium/firefox × 3 shards, one merged HTML report, each job installs and caches only its browser; the chromium shards also run `laptop-chromium`), `Build / Web bundle` (`_build-web.yml`) and `Build / Container image` (`_build-image.yml`, Buildx with GitHub Actions layer cache) → one `CI passed` check (keep this name: branch protection requires it) → `Deploy / GitHub Pages` (`_deploy.yml`, push to `main` only, `actions/deploy-pages`, `github-pages` environment). A `Detect changes` job skips E2E and the container image on docs-only PRs (every file under `docs/`, `.claude/` or `*.md`); `CI passed` accepts `skipped`. Rebalance E2E by changing `shard` + `shard-total` in `_e2e.yml`. Actions pinned by SHA; Dependabot weekly (`.github/dependabot.yml`).
+- CI: `ci.yml` is the only entry point and wires reusable workflows (`workflow_call`, `_`-prefixed, one file per stage); shared setup in `.github/actions/setup-node-deps`. Check names read `<Stage> / <Job>`. In parallel: `Quality / Static analysis` and `Quality / Unit tests (shard n/3)` + `Quality / Unit tests (coverage)` (`_quality.yml`: guardrails, signatures + prod `pnpm audit`, format, lint, type-check; unit shards, then the merge checks the coverage ratchet; see "Speed"), `Test / E2E (<browser>, shard n/3)` + `Test / E2E report` (`_e2e.yml`: matrix chromium/firefox × 3 shards, one merged HTML report, each job installs and caches only its browser; the chromium shards also run `laptop-chromium`), `Build / Web bundle` (`_build-web.yml`) and `Build / Container image` (`_build-image.yml`, Buildx with GitHub Actions layer cache) → one `CI passed` check (keep this name: branch protection requires it) → `Deploy / GitHub Pages` (`_deploy.yml`, push to `main` only, `actions/deploy-pages`, `github-pages` environment). A `Detect changes` job skips E2E and the container image on docs-only PRs (every file under `docs/`, `.claude/` or `*.md`); `CI passed` accepts `skipped`. Rebalance E2E by changing `shard` + `shard-total` in `_e2e.yml`. Actions pinned by SHA; Dependabot weekly (`.github/dependabot.yml`).
 
 ## Original state (before batch 1)
 
@@ -155,12 +155,12 @@ base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: doc
   `setupFiles: src/setupTests.ts`, `include: src/**/*.{test,spec}.{ts,tsx}`, coverage provider `v8`).
 - Existing tests (5 files): `src/__tests__/smoke.test.tsx`, `app.integration.test.tsx` (marketing → editor
   navigation with mocked pages and Fabric), `atoms/button.test.tsx`, `atoms/input.test.tsx`,
-  `store/brushSlice.test.ts`. Whether they pass today is **UNKNOWN - verify** (`npm run test:run`). The brush test
+  `store/brushSlice.test.ts`. Whether they pass today is **UNKNOWN - verify** (`pnpm run test:run`). The brush test
   asserts direct `freeDrawingBrush` writes and may be stale against the current `setBrush`.
 - `src/setupTests.ts` mocks `matchMedia` and replaces `HTMLCanvasElement.prototype.getContext` with a partial 2D stub,
   then spies on `fabric.Canvas.prototype.requestRenderAll`.
 - `test:coverage` uses `@vitest/coverage-v8` 5.1.0 (pinned with vitest); see Health report.
-- No E2E framework. CI runs `npm run test:run` after the build.
+- No E2E framework. CI runs `pnpm run test:run` after the build.
 
 ## Strategy
 
@@ -279,9 +279,9 @@ export const makeStore = () => create<any>()(combinedSlice as any);
 
 | Report                                                   | Command                                  | Open                                                                    |
 | -------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
-| Unit + component coverage (per area, per file, per line) | `npm run test:coverage`                  | `apps/web/coverage/index.html` (totals also in `coverage/coverage-summary.json`) |
-| End-to-end results (real browser, every user flow)       | `npm run e2e`, then `npm run e2e:report` | Playwright HTML report                                                  |
-| Both                                                     | `npm run report`                         | the two above                                                           |
+| Unit + component coverage (per area, per file, per line) | `pnpm run test:coverage`                  | `apps/web/coverage/index.html` (totals also in `coverage/coverage-summary.json`) |
+| End-to-end results (real browser, every user flow)       | `pnpm run e2e`, then `pnpm run e2e:report` | Playwright HTML report                                                  |
+| Both                                                     | `pnpm run report`                         | the two above                                                           |
 
 Coverage is measured on app code only (`src/**`, without tests and `src/test` helpers). It counts unit / component
 tests; the Playwright suite exercises flows on top of that (e.g. Export is 6 % in unit coverage but covered end to end).
@@ -346,8 +346,8 @@ Today CI enforces a **ratchet** at the current level (`vitest.config.ts` `covera
 ### Packages to install (dev)
 
 ```bash
-npm i -D @playwright/test @testing-library/user-event vitest-canvas-mock
-npx playwright install chromium
+pnpm add -D @playwright/test @testing-library/user-event vitest-canvas-mock
+pnpm exec playwright install chromium
 ```
 
 (Versions: latest compatible with Vitest 5 / Node 26. `.npmrc` pins them exactly.)
@@ -393,7 +393,7 @@ npx playwright install chromium
         retries: process.env.CI ? 2 : 0,
         use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry', acceptDownloads: true },
         webServer: {
-            command: 'npm run build:no-check && npm run preview -- --port 4173',
+            command: 'pnpm run build:no-check && pnpm run preview -- --port 4173',
             port: 4173,
             reuseExistingServer: !process.env.CI,
         },

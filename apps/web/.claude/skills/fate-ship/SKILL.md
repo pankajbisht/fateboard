@@ -82,9 +82,9 @@ push target (`origin/<branch>`). Ask once (AskUserQuestion: "Ship as planned" / 
 Summary output only:
 
 ```bash
-npm run check 2>&1 | grep -E "error|✖|problems|warning|Code style" | tail -5
-npm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "
-npm run build 2>&1 | grep -E "error|built in" | tail -3     # when src/, index.html, public/ or vite.config.ts changed
+pnpm run check 2>&1 | grep -E "error|✖|problems|warning|Code style" | tail -5
+pnpm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "
+pnpm run build 2>&1 | grep -E "error|built in" | tail -3     # when src/, index.html, public/ or vite.config.ts changed
 ```
 
 - Only Markdown outside `src/` changed → gates may be skipped; say so in the report.

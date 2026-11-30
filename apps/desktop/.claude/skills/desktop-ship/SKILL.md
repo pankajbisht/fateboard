@@ -9,8 +9,8 @@ The working tree may hold unrelated **web** changes. A desktop commit contains d
 
 ## 1. Gates (stop on failure)
 
-In `apps/desktop`: `npm run check` (lint, type-check, format, unit + coverage), `npm run build`, `npm run e2e`
-(needs `npm run web:copy`). Packaging changed: also `npm run package:dir` + `npm run smoke:packaged`.
+In `apps/desktop`: `pnpm run check` (lint, type-check, format, unit + coverage), `pnpm run build`, `pnpm run e2e`
+(needs `pnpm run web:copy`). Packaging changed: also `pnpm run package:dir` + `pnpm run smoke:packaged`.
 Report anything not verified. Never `--no-verify`.
 
 ## 2. Branch

@@ -5,31 +5,43 @@ the **built** web app. Full plan, phases and status: [apps/web/docs/DESKTOP.md](
 
 ## Web and desktop stay separate
 
-- This folder is its own npm project: own `package.json`, `package-lock.json`, `node_modules`, `.nvmrc`, CI
-  pipeline (`.github/workflows/desktop-ci.yml`).
+- This folder is its own workspace package (`fateboard-desktop`) with its own `package.json`, dependencies and CI
+  pipeline (`.github/workflows/desktop-ci.yml`). It shares only tooling with the web app: the root install and
+  lockfile, the pnpm catalog versions and `@fateboard/tsconfig`. It does **not** depend on the `fateboard` package;
+  the build order (web first) is declared in the root `turbo.json` instead.
 - It uses only the web app's **build output** (`apps/web/dist`), copied into `renderer/` by
-  `npm run web:copy`. It never imports web source, and `apps/web` never imports Electron.
+  `pnpm run web:copy`. It never imports web source, and `apps/web` never imports Electron.
 - `src/main/__tests__/separation.test.ts` fails if either rule is broken.
 
 ## Requirements
 
-Node 26.13.0 (`.nvmrc`). First `npm ci` here; Electron downloads its binary on the first run.
-npm reviews install scripts: only `esbuild` is approved (`allowScripts` in `package.json`).
+Node 26.13.0 (root `.nvmrc`) and pnpm (root `package.json` `packageManager`). Run `pnpm install` once at the repo
+root; Electron downloads its binary on the first run. pnpm denies install scripts unless approved in the root
+`pnpm-workspace.yaml` `allowBuilds` (`esbuild` yes, `electron-winstaller` no).
 
-## Commands (run in `apps/desktop`)
+## Commands
 
-| Task                    | Command                                                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Build the web app first | in `apps/web`: `VITE_GA_ID= npm run build` (analytics off for desktop)                                                                    |
-| Copy the web build      | `npm run web:copy` (or `FATEBOARD_WEB_DIST=/path/to/dist npm run web:copy`)                                                               |
-| Run the app             | `npm start` (bundles `src/main` with esbuild, then starts Electron)                                                                       |
-| All checks              | `npm run check` = `lint` + `type-check` + `format:check` + `test:coverage` (thresholds in `vitest.config.ts`)                             |
-| Security checks         | `npm run audit` (high / critical fail), `npm run electron:support` (Electron major still supported)                                       |
-| E2E (real Electron app) | `npm run e2e` (needs `web:copy` + `build`)                                                                                                |
-| Package (unsigned)      | `npm run package:dir` (folder) or `npm run package` (installers); `CSC_IDENTITY_AUTO_DISCOVERY=false` on a Mac without a signing identity |
-| Check the packaged app  | `npm run smoke:packaged` (after packaging): fuses, starts, exits on debug switches. Close any open Fateboard first                        |
+From the repo root, Turborepo builds the web app first (its cache skips it when unchanged):
 
-Profiles: unpacked runs (`npm start`) use `<appData>/Fateboard-dev`, E2E a fresh temp folder, so they never
+| Task                      | Command (repo root)                                                         |
+| ------------------------- | --------------------------------------------------------------------------- |
+| Run the app               | `VITE_GA_ID= pnpm desktop` (web build → `web:copy` → `start`)               |
+| Package (unsigned folder) | `VITE_GA_ID= pnpm package:desktop` (web build → `web:copy` → `package:dir`) |
+
+Step by step, in `apps/desktop`:
+
+| Task                    | Command                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build the web app first | in `apps/web`: `VITE_GA_ID= pnpm run build` (analytics off for desktop)                                                                     |
+| Copy the web build      | `pnpm run web:copy` (or `FATEBOARD_WEB_DIST=/path/to/dist pnpm run web:copy`)                                                               |
+| Run the app             | `pnpm start` (bundles `src/main` with esbuild, then starts Electron)                                                                        |
+| All checks              | `pnpm run check` = `lint` + `type-check` + `format:check` + `test:coverage` (thresholds in `vitest.config.ts`)                              |
+| Security checks         | `pnpm run audit` (high / critical fail), `pnpm run electron:support` (Electron major still supported)                                       |
+| E2E (real Electron app) | `pnpm run e2e` (needs `web:copy` + `build`)                                                                                                 |
+| Package (unsigned)      | `pnpm run package:dir` (folder) or `pnpm run package` (installers); `CSC_IDENTITY_AUTO_DISCOVERY=false` on a Mac without a signing identity |
+| Check the packaged app  | `pnpm run smoke:packaged` (after packaging): fuses, starts, exits on debug switches. Close any open Fateboard first                         |
+
+Profiles: unpacked runs (`pnpm start`) use `<appData>/Fateboard-dev`, E2E a fresh temp folder, so they never
 touch the installed app's data or its single-instance lock. On macOS unpacked runs use a mock keychain (no
 "Safe Storage" prompt); the packaged unsigned app still asks until it is signed (D5).
 

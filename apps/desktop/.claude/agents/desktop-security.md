@@ -17,10 +17,10 @@ Audit, with evidence for each item (file:line or command output):
 - **IPC + preload** (from D2): `contextBridge` exposes named functions only; each `ipcMain.handle` checks
   `event.senderFrame.url`, validates input (types, sizes, paths), never trusts the renderer.
 - **Files**: paths only from native dialogs / recent list; atomic writes; parser limits; SVG sanitised.
-- **Binary**: run `npm run package:dir` only if the caller allows, then `npx electron-fuses read --app <path>`;
+- **Binary**: run `pnpm run package:dir` only if the caller allows, then `pnpm exec electron-fuses read --app <path>`;
   debug-switch exit in `main.ts`; no source maps shipped.
 - **Supply chain**: exact versions, `allowScripts` reviewed, Electron major still supported (check the
-  installed version with `npm ls electron`), `npm audit --omit=dev` summary.
+  installed version with `pnpm ls electron`), `pnpm audit --prod` summary.
 - **Release**: signing material only in the `release` environment; no publish from PR CI.
 
 Read-only: never edit, install, package without permission, or touch the keychain. Final message: a table

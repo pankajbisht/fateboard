@@ -10,7 +10,7 @@ One task per session. Work in `apps/desktop`; the web project is off limits (sep
 ## 1. Understand
 
 - Restate the task. Find its phase in `../web/docs/DESKTOP.md` §4 / §4a (read sections only).
-- Read the code it touches and `CLAUDE.md`. Reproduce a bug with a test or `npm start` before fixing it.
+- Read the code it touches and `CLAUDE.md`. Reproduce a bug with a test or `pnpm start` before fixing it.
 
 ## 2. Plan (before editing)
 
@@ -36,8 +36,8 @@ Smallest correct diff. Electron wiring stays thin; rules go in pure modules (Tau
 
 ## 5. Verify
 
-`npm run check`, `npm run build`, `npm run e2e` (summary output only). Packaging touched: also
-`npm run package:dir` and `npm run smoke:packaged`. Risky or multi-area: `desktop-verifier` and
+`pnpm run check`, `pnpm run build`, `pnpm run e2e` (summary output only). Packaging touched: also
+`pnpm run package:dir` and `pnpm run smoke:packaged`. Risky or multi-area: `desktop-verifier` and
 `desktop-reviewer` with the changed files; security-relevant: `desktop-security` too, and `/security-review`.
 Fix confirmed findings.
 

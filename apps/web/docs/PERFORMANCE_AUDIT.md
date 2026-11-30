@@ -245,7 +245,7 @@ until reload. Fabric's own advice: `cache.clearFontCache(family)` before re-meas
 ## 3. Fixes, ranked (copy-paste code)
 
 None of this code has been run. Each fix follows docs/AGENT_WORKFLOW.md: write the listed failing test first,
-then the change, then `npm run check`, `npm run test:run`, the touched E2E specs. Budget notes: `createCanvasSlice.ts`
+then the change, then `pnpm run check`, `pnpm run test:run`, the touched E2E specs. Budget notes: `createCanvasSlice.ts`
 is at 1254 / 1257 lines and `createPagesSlice.ts` at 548 / 549 (`fileBudget.test.ts`).
 
 ### P1. Cap imported photos at 4096 px (item 6, 18) — DONE 2026-11-27
@@ -1176,7 +1176,7 @@ test('500 objects: open, scroll and undo stay within budget', async ({ editor, p
 });
 ```
 
-Run: `npm run e2e -- perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
+Run: `pnpm run e2e -- perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
 shape label come from `e2e/data-safety.spec.ts`; if Open Board asks to confirm replacing the board, click that
 button first (`UNKNOWN - verify`, data-safety's `openFile` does not).
 

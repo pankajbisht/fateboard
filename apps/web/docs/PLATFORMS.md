@@ -158,10 +158,10 @@ One `vite.config.ts` reading `VITE_TARGET` (`web` default). Per target: the `@/p
 and web-only plugins. Planned scripts (names to confirm, exact pinned versions per CLAUDE.md):
 
 ```
-npm run build                      # web (today, unchanged)
-npm run dev:extension / build:extension     # WXT, outputs dist-extension/<browser>/
-npm run tauri dev / tauri build             # desktop installers
-npm run tauri android dev|build / tauri ios dev|build
+pnpm run build                      # web (today, unchanged)
+pnpm run dev:extension / build:extension     # WXT, outputs dist-extension/<browser>/
+pnpm run tauri dev / tauri build             # desktop installers
+pnpm run tauri android dev|build / tauri ios dev|build
 ```
 
 ### 3.5 Document format (decide before native apps)
@@ -308,7 +308,7 @@ Q15, Q16, Q18, Q19. The AI proxy (5a) can ship before cloud sync.
 
 | Target            | Automated                                                                                                                                           | Manual                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Web (all engines) | Vitest (unchanged), Playwright Chromium + Firefox (today) + **WebKit + tablet** (Phase 0)                                                           | `npm run dev`                                                             |
+| Web (all engines) | Vitest (unchanged), Playwright Chromium + Firefox (today) + **WebKit + tablet** (Phase 0)                                                           | `pnpm run dev`                                                             |
 | PWA               | Playwright: offline reload, update flow                                                                                                             | install on Android + desktop                                              |
 | Extension         | Playwright persistent Chromium context with `--load-extension=dist-extension/chrome` (`e2e-extension/`)                                             | Firefox temporary add-on                                                  |
 | Platform adapters | contract tests in `src/platform/__tests__/` run against every adapter with a faked shell                                                            | n/a                                                                       |
@@ -346,6 +346,17 @@ setup action with `app-dir`, Docker context `apps/web`, Dependabot npm entry `/a
 skips every web job for PRs that only touch another app. A new app adds `<app>-ci.yml` + `_<app>-*.yml` and its
 own required check. `apps/desktop` and `packages/core` stay README-only placeholders. Open: shell choice for
 desktop, agent location.
+
+**Status 2026-11-30 (owner): pnpm workspace + Turborepo** (supersedes the "standalone" status above; why: DECISIONS
+2026-11-30 "Monorepo tooling"). One `pnpm install` at the root and one `pnpm-lock.yaml`; shared tool versions in the
+pnpm `catalog`; `turbo.json` holds the task graph (desktop's `web:copy` waits for the web build) and caches results.
+Apps stay separate in code: each keeps its own `package.json`, configs, docs, `.claude/` and CI pipeline, and the
+desktop app still consumes only the web **build output**. Shared code moves into `packages/*`: `@fateboard/core`
+(pure domain code, a purity guard test; first module `random`) and `@fateboard/tsconfig` (compiler baselines). CI:
+the setup action takes a pnpm `filter` instead of `app-dir`; the Docker build context is the repo root
+(`apps/web/Dockerfile.dockerignore` allowlist); Dependabot has one npm entry at `/`. Next: move `character`,
+`props` and `scene` (minus the Fabric `board.ts` files) into `@fateboard/core`, props first because
+`scene/render/renderProps.ts` depends on it.
 
 ## 10. Claude and MCP
 
@@ -421,7 +432,7 @@ generation and import. Unit-tested like `serialization.ts`; round-trip tests (sp
   scoped to `src/platform/**`, `extension/**`, `src-tauri/**`.
 - MCP for development, only where there is a concrete need (AGENT_WORKFLOW "Extending the framework"): a
   **Playwright MCP server** would let Claude drive and screenshot the running app for the Definition of done's
-  "manually checked in `npm run dev`" step. Nothing else is needed now.
+  "manually checked in `pnpm run dev`" step. Nothing else is needed now.
 
 ## 11. Other things that would grow the app
 

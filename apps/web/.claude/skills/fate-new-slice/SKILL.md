@@ -61,7 +61,7 @@ In `src/store/index.ts` import it and spread `...create<Name>Slice(set, get, sto
 **before** `createAnimationSlice`. Do not reorder other slices.
 
 ## 5. Verify
-`npx vitest run src/store src/__tests__/storeKeys.test.ts`, then `npm run check`, `npm run test:run`.
+`pnpm exec vitest run src/store src/__tests__/storeKeys.test.ts`, then `pnpm run check`, `pnpm run test:run`.
 The Stop hook also runs type-check and the related tests.
 
 ## 6. Document

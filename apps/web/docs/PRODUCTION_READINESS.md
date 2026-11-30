@@ -2,7 +2,7 @@
 
 **Review 2026-11-25** (skill `fate-readiness`, branch `chore/monorepo-scaffold`: 5 commits not pushed + 91 changed
 files not committed: repo restructure only, `apps/web` is now the whole app, one CI pipeline per app). Evidence
-produced in this run: `npm run check`, unit tests with coverage, the production build, a full Playwright run on
+produced in this run: `pnpm run check`, unit tests with coverage, the production build, a full Playwright run on
 Chromium + Firefox (457 tests) with reruns of every failure, a dependency audit, code metrics, a byte comparison of
 this branch's build with `main`'s, and the newest `main` pipeline read from the GitHub API.
 
@@ -34,7 +34,7 @@ changes lost on reload) found and fixed before deploy.
 | Browsers / devices | ⚠️     | Chromium + Firefox locally and on `main` CI; WebKit / Safari still not in CI. |
 | Tests              | ✅     | 2548 unit tests (307 files) pass, 1 skipped; coverage 75 % lines / 73.5 % statements / 73.6 % functions / 65.1 % branches vs ratchet 54 / 52 / 54 / 45. |
 | Code quality       | ⚠️     | Lint 0 errors, 246 `any` warnings = the cap; Prettier + type-check clean; metrics flag 45 of 106 hotspot files (size / `any`). |
-| Security           | ✅     | `npm audit --omit=dev`: 0 vulnerabilities; CSP meta + nginx headers unchanged. Accepted: BUG-160, BUG-161 (Q13). |
+| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities; CSP meta + nginx headers unchanged. Accepted: BUG-160, BUG-161 (Q13). |
 | Operations         | ⚠️     | `main` pipeline + Pages deploy green (2026-11-24); rollback = revert the merge. Branch CI layout unproven on GitHub; Docker image not built locally (daemon off). No remote error reporting. |
 | Docs               | ✅     | Root `README.md` (full guide), `CLAUDE.md`, PLATFORMS, DECISIONS updated for the restructure. Bug IDs BUG-234 … 237 still used twice in BUGS.md (owner to decide). |
 
@@ -73,11 +73,11 @@ Ask Claude "can we deploy?" or run `/fate-readiness`: it runs everything below, 
 answers in the same Deploy YES / NO format. By hand:
 
 ```
-npm run check          # lint (ratchet) + type-check (incl. e2e) + format:check
-npm run test:coverage  # unit tests + coverage ratchet
-npm run e2e            # Playwright; E2E_FIREFOX=1 adds Firefox (npx playwright install chromium firefox)
-npm run build          # needs VITE_SITE_URL in .env (see .env.example)
-npm audit --omit=dev
+pnpm run check          # lint (ratchet) + type-check (incl. e2e) + format:check
+pnpm run test:coverage  # unit tests + coverage ratchet
+pnpm run e2e            # Playwright; E2E_FIREFOX=1 adds Firefox (pnpm exec playwright install chromium firefox)
+pnpm run build          # needs VITE_SITE_URL in .env (see .env.example)
+pnpm audit --prod
 ```
 
 `e2e/known-bugs.spec.ts` holds BUG-200 and BUG-201 as `test.fail`; a new known bug gets one there, removed together with the fix.

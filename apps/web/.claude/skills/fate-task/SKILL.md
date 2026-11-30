@@ -30,7 +30,7 @@ into a file that is already over budget. Related problems you notice: add them t
 don't fix them silently.
 
 ## 5. Verify
-`npm run check`, `npm run test:run` (or `test:coverage`), `npm run build`, and the E2E specs for the area, each
+`pnpm run check`, `pnpm run test:run` (or `test:coverage`), `pnpm run build`, and the E2E specs for the area, each
 with summary-only output (CLAUDE.md "Token budget"). For a change over several areas or a risky one, also hand it
 to the `fate-verifier` and `fate-reviewer` agents **with the list of files you changed** (they must not review the
 whole working tree); fix CONFIRMED P0–P2 findings. A small, well-tested change does not need them.

@@ -7,7 +7,7 @@ Commands and layout: `README.md`.
 ## Never do
 
 - Never mix web and desktop: no import of `../web` source, no web dependency here (react, fabric, zustand, vite),
-  no Electron code, dependency or config in `apps/web`. Desktop consumes only the web **build** (`npm run web:copy`).
+  no Electron code, dependency or config in `apps/web`. Desktop consumes only the web **build** (`pnpm run web:copy`).
 - Never weaken security to make something work: `SECURE_WEB_PREFERENCES`, the CSP in `assets.ts`, the permission
   list and URL rules in `policy.ts`, the fuses in `electron-builder.yml`, the debug-switch exit in `main.ts`. A
   change there needs the owner and a `../web/docs/DECISIONS.md` entry, and its tests updated, not deleted.
@@ -21,7 +21,7 @@ Commands and layout: `README.md`.
 - Security rules are pure functions in `policy.ts` / `assets.ts` with unit tests; Electron wiring stays thin.
 - Future IPC (D2): `ipcMain.handle` only, check the sender is `app://fateboard`, validate every input, typed errors;
   the preload exposes named functions of the shell-neutral `DesktopBridge` (DESKTOP.md §3) so Tauri can replace it.
-- Done = `npm run check` (lint, types, format, unit + coverage ≥ 90 %) and `npm run e2e` pass, `../web/docs/DESKTOP.md` §4a updated, decisions logged.
+- Done = `pnpm run check` (lint, types, format, unit + coverage ≥ 90 %) and `pnpm run e2e` pass, `../web/docs/DESKTOP.md` §4a updated, decisions logged.
 
 ## Agent setup (`.claude/`, separate from the web project's)
 

@@ -19,7 +19,7 @@ then split the worst files one per session, in the order of the roadmap below.
 
 | Area               | Grade                    | Evidence                                                                                          |
 | ------------------ | ------------------------ | ------------------------------------------------------------------------------------------------- |
-| Tests and CI       | ✅ Strong                | 1011 unit tests, 111 Playwright, coverage ratchet, pinned actions, `npm audit` + signatures in CI |
+| Tests and CI       | ✅ Strong                | 1011 unit tests, 111 Playwright, coverage ratchet, pinned actions, `pnpm audit` + signatures in CI |
 | Process and docs   | ✅ Strong                | Definition of done, BUGS/DECISIONS logs, docs updated per change                                  |
 | Architecture rules | ⚠️ Good, partly violated | Guard tests for store keys, serialize path, storage; but R-04, R-05, R-08 below                   |
 | Modularity         | ❌ Weak                  | 39 files over the size budget, 8 over 1,000 lines; several 1,000-line components                  |
@@ -48,7 +48,7 @@ Severity: **P1** = breaks a project rule or hides bugs from the compiler; **P2**
 - **Evidence:** `tsconfig.app.json:34-38` (`strict`, `noImplicitAny`, `strictNullChecks` all false).
   `ExportCanvas.tsx:144` `const clamp = (value, min, max)` compiles with untyped parameters; null bugs are
   invisible to the compiler.
-- **Fix:** strict island (done today: `tsconfig.strict.json`, run by `npm run type-check`, starts with
+- **Fix:** strict island (done today: `tsconfig.strict.json`, run by `pnpm run type-check`, starts with
   `src/lib/storage`). Every folder that passes joins; refactored folders must join. Goal: whole `src`.
 
 ### R-03 [P2] God files: one file, many responsibilities
@@ -156,7 +156,7 @@ Order = risk reduced per unit of effort.
 
 ## Guardrails added in this review
 
-- `tsconfig.strict.json` + `npm run type-check`: strict TypeScript for `src/lib/storage`; folders join as they pass.
+- `tsconfig.strict.json` + `pnpm run type-check`: strict TypeScript for `src/lib/storage`; folders join as they pass.
 - `src/__tests__/fileBudget.test.ts`: `.tsx` ≤ 300 lines, `.ts` ≤ 400; 39 legacy files listed with their size as
   a ceiling (may shrink, never grow); data tables exempt.
 - `.claude/skills/` (`fate-task`, `fate-review`, `fate-refactor`, `fate-readiness`) and `.claude/agents/`
