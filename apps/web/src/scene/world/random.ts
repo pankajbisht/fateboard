@@ -1,1 +1,1 @@
-export * from '@/lib/seededRandom';
+export * from '@fateboard/core/random';

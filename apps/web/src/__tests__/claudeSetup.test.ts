@@ -32,6 +32,7 @@ describe('guard hook (PreToolUse)', () => {
         ['dist/index.html'],
         ['coverage/index.html'],
         ['package-lock.json'],
+        ['../../pnpm-lock.yaml'],
     ])('blocks editing %s', (file) => {
         const r = edit(file);
         expect(r.status).toBe(2);

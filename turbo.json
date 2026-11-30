@@ -1,0 +1,62 @@
+{
+    "$schema": "https://turborepo.com/schema.json",
+    "ui": "stream",
+    "globalPassThroughEnv": [
+        "CI",
+        "ALLOW_API_CHANGE",
+        "ALLOW_RATCHET_CHANGE",
+        "PLAYWRIGHT_*",
+        "FATEBOARD_WEB_DIST"
+    ],
+    "tasks": {
+        "build": {
+            "dependsOn": ["^build"],
+            "env": ["VITE_*"],
+            "outputs": ["dist/**"]
+        },
+        "type-check": {
+            "dependsOn": ["^type-check"]
+        },
+        "lint": {},
+        "format:check": {},
+        "format": {
+            "cache": false
+        },
+        "test": {
+            "outputs": ["coverage/**"]
+        },
+        "e2e": {
+            "dependsOn": ["^build"],
+            "cache": false
+        },
+        "dev": {
+            "cache": false,
+            "persistent": true
+        },
+
+        "fateboard-desktop#build": {
+            "outputs": ["dist/**"]
+        },
+        "fateboard-desktop#web:copy": {
+            "dependsOn": ["fateboard#build"],
+            "outputs": ["renderer/**", "build/icon.png"]
+        },
+        "fateboard-desktop#start": {
+            "dependsOn": ["web:copy"],
+            "cache": false,
+            "persistent": true
+        },
+        "fateboard-desktop#package:dir": {
+            "dependsOn": ["web:copy"],
+            "cache": false
+        },
+        "fateboard-desktop#package": {
+            "dependsOn": ["web:copy"],
+            "cache": false
+        },
+        "fateboard-desktop#e2e": {
+            "dependsOn": ["web:copy", "build"],
+            "cache": false
+        }
+    }
+}

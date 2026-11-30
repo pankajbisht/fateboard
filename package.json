@@ -1,0 +1,36 @@
+{
+    "name": "fateboard-monorepo",
+    "private": true,
+    "description": "Fateboard monorepo: apps/web (the site), apps/desktop (Electron shell) and packages/* (shared code and config).",
+    "homepage": "https://www.fateboard.com",
+    "type": "module",
+    "packageManager": "pnpm@12.21.0",
+    "engines": {
+        "node": "26.13.0"
+    },
+    "scripts": {
+        "prepare": "husky",
+        "dev": "turbo run dev --filter=fateboard",
+        "build": "turbo run build",
+        "build:web": "turbo run build --filter=fateboard",
+        "desktop": "turbo run start --filter=fateboard-desktop",
+        "lint": "turbo run lint",
+        "type-check": "turbo run type-check",
+        "test": "turbo run test",
+        "format": "turbo run format && prettier --write --ignore-unknown \"*\" \".github/**\"",
+        "format:check": "turbo run format:check && prettier --check --ignore-unknown \"*\" \".github/**\"",
+        "check": "turbo run lint type-check format:check test && prettier --check --ignore-unknown \"*\" \".github/**\"",
+        "e2e": "turbo run e2e",
+        "graph": "turbo run build --graph",
+        "package:desktop": "turbo run package:dir --filter=fateboard-desktop"
+    },
+    "devDependencies": {
+        "husky": "9.1.7",
+        "lint-staged": "17.6.0",
+        "prettier": "catalog:",
+        "turbo": "2.11.11"
+    },
+    "lint-staged": {
+        "*.{json,md,yml,yaml}": "prettier --write"
+    }
+}

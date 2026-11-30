@@ -1,0 +1,11 @@
+{
+    "extends": "@fateboard/tsconfig/strict.json",
+    "compilerOptions": {
+        "target": "ES2022",
+        // no DOM: core runs anywhere (browser, Electron main, Node servers)
+        "lib": ["ES2022"],
+        // node types for tests only (the purity guard reads files); src code never imports node:*
+        "types": ["node"]
+    },
+    "include": ["src"]
+}

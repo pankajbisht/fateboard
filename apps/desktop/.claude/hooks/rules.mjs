@@ -17,8 +17,11 @@ const GENERATED = [
         /^(dist|renderer|release|test-results|playwright-report)\//,
         'generated output, not edited by hand',
     ],
-    [/^build\/icon\.png$/, 'copied from the web build by npm run web:copy'],
-    [/^package-lock\.json$/, 'package-lock.json changes only through npm'],
+    [/^build\/icon\.png$/, 'copied from the web build by pnpm run web:copy'],
+    [
+        /(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/,
+        'the lockfile (root pnpm-lock.yaml) changes only through pnpm install',
+    ],
     [/(^|\/)\.env(\.[^/]+)?$/, 'never edit .env files (secrets)'],
 ];
 
@@ -101,6 +104,9 @@ const fuseValue = (yml, name) => new RegExp(`^\\s+${name}:\\s*(\\w+)\\s*$`, 'm')
  */
 export function checkEdit(file, before, after) {
     if (file.startsWith('../')) {
+        if (/^(\.\.\/)+pnpm-lock\.yaml$/.test(file)) {
+            return block(`${file}: the lockfile changes only through pnpm install.`);
+        }
         if (/^\.\.\/web\/docs\/(DESKTOP|DECISIONS)\.md$/.test(file)) return null;
         if (/^\.\.\/web\//.test(file)) {
             return block(

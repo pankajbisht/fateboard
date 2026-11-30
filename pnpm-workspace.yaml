@@ -1,0 +1,39 @@
+# pnpm workspace: one install and one lockfile (pnpm-lock.yaml) for every app and package.
+# Settings live here, not in .npmrc; pnpm rejects a key it does not know, so typos fail loudly.
+packages:
+    - apps/*
+    - packages/*
+
+# One version of each tool shared by several packages. A package opts in with "<name>": "catalog:".
+# Bump the version here (never in an app), then run `pnpm install`.
+catalog:
+    '@eslint/js': 10.0.1
+    '@playwright/test': 1.65.0
+    '@types/node': 26.6.6
+    '@vitest/coverage-v8': 5.1.0
+    eslint: 10.14.0
+    globals: 17.14.0
+    prettier: 3.9.10
+    typescript: 6.0.3
+    typescript-eslint: 8.72.1
+    vitest: 5.1.0
+
+# Exact versions only (was .npmrc save-exact) and the pinned Node only (was .npmrc engine-strict).
+saveExact: true
+engineStrict: true
+
+# Supply chain: fail an install whose package lost the provenance/trust evidence an earlier version had
+# (replaces CI's `npm audit signatures`).
+trustPolicy: no-downgrade
+# Reviewed exceptions, exact versions only (a new version is checked again):
+# - paper@0.17.0: 0.12.20–0.15.0 were published by npm trusted publishing (maintainer-approved); 0.16.0+ carry
+#   GitHub Actions provenance but no trusted-publisher record. Already shipped before this check existed.
+#   Owner to confirm with upstream (paperjs/paper.js release workflow) before the next paper bump. 2026-11-30.
+trustPolicyExclude:
+    - paper@0.17.0
+
+# Install scripts are denied unless listed: true runs it, false silences the warning.
+allowBuilds:
+    canvas: true # node-canvas for Fabric in web's unit tests (prebuilt binary)
+    electron-winstaller: false # Windows installer tooling; not needed to build or test
+    esbuild: true # native bundler binary (apps/desktop main process)

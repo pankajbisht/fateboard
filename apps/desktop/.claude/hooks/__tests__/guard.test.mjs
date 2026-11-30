@@ -44,6 +44,7 @@ describe('guard: generated files, secrets, signing', () => {
         'dist/main/main.js',
         'release/x',
         'package-lock.json',
+        '../../pnpm-lock.yaml',
         'node_modules/a/b.js',
         '.env',
     ])('blocks %s', (file) => expect(edit(file, 'x')).toBe('block'));
