@@ -30,7 +30,7 @@ purity test enforces this); `packages/tsconfig` holds the compiler baselines thi
 | All checks | `pnpm run check` | lint + type-check + format:check |
 | Unit tests | `pnpm run test:run` = `pnpm test` (once) · `pnpm run test:watch` · `pnpm run test:changed` (only what uncommitted changes touch) | Vitest, files in parallel; jsdom by default, `// @vitest-environment node` for pure logic; CI shards it (docs/TESTING.md "Speed") |
 | Coverage | `pnpm run test:coverage` | HTML at `coverage/index.html`; `pnpm run report` = coverage + E2E (docs/TESTING.md "Health report") |
-| E2E | `pnpm run e2e` (report: `pnpm run e2e:report`) | Playwright 1.64.1, Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `pnpm exec playwright install chromium` |
+| E2E | `pnpm run e2e` (report: `pnpm run e2e:report`) | Playwright 1.65.0 (root catalog), Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `pnpm exec playwright install chromium` |
 
 ## Folder map
 
@@ -67,7 +67,8 @@ Area rules load by themselves when you touch those files (`.claude/rules/`: comp
 tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serialization, slice rules. Always:
 
 - Prettier: 4 spaces, single quotes, width 100, trailing commas. Run `pnpm run format` on touched files.
-- Dependencies: exact versions in this `package.json` (`pnpm install <pkg>` here); one `pnpm-lock.yaml` here.
+- Dependencies: exact versions in this `package.json` (`pnpm add <pkg>` here); the one `pnpm-lock.yaml` is at the
+  repo root; shared tools are `catalog:` (bump them in the root `pnpm-workspace.yaml`).
   Dead code goes to the git-ignored `../../deadcode/` (same path inside), never into the repo.
 - Import the store via `import { useStore } from '@store'`; aliases `@/`, `@components/`, `@lib/`, `@hooks/`.
 - One store: new slices go in `combinedSlice` (`src/store/index.ts`) **before** `createAnimationSlice`; keys unique
