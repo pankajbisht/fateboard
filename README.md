@@ -216,9 +216,18 @@ Deployment target: GitHub Pages serves the static files built by `pnpm run build
 - Work on a branch, never on `main`; open a pull request. Branch names: `feat/…`, `fix/…`, `refactor/…`, `chore/…`,
   `docs/…`.
 - Commit messages follow Conventional Commits: `type(scope): summary`, e.g. `fix(canvas): keep selection on zoom`.
-- The pre-commit hook (root `.husky/pre-commit`, installed by `pnpm install`) runs lint-staged: each package's own
-  rules (its `lint-staged` block in `package.json`) on its staged files: Prettier + ESLint for code, Prettier for
-  docs and config. Never skip it (`--no-verify`).
+- Git hooks (root `.husky/`, installed by `pnpm install`; husky runs them with `node_modules/.bin` on PATH):
+
+    | Hook            | What it checks                                                                                                                                                                                                                                                                                      |
+    | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `pre-commit`    | not on `main`; no npm / yarn / bun lockfile; no leftover conflict markers; when a `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` is staged: the lockfile matches, is staged too and is one YAML document; then lint-staged (each package's own rules: Prettier + ESLint on staged files) |
+    | `commit-msg`    | Conventional Commits via commitlint (`commitlint.config.js`); merge, revert, `fixup!` and `squash!` commits pass                                                                                                                                                                                    |
+    | `pre-push`      | no direct push to `main`; lint + type-check + format of the packages changed since `main` (`turbo --affected`, cached), and of the root files. Tests run in CI                                                                                                                                      |
+    | `post-merge`    | reminds you to run `pnpm install` when a pull brought a new `pnpm-lock.yaml`                                                                                                                                                                                                                        |
+    | `post-checkout` | the same reminder when switching to a branch with a different lockfile                                                                                                                                                                                                                              |
+
+    Never skip them (`--no-verify`): fix what they report. Their shared helpers are in `.husky/lib/common.sh`.
+
 - Never commit `.env`, build output (`dist/`, `coverage/`, …), `node_modules/` or anything in `deadcode/`.
 
 ## 10. Dead code (`deadcode/`)
@@ -279,15 +288,16 @@ All docs are in [`apps/web/docs/`](apps/web/docs/):
 
 ## 14. Troubleshooting
 
-| Problem                                   | Fix                                                                                                                                                 |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERR_PNPM_UNSUPPORTED_ENGINE`             | Wrong Node version: `nvm use` at the repo root (needs 26.13.0).                                                                                     |
-| `pnpm: command not found`                 | `npm install --global pnpm@12.21.0` (Node 25+ has no corepack).                                                                                     |
-| `ERR_PNPM_IGNORED_BUILDS`                 | A new dependency wants an install script: approve it (or not) in `pnpm-workspace.yaml` `allowBuilds`.                                               |
-| `High-risk trust downgrade for "x@1.2.3"` | A version has weaker provenance than an earlier one (possible takeover): check upstream before adding a reviewed exception to `trustPolicyExclude`. |
-| Turbo task shows stale output             | `pnpm turbo run <task> --force` skips the cache once.                                                                                               |
-| Build stops: `VITE_SITE_URL is missing`   | Create `apps/web/.env` from `.env.example` and set `VITE_SITE_URL`.                                                                                 |
-| E2E: `Executable doesn't exist`           | `pnpm exec playwright install chromium` in `apps/web`.                                                                                              |
-| Many unrelated E2E timeouts               | The machine is busy: check `uptime`, rerun with `pnpm run e2e -- --workers=2`.                                                                      |
-| Pre-commit hook does not run              | Run `pnpm install` at the repo root (its `prepare` script installs husky).                                                                          |
-| Boards gone after clearing browser data   | Data is local only; restore from a `.fateboard` file or an exported project.                                                                        |
+| Problem                                                | Fix                                                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERR_PNPM_UNSUPPORTED_ENGINE`                          | Wrong Node version: `nvm use` at the repo root (needs 26.13.0).                                                                                         |
+| `pnpm: command not found`                              | `npm install --global pnpm@12.21.0` (Node 25+ has no corepack).                                                                                         |
+| `ERR_PNPM_IGNORED_BUILDS`                              | A new dependency wants an install script: approve it (or not) in `pnpm-workspace.yaml` `allowBuilds`.                                                   |
+| `High-risk trust downgrade for "x@1.2.3"`              | A version has weaker provenance than an earlier one (possible takeover): check upstream before adding a reviewed exception to `trustPolicyExclude`.     |
+| Turbo task shows stale output                          | `pnpm turbo run <task> --force` skips the cache once.                                                                                                   |
+| Build stops: `VITE_SITE_URL is missing`                | Create `apps/web/.env` from `.env.example` and set `VITE_SITE_URL`.                                                                                     |
+| E2E: `Executable doesn't exist`                        | `pnpm exec playwright install chromium` in `apps/web`.                                                                                                  |
+| Many unrelated E2E timeouts                            | The machine is busy: check `uptime`, rerun with `pnpm run e2e -- --workers=2`.                                                                          |
+| Pre-commit hook does not run                           | Run `pnpm install` at the repo root (its `prepare` script installs husky).                                                                              |
+| Hook: `pnpm is not on PATH` (VS Code / GUI git client) | The client does not load your shell profile: put the PATH setup in `~/.config/husky/init.sh` (e.g. `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"`). |
+| Boards gone after clearing browser data                | Data is local only; restore from a `.fateboard` file or an exported project.                                                                            |

@@ -1,0 +1,11 @@
+. "$(dirname -- "$0")/lib/common.sh"
+need_pnpm
+
+# Conventional Commits: type(scope): summary (rules: commitlint.config.js). Merge, revert, fixup! and squash! commits
+# are let through.
+if ! pnpm exec commitlint --edit "$1"; then
+    fail 'The commit message does not follow Conventional Commits.' \
+        'Format: type(scope): summary   e.g.  fix(canvas): keep the selection on zoom' \
+        'Types: feat fix perf refactor test docs build ci chore style revert' \
+        'Your message is kept: git commit --edit --file .git/COMMIT_EDITMSG'
+fi

@@ -22,13 +22,20 @@ catalog:
 saveExact: true
 engineStrict: true
 
+# Write pnpm-lock.yaml as ONE YAML document. With a pinned pnpm, pnpm 12 otherwise prepends an "env" document, which
+# GitHub's dependency graph does not fully read: Dependabot security alerts/updates go missing or misclassify
+# dev vs runtime (dependabot-core#15904). Cost: pnpm no longer switches itself to the pinned version, so the pin is
+# enforced instead by root package.json engines.pnpm (+ engineStrict), and CI installs exactly `packageManager`.
+pmOnFail: ignore
+
 # Supply chain: fail an install whose package lost the provenance/trust evidence an earlier version had
 # (replaces CI's `npm audit signatures`).
 trustPolicy: no-downgrade
-# Reviewed exceptions, exact versions only (a new version is checked again):
-# - paper@0.17.0: 0.12.20–0.15.0 were published by npm trusted publishing (maintainer-approved); 0.16.0+ carry
-#   GitHub Actions provenance but no trusted-publisher record. Already shipped before this check existed.
-#   Owner to confirm with upstream (paperjs/paper.js release workflow) before the next paper bump. 2026-11-30.
+# Reviewed exceptions, exact versions only, so every new version is looked at again:
+# - paper@0.17.0 (reviewed 2026-12-01): up to 0.15.0 each release waited for a maintainer's 2FA approval on npm
+#   ("staged publishing"); upstream commit paperjs/paper.js@33463c31 (2026-10-21, "Publish releases to npm directly
+#   through trusted publishing") removed that step. Releases still come from their CI with provenance, so this is a
+#   weaker process, not a takeover. On every paper bump: check the release on GitHub, then replace this entry.
 trustPolicyExclude:
     - paper@0.17.0
 

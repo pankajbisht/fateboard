@@ -1,0 +1,6 @@
+. "$(dirname -- "$0")/lib/common.sh"
+
+# After `git pull` / `git merge`: if dependencies changed, the installed node_modules are stale.
+if git diff --name-only ORIG_HEAD HEAD -- pnpm-lock.yaml | grep -q .; then
+    note 'pnpm-lock.yaml changed in this merge.' 'Run: pnpm install'
+fi
