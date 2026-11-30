@@ -16,8 +16,9 @@ Electron bundles Chromium, so staying current is a security requirement (DESKTOP
    crossed (look for: webPreferences defaults, protocol / session APIs, permission handler signatures,
    `app.getAppMetrics`, removed APIs, macOS / Windows minimum versions). List what touches our code
    (`src/main/*`, `e2e/*`, `scripts/*`). Ask the owner before crossing a major that drops an OS we support.
-3. **Bump exact versions** (owner approves `pnpm install`): `pnpm install --save-exact --save-dev electron@<v>`
-   (and electron-builder if needed). Review `pnpm install-scripts ls`; approve nothing new without a reason.
+3. **Bump exact versions** (owner approves the install): in `apps/desktop`, `pnpm add -D electron@<v>` (and
+   electron-builder if needed); `saveExact` keeps it exact. A new install script stops the install
+   (`ERR_PNPM_IGNORED_BUILDS`): approve nothing new in the root `pnpm-workspace.yaml` `allowBuilds` without a reason.
 4. **Fix** type errors (`pnpm run type-check`) and API changes. Never "fix" by weakening a security setting.
 5. **Verify** (skill `desktop-task` §5): `pnpm run check`, `pnpm run build`, `pnpm run e2e`,
    `pnpm run package:dir` + `pnpm run smoke:packaged` (fuses can change between majors), and `desktop-security`

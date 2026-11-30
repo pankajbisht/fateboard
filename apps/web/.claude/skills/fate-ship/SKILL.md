@@ -102,7 +102,8 @@ git commit -F <scratchpad>/COMMIT_MSG
 
 - `staged` prints ✗ (a `.env`, a key, build output, a personal Claude file) → `git restore --staged <file>`,
   add it to `.gitignore` if it belongs there, tell the owner. ⚠ large file → ask before keeping it.
-- The pre-commit hook (husky → lint-staged: Prettier + ESLint on staged `src/**`) fails → nothing was committed.
+- A git hook fails (root `.husky/`: pre-commit = repo checks + lint-staged; commit-msg = `scripts/validate.mjs`) →
+  nothing was committed.
   Fix the cause, `git add` again, commit again with the same message. Never `--amend` a commit that is already
   pushed.
 

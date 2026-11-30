@@ -128,6 +128,11 @@ and got the job cancelled. Rules for a sweep:
 `storeApi.test.ts` locks the store's public keys (`storeApi.baseline.json`). CI compares every PR's ratchets with its
 base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: docs/AGENT_WORKFLOW.md "Guardrails".
 
+Workspace packages test themselves: `packages/core` has its own Vitest suite, including a purity guard
+(`src/__tests__/purity.test.ts`: no React, Fabric, store or app import). From the repo root, `pnpm check` runs
+lint, type-check, format and unit tests of every package through Turborepo (unchanged packages come from its
+cache); CI runs the shared packages' gates in `Quality / Static analysis`.
+
 ## Current state (after batch 1, 2026-11-06)
 
 - **15 test files, 117 tests**: 115 passed and 1 macOS-only test skipped under the agent's runner (see below); the
@@ -350,7 +355,8 @@ pnpm add -D @playwright/test @testing-library/user-event vitest-canvas-mock
 pnpm exec playwright install chromium
 ```
 
-(Versions: latest compatible with Vitest 5 / Node 26. `.npmrc` pins them exactly.)
+(Versions: latest compatible with Vitest 5 / Node 26, pinned exactly: `saveExact` and the `catalog` in the root
+`pnpm-workspace.yaml`.)
 
 ### Config files
 

@@ -10,7 +10,8 @@ existing code to match unless that is the task.
   touch.
 - ESLint 9 flat config (`eslint.config.js`): `js.recommended` + `typescript-eslint` recommended. `no-explicit-any`
   and `no-unused-vars` are **warnings** in `src/**`; react-hooks and react-refresh presets are commented out.
-- Pre-commit: husky → `lint-staged` (prettier + eslint --fix on staged `src/**`).
+- Git hooks (root `.husky/`, README "Git workflow and hooks"): pre-commit runs `lint-staged` (Prettier + ESLint
+  `--fix` on staged `src/**` here) after the repo checks; commit-msg and pre-push apply the rules below.
 
 ## Naming
 
@@ -148,9 +149,11 @@ A tool is a value of `activeTool` (Canvas slice) that changes pointer behaviour.
 
 ## Git: branches and commits
 
-Applied by skill `fate-ship` and checked by `.claude/skills/fate-ship/scripts/validate.mjs`
-(`src/__tests__/gitConventions.test.ts`). Not yet enforced by a git hook for humans (no commitlint): UNKNOWN -
-verify whether the owner wants a `commit-msg` hook.
+One implementation, `.claude/skills/fate-ship/scripts/validate.mjs` (tested by
+`src/__tests__/gitConventions.test.ts`), used by skill `fate-ship` **and** by the repo's git hooks (owner,
+2026-12-01): `.husky/commit-msg` checks every message, `.husky/pre-push` checks the name of every new remote
+branch and refuses pushes to `main`. Git's own `Merge …` / `Revert "…"` messages and local `fixup!` / `squash!`
+commits pass the hook.
 
 - **Work on a branch, never on `main`.** Changes reach `main` through a pull request and the `CI passed` check.
 - **Branch**: `<type>/<ticket>-<short-description>`, lowercase kebab-case, ≤ 60 chars, ticket optional:

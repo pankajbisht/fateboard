@@ -164,8 +164,10 @@ Do **not** run `/init`: it would overwrite the hand-written `CLAUDE.md`.
   for a way around it.
 - **"[fateboard guardrail] … Approve only if you (the owner) want this.":** a quality bar would be lowered.
   Approve only if you really want that.
-- **Commit rejected by the pre-commit hook:** lint-staged (Prettier + ESLint) failed on a staged file; nothing was
-  committed. Ask Claude to fix it and run `/fate-ship` again.
+- **Commit rejected by a git hook:** nothing was committed. pre-commit: on `main`, an npm / yarn lockfile, a
+  conflict marker, `pnpm-lock.yaml` out of sync or not staged, or lint-staged (Prettier + ESLint) failed on a
+  staged file. commit-msg: the message breaks CONVENTIONS.md "Git: branches and commits". The ✖ / ✗ lines say
+  which. Ask Claude to fix it and run `/fate-ship` again.
 - **Many unrelated E2E timeouts:** the machine is busy. Check `uptime`, rerun with `--workers=2`.
 - **The stop hook keeps reporting a failure:** it retries once, then reports instead of looping. Read the
   reported error; it is usually a real type error or a broken related test.

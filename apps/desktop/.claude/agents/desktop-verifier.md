@@ -23,8 +23,8 @@ pnpm run smoke:packaged 2>&1 | tail -5
 
 Rules:
 
-- A Fateboard window that is already open holds the single-instance lock: `smoke:packaged` then fails with
-  "already open". Report it as **not verified** and ask the owner to quit Fateboard; never kill the process.
+- A Fateboard window that is already open holds the single-instance lock: `smoke:packaged` then stops with
+  "Fateboard is already running (pid …)". Report it as **not verified** and ask the owner to quit Fateboard; never kill the process.
 - A command that cannot run (no web build, sandbox, no display) is **not verified** with the reason, never passing.
 - For each real failure: test or file:line, the error, the likely root cause after reading the code. Rerun only
   the failing file for the full message (`pnpm exec vitest run <file>`, `pnpm exec playwright test <spec>`).

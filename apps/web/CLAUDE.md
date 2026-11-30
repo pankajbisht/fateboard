@@ -4,11 +4,16 @@ Browser canvas editor (design pages + whiteboard) built on **Fabric.js 7.1** (co
 TypeScript, Tailwind 4, zustand 5 slices, opendb-store. Static SPA on GitHub Pages (`BrowserRouter` + build-time page per route, see docs ARCHITECTURE "SEO"). Editor route: `/draw`.
 Goal: production grade (no known bugs, docs, unit + E2E tests). Details live in `docs/`; this file stays short.
 
-**Layout.** This folder (`apps/web`) is the whole project: app, configs, docs, `.claude/`, `.husky/`.
-**Open Claude Code and run every command here, in `apps/web`.** The git root is two levels up (`fate/`) and only
-holds `apps/`, `packages/`, `.github/` (one separate CI/CD pipeline per app; the web one is `web-ci.yml` +
-`_web-*.yml`, every step runs in `apps/web`), `.gitignore`, the root README and the git-ignored `deadcode/`.
-`apps/desktop` is the separate Electron app (own project and `CLAUDE.md`; it copies this app's `dist/`, never its source, and nothing here may import Electron); The repo is a pnpm workspace + Turborepo (root `package.json`, `pnpm-workspace.yaml`, `turbo.json`); `packages/core` (`@fateboard/core`) holds pure shared code (import e.g. `@fateboard/core/random`, never a web alias inside it; its purity test enforces this) and `packages/tsconfig` the compiler baselines this app extends. CI details: root README "CI/CD and deployment".
+**Layout.** This folder (`apps/web`, package `fateboard`) holds the app, its configs, docs and `.claude/`.
+**Open Claude Code and run this app's commands here, in `apps/web`.** The git root two levels up (`fate/`) is a
+**pnpm workspace + Turborepo**: root `package.json` (workspace scripts: `pnpm check`, `pnpm build`), the one
+`pnpm-lock.yaml`, `pnpm-workspace.yaml` (members, shared tool versions in `catalog`, install and supply-chain
+settings), `turbo.json` (task graph + cache), `.husky/` (git hooks, README "Git workflow and hooks"), `.github/`
+(one CI/CD pipeline per app; the web one is `web-ci.yml` + `_web-*.yml`, every step runs in `apps/web`), the root
+README and the git-ignored `deadcode/`. `apps/desktop` is the separate Electron app (own package and `CLAUDE.md`;
+it copies this app's `dist/`, never its source, and nothing here may import Electron). `packages/core`
+(`@fateboard/core`) holds pure shared code (import e.g. `@fateboard/core/random`, never a web alias inside it; its
+purity test enforces this); `packages/tsconfig` holds the compiler baselines this app extends.
 
 ### Commands (from package.json)
 
@@ -51,7 +56,7 @@ src/
 e2e/, public/, index.html                Playwright specs, static assets, HTML entry
 docs/                                     all docs: ARCHITECTURE, STATE, CANVAS, COMPONENTS, CONVENTIONS, TESTING, BUGS, ROADMAP, DECISIONS, PLATFORMS, …
 scripts/guardrails/                       ratchet checks shared by CI, the guard hook and guardrails.test.ts
-Dockerfile, docker/                       self-hosting image (build context: this folder)
+Dockerfile, docker/                       self-hosting image (build context: the repo root; ignore: Dockerfile.dockerignore)
 ```
 
 Dead code was deleted in batch 1. Every file under `src/` is now reachable from `main.tsx` (or is a test/helper); keep it that way.

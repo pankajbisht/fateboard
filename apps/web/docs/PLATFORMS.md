@@ -329,15 +329,25 @@ Q15, Q16, Q18, Q19. The AI proxy (5a) can ship before cloud sync.
   Microsoft Partner Center (Edge Add-ons, free), Firefox AMO (free), Apple Developer Program (yearly), Google
   Play Console (one-time), a Windows code-signing option.
 
-## 9. When to become a monorepo
+## 9. Monorepo (pnpm workspace + Turborepo)
 
-Stay one package until one of these is true: a package must be published or versioned on its own (e.g. a
-`@fateboard/diagram-spec` used by the MCP server and the backend), a backend lives in this repo, or builds of
-one target are slowed by another. Then: npm workspaces with `apps/web`, `apps/extension`, `apps/native`,
-`apps/mcp`, `packages/editor` (today's `src/`), `packages/diagram-spec`. Move guard tests and `.claude/rules`
-paths in the same change (`claudeSetup.test.ts` checks rule paths exist).
+**Now (2026-12-01).** One pnpm workspace: `apps/web` (`fateboard`), `apps/desktop` (`fateboard-desktop`),
+`packages/core` (`@fateboard/core`) and `packages/tsconfig` (`@fateboard/tsconfig`). One `pnpm install` at the root,
+one single-document `pnpm-lock.yaml`, shared tool versions in the `catalog` of `pnpm-workspace.yaml`, the pnpm
+version pinned by `packageManager` + `engines.pnpm`. `turbo.json` orders and caches the tasks (`pnpm check`,
+`pnpm build`, `pnpm package:desktop`: web build → `web:copy` → package). Git hooks live in the root `.husky/`.
 
-**Status 2026-11-25 (owner): `apps/web` is a standalone project; one CI/CD pipeline per app.** `apps/web`
+Kept separate on purpose: each app has its own `package.json`, configs, docs, `.claude/` and CI pipeline (the web
+pipeline's required check stays `CI passed`); desktop has no dependency on the web package and uses only its
+build output. Shared code goes into `packages/*`, never across apps.
+
+New apps (`apps/extension`, `apps/native`, `apps/mcp`) join the same way: a folder under `apps/` with its own
+`package.json` (shared tools as `catalog:`, tsconfig extending `@fateboard/tsconfig`), an `<app>-ci.yml` pipeline
+with `filter: <package-name>` in the setup action, and its tasks in `turbo.json` only where the defaults do not
+fit. Next code moves into `@fateboard/core`: `props`, then `character`, then `scene` (packages/core/README.md).
+Why and what was rejected: DECISIONS 2026-11-30 "Monorepo tooling" and 2026-12-01 "Monorepo follow-ups".
+
+History: **Status 2026-11-25 (owner): `apps/web` is a standalone project; one CI/CD pipeline per app.** `apps/web`
 holds the app, configs, docs, `.claude/`, `.husky/`, its own `package.json`, lockfile and `node_modules`
 (husky installed with `cd ../.. && husky apps/web/.husky`). The git root keeps `apps/`, `packages/`, `.github/`,
 `.gitignore`, `README.md` (full project guide) and the git-ignored `deadcode/`. CI/CD is back at the root
@@ -345,18 +355,7 @@ holds the app, configs, docs, `.claude/`, `.husky/`, its own `package.json`, loc
 setup action with `app-dir`, Docker context `apps/web`, Dependabot npm entry `/apps/web`. The change detector
 skips every web job for PRs that only touch another app. A new app adds `<app>-ci.yml` + `_<app>-*.yml` and its
 own required check. `apps/desktop` and `packages/core` stay README-only placeholders. Open: shell choice for
-desktop, agent location.
-
-**Status 2026-11-30 (owner): pnpm workspace + Turborepo** (supersedes the "standalone" status above; why: DECISIONS
-2026-11-30 "Monorepo tooling"). One `pnpm install` at the root and one `pnpm-lock.yaml`; shared tool versions in the
-pnpm `catalog`; `turbo.json` holds the task graph (desktop's `web:copy` waits for the web build) and caches results.
-Apps stay separate in code: each keeps its own `package.json`, configs, docs, `.claude/` and CI pipeline, and the
-desktop app still consumes only the web **build output**. Shared code moves into `packages/*`: `@fateboard/core`
-(pure domain code, a purity guard test; first module `random`) and `@fateboard/tsconfig` (compiler baselines). CI:
-the setup action takes a pnpm `filter` instead of `app-dir`; the Docker build context is the repo root
-(`apps/web/Dockerfile.dockerignore` allowlist); Dependabot has one npm entry at `/`. Next: move `character`,
-`props` and `scene` (minus the Fabric `board.ts` files) into `@fateboard/core`, props first because
-`scene/render/renderProps.ts` depends on it.
+desktop, agent location. Superseded on 2026-11-30 by the workspace above.
 
 ## 10. Claude and MCP
 

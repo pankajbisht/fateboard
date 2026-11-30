@@ -19,7 +19,7 @@ Audit, with evidence for each item (file:line or command output):
 - **Files**: paths only from native dialogs / recent list; atomic writes; parser limits; SVG sanitised.
 - **Binary**: run `pnpm run package:dir` only if the caller allows, then `pnpm exec electron-fuses read --app <path>`;
   debug-switch exit in `main.ts`; no source maps shipped.
-- **Supply chain**: exact versions, `allowScripts` reviewed, Electron major still supported (check the
+- **Supply chain**: exact versions, install scripts reviewed (`allowBuilds` in the root `pnpm-workspace.yaml`), Electron major still supported (check the
   installed version with `pnpm ls electron`), `pnpm audit --prod` summary.
 - **Release**: signing material only in the `release` environment; no publish from PR CI.
 
