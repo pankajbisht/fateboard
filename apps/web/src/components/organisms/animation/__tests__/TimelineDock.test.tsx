@@ -2,7 +2,7 @@
  * The animation timeline as a bottom dock (owner request 2026-11-17): opened from the footer or ⌘⌥T,
  * resizable, panes beside the timeline that keep their state (BUG-185), board overlays switched from the bar.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '@store';
 import { emptyAnimation } from '@/animation/engine';
@@ -13,6 +13,12 @@ import { buildCombo } from '@hooks/keyboard/useKeyboardShortcuts';
 import { isMac, replaceToShortcut } from '@/lib/utils/isMac';
 import { TimelineDock } from '../TimelineDock';
 import { TimelineToggle } from '../TimelineToggle';
+
+// The dock lazy-loads AnimationPanel. Load that chunk once up front (hooks get 10 s), so a test's findBy waits only
+// for React, not for transforming the module on a busy machine (it used to time out at the 1 s findBy default).
+beforeAll(async () => {
+    await import('../AnimationPanel');
+});
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- fake Fabric objects and partial store state */
 function rect() {
