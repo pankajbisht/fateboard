@@ -187,3 +187,16 @@ test('Settings > Custom size: typed in mm, the open page takes it as typed', asy
     // pages are whole px: 794 × 1123 px reads back as 210.1 × 297.1 mm (like the A4 preset)
     await expect(editor.footerView).toContainText('210.1 × 297.1 mm');
 });
+
+// BUG-287: the settings page had no way out but the browser's Back button.
+plain('Settings: "Open editor" goes back to the editor', async ({ page }) => {
+    await page.goto('/setting');
+    await page.getByRole('link', { name: 'Open editor' }).click();
+    await expect(page).toHaveURL(/\/draw$/);
+});
+
+plain('Settings: the logo goes to the home page', async ({ page }) => {
+    await page.goto('/setting');
+    await page.getByRole('link', { name: 'Fateboard home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+});

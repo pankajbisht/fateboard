@@ -211,7 +211,8 @@ app (slices, panels)
 - **Routes are lazy chunks** (registry `app/routes/appRoutes.tsx` = `APP_ROUTES`: `{ path, Page: lazy(…), load, layout: 'site' | 'root' | 'none' }`,
   paths from `app/routes/paths.ts` (`PATHS`); `app/rootRouter.tsx` maps it inside one `Suspense` with a blank background
   fallback; `layout: 'root'` routes nest under `RootLayout`, the `*` catch-all stays last and outside it). Add a page = one
-  `APP_ROUTES` entry (+ a `PATHS` key; guard `app/routes/__tests__/appRoutes.test.ts`). The
+  `APP_ROUTES` entry (+ a `PATHS` key; guard `app/routes/__tests__/appRoutes.test.ts`). A `layout: 'root'` page gets
+  no site header, so it links out itself: logo → home and "Open editor" → `/draw`, like Help and Settings (BUG-287). The
   landing page never downloads the editor (`Editor` chunk ≈ 77 KB gzip) and vice versa. A failed chunk load after a
   deploy hits the `ErrorBoundary` (Reload). Guard: `src/__tests__/codeSplitting.test.ts`.
   The landing page's static imports must not reach the command registry or the Help shortcut list (it reuses
