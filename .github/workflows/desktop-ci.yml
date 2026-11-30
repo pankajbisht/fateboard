@@ -5,17 +5,36 @@
 #   Quality / Desktop static + unit ─┐   (lint, types, format, coverage, audit, Electron support)
 #   Build / Web bundle for desktop ──┴─> App / Electron (windows, macos, linux): E2E + unsigned package
 #
-# Runs for changes to apps/desktop, this workflow or the shared actions; nightly to catch web changes that break
-# the desktop app. Signing and publishing are NOT here (D5: protected "release" environment).
+# Runs for changes to apps/desktop, the shared workspace files (packages/*, lockfile, root config) or this
+# pipeline; nightly to catch web changes that break the desktop app. Signing and publishing are NOT here
+# (D5: protected "release" environment).
 name: Desktop CI
 
 on:
     push:
         branches: [main]
-        paths: [apps/desktop/**, .github/workflows/desktop-ci.yml, .github/actions/**]
+        paths:
+            - apps/desktop/**
+            - packages/**
+            - package.json
+            - pnpm-lock.yaml
+            - pnpm-workspace.yaml
+            - turbo.json
+            - .nvmrc
+            - .github/workflows/desktop-ci.yml
+            - .github/actions/**
     pull_request:
         branches: [main]
-        paths: [apps/desktop/**, .github/workflows/desktop-ci.yml, .github/actions/**]
+        paths:
+            - apps/desktop/**
+            - packages/**
+            - package.json
+            - pnpm-lock.yaml
+            - pnpm-workspace.yaml
+            - turbo.json
+            - .nvmrc
+            - .github/workflows/desktop-ci.yml
+            - .github/actions/**
     schedule:
         - cron: '30 3 * * *'
     workflow_dispatch:
@@ -36,16 +55,16 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: ./.github/actions/setup-node-deps
               with:
-                  app-dir: apps/desktop
+                  filter: fateboard-desktop
             - name: Lint, type-check, format, unit tests + coverage thresholds
               working-directory: apps/desktop
-              run: npm run check
+              run: pnpm run check
             - name: Dependency audit (fails on high / critical)
               working-directory: apps/desktop
-              run: npm run audit
+              run: pnpm run audit
             - name: Electron still supported (latest 3 majors)
               working-directory: apps/desktop
-              run: npm run electron:support
+              run: pnpm run electron:support
 
     web-bundle:
         name: Build / Web bundle for desktop
@@ -55,10 +74,10 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: ./.github/actions/setup-node-deps
               with:
-                  app-dir: apps/web
+                  filter: fateboard...
             - name: Build web app (analytics off)
               working-directory: apps/web
-              run: npm run build --ignore-scripts
+              run: pnpm run build
               env:
                   VITE_GA_ID: ''
                   VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
@@ -85,7 +104,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: ./.github/actions/setup-node-deps
               with:
-                  app-dir: apps/desktop
+                  filter: fateboard-desktop
             - name: Download web build
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
@@ -94,7 +113,7 @@ jobs:
             - name: Copy web build and bundle main process
               working-directory: apps/desktop
               shell: bash
-              run: npm run web:copy && npm run build
+              run: pnpm run web:copy && pnpm run build
               env:
                   FATEBOARD_WEB_DIST: ${{ github.workspace }}/web-dist
             # Ubuntu 24.04 restricts unprivileged user namespaces, which Chromium's sandbox needs.
@@ -104,15 +123,15 @@ jobs:
             - name: E2E (Linux, virtual display)
               if: runner.os == 'Linux'
               working-directory: apps/desktop
-              run: xvfb-run -a npm run e2e
+              run: xvfb-run -a pnpm run e2e
             - name: E2E
               if: runner.os != 'Linux'
               working-directory: apps/desktop
-              run: npm run e2e
+              run: pnpm run e2e
             - name: Package (unsigned, unpacked)
               working-directory: apps/desktop
               shell: bash
-              run: npx electron-builder --dir --publish never
+              run: pnpm exec electron-builder --dir --publish never
               env:
                   CSC_IDENTITY_AUTO_DISCOVERY: 'false'
             # Playwright cannot attach to a packaged build (fuses + debug-switch guard), so check it from outside.
@@ -120,7 +139,7 @@ jobs:
               working-directory: apps/desktop
               shell: bash
               run: |
-                  if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm run smoke:packaged; else npm run smoke:packaged; fi
+                  if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a pnpm run smoke:packaged; else pnpm run smoke:packaged; fi
             - name: Upload E2E report
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

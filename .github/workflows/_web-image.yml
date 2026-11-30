@@ -1,6 +1,6 @@
 # Reusable (called by web-ci.yml as "Build"): build the self-hosting image and check that it serves
-# the app (BUG-135). Layers are cached in the GitHub Actions cache, so `npm ci` inside the image
-# only reruns when package*.json / .npmrc change.
+# the app (BUG-135). Layers are cached in the GitHub Actions cache, so `pnpm fetch` inside the image
+# only reruns when pnpm-lock.yaml changes.
 name: Build container image
 
 on:
@@ -28,7 +28,10 @@ jobs:
               env:
                   DOCKER_BUILD_RECORD_UPLOAD: 'false' # no extra build-record artifact per run
               with:
-                  context: apps/web # the web app's own folder in the checkout (its Dockerfile + lockfile), not a fresh git clone
+                  # the repo root (the pnpm workspace: lockfile + apps/web + packages/*) from the checkout, not a fresh
+                  # git clone; apps/web/Dockerfile.dockerignore limits it to what the web build needs
+                  context: .
+                  file: apps/web/Dockerfile
                   load: true # into the local daemon for the smoke test
                   push: false
                   tags: fateboard:ci
