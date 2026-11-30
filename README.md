@@ -215,14 +215,15 @@ Deployment target: GitHub Pages serves the static files built by `pnpm run build
 
 - Work on a branch, never on `main`; open a pull request. Branch names: `feat/…`, `fix/…`, `refactor/…`, `chore/…`,
   `docs/…`.
-- Commit messages follow Conventional Commits: `type(scope): summary`, e.g. `fix(canvas): keep selection on zoom`.
+- Commit messages follow Conventional Commits: `type(scope): subject`, e.g. `fix(canvas): keep the selection on zoom`
+  (full rules: [CONVENTIONS](apps/web/docs/CONVENTIONS.md) "Git: branches and commits").
 - Git hooks (root `.husky/`, installed by `pnpm install`; husky runs them with `node_modules/.bin` on PATH):
 
     | Hook            | What it checks                                                                                                                                                                                                                                                                                      |
     | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
     | `pre-commit`    | not on `main`; no npm / yarn / bun lockfile; no leftover conflict markers; when a `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` is staged: the lockfile matches, is staged too and is one YAML document; then lint-staged (each package's own rules: Prettier + ESLint on staged files) |
-    | `commit-msg`    | Conventional Commits via commitlint (`commitlint.config.js`); merge, revert, `fixup!` and `squash!` commits pass                                                                                                                                                                                    |
-    | `pre-push`      | no direct push to `main`; lint + type-check + format of the packages changed since `main` (`turbo --affected`, cached), and of the root files. Tests run in CI                                                                                                                                      |
+    | `commit-msg`    | Conventional Commits with the rules of [CONVENTIONS](apps/web/docs/CONVENTIONS.md) "Git: branches and commits" (header ≤ 72, lowercase imperative subject), checked by the same validator Claude's `/fate-ship` uses; git's merge / revert and local `fixup!` / `squash!` commits pass              |
+    | `pre-push`      | no direct push to `main`; a new remote branch must be named `<type>/<description>`; lint + type-check + format of the packages changed since `main` (`turbo --affected`, cached), and of the root files. Tests run in CI                                                                            |
     | `post-merge`    | reminds you to run `pnpm install` when a pull brought a new `pnpm-lock.yaml`                                                                                                                                                                                                                        |
     | `post-checkout` | the same reminder when switching to a branch with a different lockfile                                                                                                                                                                                                                              |
 

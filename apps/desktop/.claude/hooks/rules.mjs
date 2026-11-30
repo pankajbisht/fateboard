@@ -132,9 +132,6 @@ export function checkEdit(file, before, after) {
     if (file === 'package.json') {
         if (/"[^"]+":\s*"[\^~]\d/.test(text))
             return block('package.json: versions are exact (no ^ or ~).');
-        if (/"allowScripts"/.test(after) && /":\s*true/.test(text)) {
-            return ask('package.json approves a new install script; say why it is needed.');
-        }
     }
 
     const isTest = /(__tests__\/|\.test\.|\.spec\.|^e2e\/)/.test(file);
