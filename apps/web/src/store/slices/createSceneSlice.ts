@@ -348,7 +348,7 @@ export const createSceneSlice: SliceCreator<SceneSlice> = (set, get, store) => {
             set({ sceneGuides: g.includes(guide) ? g.filter((x) => x !== guide) : [...g, guide] });
         },
 
-        ...createSceneLibraryActions(set, () => peers().studioScene, toast),
+        ...createSceneLibraryActions(set, () => peers().studioScene, toast, peers),
 
         placeStudioScene: async () => {
             const { canvas, studioScene: scene } = peers();

@@ -9,6 +9,7 @@ const ComicPanel = lazy(() => import('../comic/ComicPanel'));
 const NotesPanel = lazy(() => import('../notes/NotesPanel'));
 const CharactersPanel = lazy(() => import('../character/CharactersPanel'));
 const SceneObjectsPanel = lazy(() => import('../props/SceneObjectsPanel'));
+const LibraryPanel = lazy(() => import('../library/LibraryPanel'));
 
 /**
  * Left rail. Pen, Pencil and Brush are one block (`group: 'draw'`, separators around it); the Laser is
@@ -135,6 +136,17 @@ const editorsidebarconfig = [
         panel: (
             <Suspense fallback={null}>
                 <SceneObjectsPanel />
+            </Suspense>
+        ),
+    },
+    {
+        id: 'library',
+        label: 'Library',
+        icon: 'library',
+        kind: 'panel',
+        panel: (
+            <Suspense fallback={null}>
+                <LibraryPanel />
             </Suspense>
         ),
     },

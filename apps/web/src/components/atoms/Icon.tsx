@@ -38,6 +38,7 @@ import {
     Upload,
     CopyPlus,
     Ellipsis,
+    LibraryBig,
     Eye,
     File,
     FileOutput,
@@ -359,6 +360,8 @@ export const ICONS = {
 
     // character studio
     character: PersonStanding,
+    // Library panel (clipboard + saved things)
+    library: LibraryBig,
     // scene objects (props library)
     'scene-objects': TreePine,
     shuffle: Shuffle,

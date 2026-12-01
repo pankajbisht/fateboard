@@ -951,3 +951,14 @@ speed / strength; the microphone is asked only when "Use the microphone" is pres
 24 max). Heatmap boxes, snap line, challenge axis / hint, time machine (top context only) are helpers or overlays, never
 saved. Challenge targets are ordinary paths (removed by "End challenge").
 
+## Clipboard (Library): `createClipboardSlice.ts` (+ `clipboard/placeClip.ts`, `clipboard/objectsClip.ts`, `src/library/clip.ts`)
+
+Added 2026-12-01 (docs/LIBRARY.md L2–L4). Keys: `clipItems`, `clipStatus`, `loadClips`, `pushClip`, `pinClip`,
+`renameClip`, `removeClip`, `applyClip`, `placeClipData`. Stored with `clipStorage` (project database,
+read-modify-write; unknown entries kept). Reads: `canvas`, `clipboard` + `paste` (Layers: an Objects clip goes
+through the paste path; the slice watches `clipboard` to capture each Ctrl+C / Ctrl+X), `addProp` (Props),
+`characterStudioOpen` / `studioMode` / `addSceneActor` / `addSceneProp` / `openSceneStudio` /
+`loadStudioCharacter` (studio), `showToast`. Pushed by: `saveStudioToLibrary` (Character), `saveStudioScene`
+(`sceneLibrary.ts`), `importPropFile` (`props/propLibrary.ts`). Binds its own `dragover` / `drop` on the canvas
+for Library cards (`CLIP_DRAG_TYPE`).
+

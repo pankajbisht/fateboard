@@ -23,6 +23,7 @@ import { createCharacterStorage } from './characterStorage';
 import { createSceneStorage } from './sceneStorage';
 import type { KeyValueBackend } from './types';
 import { createErrorLogStorage } from './errorLogStorage';
+import { createClipStorage } from './clipStorage';
 
 /** IndexedDB database of the opendb store (projects). */
 export const PROJECT_DATABASE = 'fateboard-data';
@@ -62,6 +63,8 @@ export const characterStorage = createCharacterStorage(projectBackend);
 export const sceneStorage = createSceneStorage(projectBackend);
 /** Scene Objects: the user's own props (imported SVG / PNG), in the same project database. */
 export const propStorage = createPropStorage(projectBackend);
+/** Library clipboard items (docs/LIBRARY.md), in the same project database. */
+export const clipStorage = createClipStorage(projectBackend);
 /** Fight combos: the user's own sequences of exchanges, in the same project database. */
 export const comboStorage = createComboStorage(projectBackend);
 
@@ -100,3 +103,4 @@ export { readSessionFlag, writeSessionFlag } from './sessionFlags';
 export { createLatestWriter } from './latestWriter';
 export { keepStoredData, isStoredDataKept } from './keepStoredData';
 export { ERROR_LOG_KEY, type ErrorLogEntry } from './errorLogStorage';
+export { CLIP_LIBRARY_KEY, type ClipStorage } from './clipStorage';

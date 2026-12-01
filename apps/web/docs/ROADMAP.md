@@ -178,7 +178,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 2   | Video size presets (1080p, 4K, square, vertical 9:16) (F4.4)                           | ✅     |
 | 3   | Self-hosted fonts + PWA (offline, install, open `.fateboard`, update toast) (PLATFORMS P1) | ✅  |
 | 4   | Local error log (no remote service: kept in the browser, downloadable from Settings)   | ✅     |
-| 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ⬜     |
+| 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ✅     |
 | 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ⬜     |
 | 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ⬜     |
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ⬜ |
