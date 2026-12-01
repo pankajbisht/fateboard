@@ -163,3 +163,35 @@ names on toolbar buttons (BUG-043), remove `console.log` (BUG-037).
 
 Snap/grid comes before shapes and templates because it is small once M2 lands and makes both easier to verify.
 Animation is last of the named features because it depends on persistence, history and geometry all being right.
+
+## Next (2026-12-01): owner order, no backend
+
+Owner (2026-12-01): work the "what next" plan **without the backend** (and without the AI features that need its
+proxy), one task at a time by priority; **all functionality first, then unit + E2E tests for everything**. Owner
+answers the same day: dependencies `@fontsource/*`, `vite-plugin-pwa`, `@modelcontextprotocol/sdk` (desktop) allowed;
+persistent-storage and microphone prompts allowed; Q17 = **zip container** (in-house, `CompressionStream`); one commit
+per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · ⏳ in progress · ⬜ not started.
+
+| #   | Task                                                                                  | Status |
+| --- | ------------------------------------------------------------------------------------- | ------ |
+| 1   | Storage safety: BUG-174 (ask to keep storage), BUG-187 (startup race)                  | ✅     |
+| 2   | Video size presets (1080p, 4K, square, vertical 9:16) (F4.4)                           | ⬜     |
+| 3   | Self-hosted fonts + PWA (offline, install, open `.fateboard`, update toast) (PLATFORMS P1) | ⬜  |
+| 4   | Local error log (no remote service: kept in the browser, downloadable from Settings)   | ⬜     |
+| 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ⬜     |
+| 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ⬜     |
+| 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ⬜     |
+| 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ⬜ |
+| 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ⬜     |
+| 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ⬜     |
+| 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ⬜     |
+| 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ⬜     |
+| 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ⬜ |
+| 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ⬜ |
+| 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ⬜     |
+| 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ⬜     |
+| 17  | i18n: strings out of components, Japanese first                                        | ⬜     |
+| 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ⬜     |
+
+Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),
+browser extension, mobile apps, analytics (remote service), smudge / paint mixing (needs a raster layer type).

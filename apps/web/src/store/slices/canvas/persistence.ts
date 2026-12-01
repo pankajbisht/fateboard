@@ -1,5 +1,6 @@
 import {
     createLatestWriter,
+    keepStoredData,
     projectStorage,
     type ProjectDoc,
     type StoredBoard,
@@ -74,6 +75,8 @@ export function createPersistence(get: () => PersistPeers) {
     const writer = createLatestWriter((doc: ProjectDoc) => projectStorage.save(doc), {
         onSaved: () => {
             saveFailureShown = false;
+            // the first saved change asks the browser to keep the boards (BUG-174; once per session)
+            void keepStoredData();
         },
         onError: (error) => {
             console.error('[canvas] failed to save the project:', error);

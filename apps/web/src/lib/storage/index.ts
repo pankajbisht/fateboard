@@ -94,3 +94,4 @@ export {
 export { readLocalList, writeLocalList } from './localList';
 export { readSessionFlag, writeSessionFlag } from './sessionFlags';
 export { createLatestWriter } from './latestWriter';
+export { keepStoredData, isStoredDataKept } from './keepStoredData';

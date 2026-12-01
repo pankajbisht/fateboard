@@ -11,6 +11,7 @@ import type { CanvasPreset } from '@/components/organisms/board/board.type';
 import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
 import { projectStorage, type StoredBoard } from '@/lib/storage';
 import { createPersistence, downloadText } from './canvas/persistence';
+import { captureEarlyEdits, restoreEarlyEdits } from './canvas/earlyEdits';
 import { emptyAnimation } from '@/animation/engine';
 import { applySizeSetting, startBoardPreset } from '../pagePreset';
 import { resolveTool, type CanvasTool } from '../canvasTools';
@@ -600,6 +601,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             ps.lock++;
             ps.dropped = false;
             let saveEditsAfter = false; // edited during the read: saved once unlocked (BUG-186)
+            const presetBefore = get().selectedPreset; // a size picked during the read stays (BUG-187)
 
             try {
                 let saved: StoredBoard | null;
@@ -625,13 +627,14 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
                 // nothing saved: the first board starts at the default size
                 if (!saved) {
-                    if (canvas.getObjects().length === 0) applyDefaultPreset();
+                    const fresh = get().selectedPreset === presetBefore;
+                    if (canvas.getObjects().length === 0 && fresh) applyDefaultPreset();
                     saveEditsAfter = ps.dropped;
                     return false;
                 }
 
-                // The user already started drawing; don't clobber it.
-                if (canvas.getObjects().length > 0) return false;
+                // Drawn during the read: open the saved project, then put that drawing on top (BUG-187).
+                const early = captureEarlyEdits(canvas, SERIALIZE_PROPS);
 
                 let opened = false;
                 try {
@@ -646,6 +649,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 } catch (error) {
                     console.error('[canvas] the saved board could not be loaded:', error);
                 }
+                const keep = opened || canvas.getObjects().length === 0 ? early : [];
+                if (await restoreEarlyEdits(canvas, keep)) saveEditsAfter = true;
                 if (!opened) {
                     applyDefaultPreset(); // an empty new board replaces it
                     await persistence.keepUnreadableBoard(saved);
