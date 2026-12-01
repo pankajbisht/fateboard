@@ -91,6 +91,7 @@ export function ExportSection() {
             bitrate: bps,
             background: bg,
             fit,
+            audio: useStore.getState().audioClips, // the audio track, mixed into MP4 / WebM
             fileName: name.trim() || 'animation',
         });
     };

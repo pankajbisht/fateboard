@@ -9,6 +9,7 @@ import { NumberField } from '../../atoms/NumberField';
 import { Slider } from '../../atoms/Slider';
 import { LANE_PAD, LANE_X, MAX_PPS, MIN_PPS, clampPps, snapTime } from './animation.logic';
 import { TimelineRuler } from './TimelineRuler';
+import { AudioLanes } from './AudioLanes';
 import { TimelineTrack } from './TimelineTrack';
 import { usePresentIds } from './useAnimationCanvas';
 import { useKeyframeDrag } from './useKeyframeDrag';
@@ -167,6 +168,7 @@ export function Timeline({ selectedIds }: { selectedIds: string[] }) {
                         />
                     ))}
 
+                    <AudioLanes pps={pps} />
                     {/* dim everything outside the work area */}
                     {s.workIn > 0 && (
                         <div

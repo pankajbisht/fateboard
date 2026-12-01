@@ -1,4 +1,5 @@
 import type { Canvas } from 'fabric';
+import type { AudioClip } from './audio/audioClip';
 
 export type ExportMode = 'mp4-fast' | 'realtime' | 'png' | 'gif';
 export type ContainerFormat = 'mp4' | 'webm';
@@ -21,6 +22,8 @@ export interface BaseOptions {
     background: string;
     /** how the board fits an output of other proportions (default 'contain') */
     fit?: ExportFit;
+    /** the timeline's sound clips, mixed into the video (MP4 / WebM) */
+    audio?: readonly AudioClip[];
     /** Put the scene at time `t` (ms) on the canvas. */
     renderFrame: (t: number) => void;
     signal?: AbortSignal;
@@ -150,10 +153,13 @@ export async function renderMp4Fast(opts: BaseOptions): Promise<Blob> {
     }
     if (!codec) throw new Error(WEBCODECS_UNSUPPORTED);
 
+    const { prepareMp4Audio } = await import('./audio/mp4Audio');
+    const sound = await prepareMp4Audio(opts.audio, from, to);
     const target = new muxerLib.ArrayBufferTarget();
     const muxer = new muxerLib.Muxer({
         target,
         video: { codec: 'avc', width, height, frameRate: fps },
+        ...(sound ? { audio: sound.config } : {}),
         fastStart: 'in-memory',
     });
 
@@ -199,6 +205,8 @@ export async function renderMp4Fast(opts: BaseOptions): Promise<Blob> {
         }
         await encoder.flush();
         if (encoderError) throw encoderError;
+        if (sound) await sound.encode((chunk, meta) => muxer.addAudioChunk(chunk, meta), signal);
+        if (signal?.aborted) throw abortError();
         muxer.finalize();
         onProgress?.(1);
         return new Blob([target.buffer], { type: 'video/mp4' });
@@ -246,10 +254,16 @@ export async function renderRealtime(
         track = stream.getVideoTracks()[0];
     }
 
-    const recorder = new MediaRecorder(stream, {
-        mimeType: picked.mime,
-        videoBitsPerSecond: bitrate,
-    });
+    // the timeline's sound (2026-12-01): one more track; the codec list names the audio codec when it can
+    const { soundStream } = await import('./audio/audioEngine');
+    const sound = await soundStream(opts.audio ?? [], from);
+    let mimeType = picked.mime;
+    if (sound) {
+        stream.addTrack(sound.track);
+        const withAudio = `${picked.mime},${picked.ext === 'webm' ? 'opus' : 'mp4a.40.2'}`;
+        if (picked.mime.includes('codecs=') && mrSupports(withAudio)) mimeType = withAudio;
+    }
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const finished = new Promise<Blob>((resolve, reject) => {
@@ -266,6 +280,7 @@ export async function renderRealtime(
 
     frame(0);
     recorder.start(500);
+    await sound?.start();
     const t0 = performance.now();
 
     try {
@@ -282,12 +297,14 @@ export async function renderRealtime(
         });
         await new Promise((r) => setTimeout(r, Math.max(120, 2000 / fps)));
     } catch (err) {
+        sound?.stop();
         if (recorder.state !== 'inactive') recorder.stop();
         stream.getTracks().forEach((t) => t.stop());
         release();
         throw err;
     }
 
+    sound?.stop();
     if (recorder.state !== 'inactive') recorder.stop();
     const blob = await finished;
     stream.getTracks().forEach((t) => t.stop());

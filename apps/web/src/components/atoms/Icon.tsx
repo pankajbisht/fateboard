@@ -39,6 +39,9 @@ import {
     CopyPlus,
     Ellipsis,
     LibraryBig,
+    Mic,
+    Volume2,
+    VolumeX,
     Eye,
     File,
     FileOutput,
@@ -360,6 +363,10 @@ export const ICONS = {
 
     // character studio
     character: PersonStanding,
+    // audio track (timeline)
+    volume: Volume2,
+    'volume-off': VolumeX,
+    mic: Mic,
     // Library panel (clipboard + saved things)
     library: LibraryBig,
     // scene objects (props library)

@@ -75,7 +75,11 @@ Priority: high (headline feature), but it has the most blockers. Work, in order:
 7. ~~Timeline as a dock under the board (owner request), onion skin, motion paths (from the owner's "Anime Studio"
    brief).~~ Done 2026-11-17 (`TimelineDock`, Timeline slice, `src/animation/overlay/`; BUG-185 fixed with it).
 8. _(proposed, from the brief; one plan + owner decisions each, in this order)_:
-   a. **Audio track** (music / SFX / recorded or uploaded voice, waveform, volume / mute / solo) with the audio clock
+   a. ~~**Audio track**~~ Done 2026-12-01 (`createAudioSlice`, `animation/audio/`, `AudioLanes`): sound files and
+   microphone recordings at the playhead, waveform, drag in time, volume / mute, played with the timeline (follows
+   the animation clock), saved with the page's animation (15 MB a file, 40 MB a page), mixed into MP4 (WebCodecs
+   AAC or Opus) and realtime WebM / MP4. Not done: solo, trim handles, the audio clock as master. Original plan:
+   **Audio track** (music / SFX / recorded or uploaded voice, waveform, volume / mute / solo) with the audio clock
    as the playback master, mixed into the MP4 export (`OfflineAudioContext` + `AudioEncoder`; mp4-muxer already takes
    audio). Owner (2026-11-17): clips are stored in the project with their page (size-capped).
    b. **Scenes** = pages played in order with transitions (cut / fade / slide), one video for a multi-page project (Q12
@@ -189,7 +193,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ✅     |
 | 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ✅     |
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ✅ |
-| 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ⬜     |
+| 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ✅     |
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ⬜     |
 | 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ⬜     |
 | 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ⬜     |
