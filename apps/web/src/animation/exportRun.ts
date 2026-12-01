@@ -9,6 +9,7 @@ import {
     renderRealtime,
     renderStill,
     type ContainerFormat,
+    type ExportFit,
     type ExportMode,
 } from './exportVideo';
 
@@ -30,6 +31,8 @@ export interface ExportSettings {
     fps?: number;
     bitrate: number;
     background: string;
+    /** 'cover' fills a frame of other proportions (crops); default 'contain' (letterbox) */
+    fit?: ExportFit;
     fileName?: string;
     gif?: GifSettings;
 }
@@ -65,6 +68,7 @@ export async function runExport(o: {
         ...exportSize(canvas, settings.width, settings.height),
         bitrate: settings.bitrate,
         background: settings.background,
+        fit: settings.fit,
         onProgress: o.onProgress,
         renderFrame: (t: number) => applyTimelineAt(canvas, tracks, t, false),
     };

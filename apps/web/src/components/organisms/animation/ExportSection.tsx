@@ -6,6 +6,7 @@ import {
     getRealtimeFormats,
     supportsWebCodecs,
     type ContainerFormat,
+    type ExportFit,
     type ExportMode,
 } from '@/animation/exportVideo';
 import { Input } from '../../atoms/Input';
@@ -14,7 +15,14 @@ import { Field } from '../../molecules/Field';
 import { PaintTargetSwatch } from '../../molecules/PaintTargetSwatch';
 import { PanelAction } from '../../molecules/PanelAction';
 import { PanelSection } from '../../molecules/PanelSection';
-import { EXPORT_FPS, EXPORT_QUALITY, EXPORT_SIZES, GIF_FPS, GIF_WIDTHS } from './export.config';
+import {
+    EXPORT_FITS,
+    EXPORT_FPS,
+    EXPORT_QUALITY,
+    EXPORT_SIZES,
+    GIF_FPS,
+    GIF_WIDTHS,
+} from './export.config';
 import { ExportProgress } from './ExportProgress';
 import { GifFields } from './GifFields';
 
@@ -44,6 +52,7 @@ export function ExportSection() {
     const [container, setContainer] = useState<ContainerFormat>(realtimeFormats[0] ?? 'webm');
     const [range, setRange] = useState<'full' | 'work'>('full');
     const [size, setSize] = useState('1080');
+    const [fit, setFit] = useState<ExportFit>('contain');
     const [quality, setQuality] = useState('high');
     const [bg, setBg] = useState('#ffffff');
     const [name, setName] = useState('animation');
@@ -81,6 +90,7 @@ export function ExportSection() {
                 : {}),
             bitrate: bps,
             background: bg,
+            fit,
             fileName: name.trim() || 'animation',
         });
     };
@@ -151,6 +161,17 @@ export function ExportSection() {
                             onChange={setSize}
                             disabled={rendering}
                             options={EXPORT_SIZES.map((x) => ({ value: x.id, label: x.label }))}
+                        />
+                    </Field>
+                )}
+                {!isGif && size !== 'canvas' && (
+                    <Field wrap label="Framing">
+                        <Select<ExportFit>
+                            aria-label="Framing"
+                            value={fit}
+                            onChange={setFit}
+                            disabled={rendering}
+                            options={EXPORT_FITS}
                         />
                     </Field>
                 )}

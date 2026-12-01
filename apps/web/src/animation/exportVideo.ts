@@ -3,6 +3,9 @@ import type { Canvas } from 'fabric';
 export type ExportMode = 'mp4-fast' | 'realtime' | 'png' | 'gif';
 export type ContainerFormat = 'mp4' | 'webm';
 
+/** 'contain' letterboxes the whole board; 'cover' fills the frame and crops the board's edges. */
+export type ExportFit = 'contain' | 'cover';
+
 export const WEBCODECS_UNSUPPORTED = 'WEBCODECS_UNSUPPORTED';
 
 export interface BaseOptions {
@@ -16,6 +19,8 @@ export interface BaseOptions {
     /** bits per second */
     bitrate: number;
     background: string;
+    /** how the board fits an output of other proportions (default 'contain') */
+    fit?: ExportFit;
     /** Put the scene at time `t` (ms) on the canvas. */
     renderFrame: (t: number) => void;
     signal?: AbortSignal;
@@ -61,7 +66,8 @@ function withoutBackground<T>(canvas: Canvas, render: () => T): T {
 }
 
 /**
- * Letterboxes the (re-rendered, crisp) Fabric canvas onto a fixed-size output canvas. `background: null`
+ * Letterboxes (or, with `fit: 'cover'`, fills and crops) the re-rendered, crisp Fabric canvas onto a fixed-size
+ * output canvas. `background: null`
  * keeps transparency (GIF); `readBack` asks for a canvas that is cheap to read pixels from every frame.
  */
 export function makeCompositor(
@@ -70,13 +76,17 @@ export function makeCompositor(
     height: number,
     background: string | null,
     readBack = false,
+    fit: ExportFit = 'contain',
 ) {
     const out = document.createElement('canvas');
     out.width = width;
     out.height = height;
     const ctx = out.getContext('2d', { alpha: background === null, willReadFrequently: readBack });
     if (!ctx) throw new Error('Could not create a 2D context for export.');
-    const scale = Math.min(width / canvas.getWidth(), height / canvas.getHeight());
+    const scale = (fit === 'cover' ? Math.max : Math.min)(
+        width / canvas.getWidth(),
+        height / canvas.getHeight(),
+    );
 
     const draw = () => {
         // toCanvasElement re-renders the scene at `scale`, so 1080p output is sharp, not an upscaled screenshot.
@@ -154,7 +164,14 @@ export async function renderMp4Fast(opts: BaseOptions): Promise<Blob> {
     });
     encoder.configure({ codec, width, height, bitrate, framerate: fps });
 
-    const { out, draw, release } = makeCompositor(canvas, width, height, background);
+    const { out, draw, release } = makeCompositor(
+        canvas,
+        width,
+        height,
+        background,
+        false,
+        opts.fit,
+    );
     const span = Math.max(1, to - from);
     const total = Math.max(1, Math.floor((span / 1000) * fps) + 1);
     const frameUs = 1_000_000 / fps;
@@ -213,7 +230,14 @@ export async function renderRealtime(
 
     const width = even(opts.width);
     const height = even(opts.height);
-    const { out, draw, release } = makeCompositor(canvas, width, height, background);
+    const { out, draw, release } = makeCompositor(
+        canvas,
+        width,
+        height,
+        background,
+        false,
+        opts.fit,
+    );
 
     let stream = out.captureStream(0);
     let track = stream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
@@ -274,12 +298,19 @@ export async function renderRealtime(
 /* ───────────────────────── 3. PNG still ───────────────────────── */
 
 export async function renderStill(
-    opts: Pick<BaseOptions, 'canvas' | 'width' | 'height' | 'background'>,
+    opts: Pick<BaseOptions, 'canvas' | 'width' | 'height' | 'background' | 'fit'>,
 ): Promise<Blob> {
     const { canvas, background } = opts;
     const width = Math.round(opts.width);
     const height = Math.round(opts.height);
-    const { out, draw, release } = makeCompositor(canvas, width, height, background);
+    const { out, draw, release } = makeCompositor(
+        canvas,
+        width,
+        height,
+        background,
+        false,
+        opts.fit,
+    );
     draw();
     return new Promise<Blob>((resolve, reject) =>
         out.toBlob((b) => {
