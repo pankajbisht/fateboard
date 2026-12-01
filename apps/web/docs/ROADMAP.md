@@ -119,8 +119,9 @@ Reflect selection; layer blur (BUG-220); colour wheel; zoom to 6400 % with sharp
 (BUG-208). **2026-11-17:** Copy spray (Shift + S, Illustrator's Symbol Sprayer): spray copies of the selection along a
 drag, one group per drag. **2026-11-27:** one Spray tool with modes (Paint, Mist, Splatter, Copy); Copy spray
 is its Copy mode (Shift + S removed). Limits vs native editors: docs/LIMITATIONS.md.
-**Next:** paint mixing / smudge (needs a raster layer type), tilt and barrel rotation for brushes, saving brush
-settings (BUG-222), per-action undo for tools (BUG-223); Copy spray: symmetry while spraying, shared photos in saved files (BUG-239).
+**Done 2026-12-01:** pen tilt → size and "Turn with the pen" (barrel rotation, else azimuth) for stamp brushes
+(`penInput` tilt / angle, strokes keep `stampOrient`); brush overrides and tool options saved (BUG-222).
+**Next:** paint mixing / smudge (needs a raster layer type), per-action undo for tools (BUG-223); Copy spray: symmetry while spraying, shared photos in saved files (BUG-239).
 **Blocking bugs:** none open.
 
 ### F9. Manga kit _(owner request 2026-11-17, phase 2)_
@@ -194,7 +195,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ✅     |
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ✅ |
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ✅     |
-| 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ⬜     |
+| 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ✅     |
 | 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ⬜     |
 | 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ⬜     |
 | 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ⬜ |

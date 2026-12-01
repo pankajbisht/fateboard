@@ -11,7 +11,7 @@ import { coalescedScenePoints, penSample } from '@/lib/canvas/penInput';
 import { DabWalker, dabBounds, strokeDabs, type StrokePoint } from './dabs';
 import { newSeed } from './rng';
 import { applyStrokeTexture, renderDabs } from './renderDabs';
-import { StampStroke, packPoints } from './StampStroke';
+import { StampStroke, packOrient, packPoints } from './StampStroke';
 import type { StampParams } from './stampParams';
 
 export type StampBrushOptions = {
@@ -55,6 +55,7 @@ export class StampBrush extends BaseBrush {
     private raf = 0;
     private smoothed: { x: number; y: number } | null = null;
     private pressure = 1;
+    private orient: { a?: number; l?: number } = {};
     private layer: HTMLCanvasElement | null = null;
 
     constructor(canvas: Canvas, options: StampBrushOptions) {
@@ -64,7 +65,13 @@ export class StampBrush extends BaseBrush {
 
     /** Pen pressure behind Fabric's mouse / touch event (BUG-234, lib/canvas/penInput); 1 otherwise. */
     private pressureOf(e: unknown) {
-        return penSample(this.canvas.upperCanvasEl, e).pressure;
+        const s = penSample(this.canvas.upperCanvasEl, e);
+        // the pen's turn and tilt go with the samples (tilt size, pen angle; stampOrient)
+        this.orient = {
+            ...(s.angle !== null ? { a: s.angle } : {}),
+            ...(s.tilt > 0 ? { l: s.tilt } : {}),
+        };
+        return s.pressure;
     }
 
     /** Layer in the top canvas's device pixels; its transform maps scene units like the canvas. */
@@ -170,6 +177,7 @@ export class StampBrush extends BaseBrush {
             y: Math.round(next.y * 100) / 100,
             p: Math.round(pressure * 1000) / 1000,
             t,
+            ...this.orient,
         });
     }
 
@@ -232,6 +240,7 @@ export class StampBrush extends BaseBrush {
             originY: 'top',
             name: this.label,
             stampPoints: packPoints(local),
+            stampOrient: packOrient(local),
             stampParams: this.params,
             stampColor: this.color,
             stampSize: this.width,

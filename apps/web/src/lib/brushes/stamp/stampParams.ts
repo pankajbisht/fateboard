@@ -45,6 +45,10 @@ export interface StampParams {
     angle: number;
     /** Random turn, 0 … 1 (× 360°). */
     angleJitter: number;
+    /** Pen tilt makes the dab bigger (shading with the side of a pencil), 0 … 1 (× 2 at lying flat). */
+    tiltSize: number;
+    /** The tip turns with the pen (barrel rotation, else the way it leans) when the pen reports it. */
+    penAngle: boolean;
     /** The tip turns with the stroke direction (flat brushes, calligraphy, speed lines). */
     followStroke: boolean;
     /** Watercolour wet edge: pigment pools at the rim of each dab, 0 … 1. */
@@ -109,6 +113,8 @@ export const DEFAULT_STAMP: StampParams = {
     roundness: 1,
     angle: 0,
     angleJitter: 0,
+    tiltSize: 0,
+    penAngle: false,
     followStroke: false,
     wetEdges: 0,
     spacing: 0.12,
@@ -144,6 +150,7 @@ export const STAMP_RANGES = {
     roundness: [0.05, 1],
     angle: [0, 360],
     angleJitter: [0, 1],
+    tiltSize: [0, 1],
     wetEdges: [0, 1],
     spacing: [0.02, 3],
     flow: [0.01, 1],
@@ -190,6 +197,7 @@ export function resolveStamp(
     if (DAB_BLENDS.includes(p.blend as DabBlend)) out.blend = p.blend as DabBlend;
     if (typeof p.color2 === 'string' && HEX.test(p.color2)) out.color2 = p.color2.toLowerCase();
     if (typeof p.followStroke === 'boolean') out.followStroke = p.followStroke;
+    if (typeof p.penAngle === 'boolean') out.penAngle = p.penAngle;
     if (typeof p.spray === 'boolean') out.spray = p.spray;
     return out;
 }

@@ -8,7 +8,16 @@ import { gaussian, mulberry32 } from './rng';
 import type { StampParams } from './stampParams';
 
 /** One pointer sample: position (object units), pressure 0 … 1 (a mouse is 1), time in ms from the start. */
-export type StrokePoint = { x: number; y: number; p: number; t: number };
+export type StrokePoint = {
+    x: number;
+    y: number;
+    p: number;
+    t: number;
+    /** pen turn, degrees (2026-12-01: tilt / barrel rotation; absent for a mouse) */
+    a?: number;
+    /** pen tilt, 0 (upright) … 1 (flat) */
+    l?: number;
+};
 
 export type Dab = {
     x: number;
@@ -211,7 +220,7 @@ export class DabWalker {
     private emit(q: StrokePoint, speed: number, out: Dab[], dist = 0) {
         const P = this.params;
         const rnd = this.rnd;
-        const base = this.sizeAt(dist, q.p, speed);
+        const base = this.sizeAt(dist, q.p, speed) * (1 + P.tiltSize * clamp(q.l ?? 0, 0, 1));
         const pressureAlpha = 1 - P.pressureOpacity + P.pressureOpacity * clamp(q.p, 0, 1);
         const jag = P.jag > 0 ? this.jagAt(dist) : 0;
         for (let i = 0; i < P.count; i++) {
@@ -236,9 +245,10 @@ export class DabWalker {
                 y += Math.cos(this.dir) * across + Math.sin(this.dir) * along;
             }
             if (P.drift > 0) y -= P.drift * rnd() * base * 2;
+            const pen = P.penAngle && typeof q.a === 'number' ? (q.a * Math.PI) / 180 : null;
             const angle =
                 (P.angle * Math.PI) / 180 +
-                (P.followStroke ? this.dir : 0) +
+                (pen ?? (P.followStroke ? this.dir : 0)) +
                 (rnd() * 2 - 1) * Math.PI * P.angleJitter;
             const alpha = clamp(P.flow * pressureAlpha * (1 - P.opacityJitter * rnd()), 0, 1);
             out.push({ x, y, size, angle, sy: P.roundness, alpha, color: this.colorAt(dist) });
