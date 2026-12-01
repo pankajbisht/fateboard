@@ -183,7 +183,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 4   | Local error log (no remote service: kept in the browser, downloadable from Settings)   | ✅     |
 | 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ✅     |
 | 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ✅     |
-| 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ⬜     |
+| 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ✅     |
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ⬜ |
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ⬜     |
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ⬜     |

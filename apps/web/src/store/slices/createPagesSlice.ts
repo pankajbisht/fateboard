@@ -3,7 +3,7 @@ import { makeThumbnail } from '../pageThumbnail';
 import type { SliceCreator } from '../types';
 import type { Orientation, PageFormat } from '@lib/types/page';
 import { DEFAULT_PAGE_BACKGROUND, isFreehand, type CustomPageSize } from './createPageSlice';
-import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
+import { CUSTOM_PROPS, serializeCanvas, upgradeProject } from '@/lib/serialization';
 import type { ProjectDoc } from '@/lib/storage';
 import { emptyAnimation, type AnimationData } from '@/animation/engine';
 import type { CanvasPreset } from '@/components/organisms/board/board.type';
@@ -493,7 +493,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
         importProject: (json) =>
             runExclusive(async () => {
                 try {
-                    const data = typeof json === 'string' ? JSON.parse(json) : json;
+                    const data = upgradeProject(json, PROJECT_VERSION); // newer: unreadable (P10)
                     const raw = Array.isArray(data) ? data : data?.pages;
                     if (!Array.isArray(raw) || !raw.length) return false;
 

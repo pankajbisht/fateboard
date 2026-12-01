@@ -10,7 +10,8 @@ import { DEFAULT_CANVAS_PRESET } from '@/components/organisms/board/board.config
 import type { CanvasPreset } from '@/components/organisms/board/board.type';
 import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
 import { projectStorage, type StoredBoard } from '@/lib/storage';
-import { createPersistence, downloadText } from './canvas/persistence';
+import { createPersistence } from './canvas/persistence';
+import { downloadProjectFile } from '@/lib/fileFormat/fateboardFile';
 import { captureEarlyEdits, restoreEarlyEdits } from './canvas/earlyEdits';
 import { emptyAnimation } from '@/animation/engine';
 import { applySizeSetting, startBoardPreset } from '../pagePreset';
@@ -677,7 +678,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                     get().exportProject?.() ??
                     JSON.stringify(serializeCanvas(canvas, SERIALIZE_PROPS));
 
-                downloadText(json, 'drawing.fateboard');
+                void downloadProjectFile(json); // a zip with the pictures as files (Q17)
             } catch (error) {
                 console.error('Failed to export canvas:', error);
             }

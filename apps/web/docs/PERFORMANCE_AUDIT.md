@@ -953,7 +953,7 @@ the shape slice's existing `object:added` rehydrate. Test: draw a stroke, undo +
 `perPixelTargetFind: true` (today: false). E2E: click inside a diagonal stroke's bounding box but off the ink after
 a reload → nothing selected.
 
-### P10. Read the project version; one place for upgrades (item 21) — medium
+### P10. Read the project version; one place for upgrades (item 21) — DONE 2026-12-01
 
 Behaviour change (intended): a project from a newer build is refused and kept by the BUG-154 path instead of
 loading half-understood. Line-neutral for `createPagesSlice.ts` (548 / 549). Add to `lib/serialization.ts`:

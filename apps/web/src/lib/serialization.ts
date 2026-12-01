@@ -153,3 +153,36 @@ export function serializeCanvas(
         for (const { obj, live } of swapped.reverse()) Object.assign(obj, live);
     }
 }
+
+/** A project document while it is read (before page normalisation). */
+export type ProjectData = Record<string, unknown> & { pages?: unknown; currentPageId?: unknown };
+
+/** Upgrade steps (P10): `PROJECT_MIGRATIONS[v]` turns version v into v + 1. Never edit a shipped step. */
+export const PROJECT_MIGRATIONS: Record<number, (doc: ProjectData) => ProjectData> = {};
+
+/**
+ * Parse a project (file text or object) and upgrade it to `current` (P10, docs/PERFORMANCE_AUDIT.md). Null when it
+ * is newer than this build or a step is missing (the caller treats it as unreadable, BUG-154). Throws on invalid
+ * JSON, like JSON.parse. Files from before versioning (a bare page array, or no `version`) are version 1.
+ */
+export function upgradeProject(input: unknown, current: number): ProjectData | null {
+    const parsed: unknown = typeof input === 'string' ? JSON.parse(input) : input;
+    if (!parsed || typeof parsed !== 'object') return null;
+    let doc: ProjectData = Array.isArray(parsed) ? { pages: parsed } : (parsed as ProjectData);
+    const stated = Number(doc.version ?? 1);
+    let v = Number.isInteger(stated) && stated >= 1 ? stated : 1;
+    if (v > current) {
+        console.error(`[serialization] project version ${v} is newer than this app (${current})`);
+        return null;
+    }
+    while (v < current) {
+        const step = PROJECT_MIGRATIONS[v];
+        if (!step) {
+            console.error(`[serialization] no upgrade from project version ${v}`);
+            return null;
+        }
+        doc = step(doc);
+        v += 1;
+    }
+    return doc;
+}

@@ -4,6 +4,7 @@ import { importSVG } from './svgImporter';
 import * as fabric from 'fabric';
 import { importFabricJSON } from './importFabricJSON';
 import { useStore } from '@/store';
+import { unpackProject } from '@/lib/fileFormat/fateboardFile';
 
 // export async function importFile(
 //   canvas: fabric.Canvas,
@@ -53,7 +54,8 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
     let data: unknown = null;
     let text = '';
     try {
-        text = await file.text();
+        // a .fateboard zip (file format v1, Q17) or plain JSON (older files)
+        text = await unpackProject(new Uint8Array(await file.arrayBuffer()));
         data = JSON.parse(text);
     } catch {
         /* not JSON: the board importer reports it */
