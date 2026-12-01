@@ -2,6 +2,7 @@
  * Electron main process. Small on purpose: it serves the bundled web build, locks the window down and
  * handles OS-level app behaviour. Editor logic never lives here (apps/web/docs/DESKTOP.md §3).
  */
+import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -14,10 +15,14 @@ import {
     screen,
     session,
     shell,
+    clipboard,
+    type MessageBoxOptions,
 } from 'electron';
 import { fileFromArgv, parseRecent, type RecentFile } from './files';
 import { CHANNELS, registerIpc } from './ipc';
 import { menuTemplate } from './menu';
+import { startMcpServer } from './mcp';
+import { claudeCodeCommand, parseMcpSettings, type McpSettings } from './mcpPolicy';
 import { restoreWindowState, type WindowState } from './windowState';
 import {
     APP_START_URL,
@@ -86,6 +91,61 @@ const bridge = registerIpc({
     },
     addRecentDocument: (p) => app.addRecentDocument(p),
 });
+
+// Local MCP server (Claude drawing into the board), off until the user turns it on (PLATFORMS.md §10.2)
+let mcp: McpSettings | null = null;
+let stopMcp: (() => Promise<void>) | null = null;
+const mcpSettings = () =>
+    (mcp ??= parseMcpSettings(readJson('mcp.json'), () => randomBytes(24).toString('hex')));
+async function applyMcp(): Promise<void> {
+    await stopMcp?.();
+    stopMcp = null;
+    const s = mcpSettings();
+    writeJson('mcp.json', s);
+    if (!s.enabled) return;
+    try {
+        stopMcp = await startMcpServer(s, (tool, args) => bridge.askPage(tool, args));
+    } catch (error) {
+        console.error('[desktop] the MCP server did not start', error);
+        void dialog.showMessageBox({
+            type: 'error',
+            message: 'Claude could not be connected',
+            detail: `Port ${s.port} is in use by another program.`,
+        });
+    }
+}
+async function claudeConnection(): Promise<void> {
+    const s = mcpSettings();
+    const w = mainWindow;
+    const ask = (o: MessageBoxOptions) =>
+        w ? dialog.showMessageBox(w, o) : dialog.showMessageBox(o);
+    if (!s.enabled) {
+        const r = await ask({
+            type: 'question',
+            buttons: ['Turn on', 'Cancel'],
+            defaultId: 0,
+            cancelId: 1,
+            message: 'Let Claude draw in Fateboard?',
+            detail: 'Claude Code and Claude Desktop can read the open page and add diagrams to it. Fateboard listens on this computer only, and only to clients that have its secret key.',
+        });
+        if (r.response !== 0) return;
+        s.enabled = true;
+        await applyMcp();
+    }
+    const r = await ask({
+        type: 'info',
+        buttons: ['Copy command', 'Turn off', 'Close'],
+        defaultId: 0,
+        cancelId: 2,
+        message: 'Claude connection is on',
+        detail: `In a terminal, run this once to connect Claude Code:\n\n${claudeCodeCommand(s)}\n\nKeep the key secret: it lets a program draw in your boards.`,
+    });
+    if (r.response === 0) void clipboard.writeText(claudeCodeCommand(s));
+    if (r.response === 1) {
+        s.enabled = false;
+        await applyMcp();
+    }
+}
 
 // macOS opens files through an event (also before the app is ready): queued until the page listens
 app.on('open-file', (event, filePath) => {
@@ -178,9 +238,13 @@ if (!app.requestSingleInstanceLock()) {
         .then(() => {
             registerAppProtocol(session.defaultSession, rendererRoot());
             installSecurityHandlers(app, session.defaultSession, shell);
-            const template = menuTemplate(process.platform, app.isPackaged, (command) =>
-                mainWindow?.webContents.send(CHANNELS.menu, command),
+            const template = menuTemplate(
+                process.platform,
+                app.isPackaged,
+                (command) => mainWindow?.webContents.send(CHANNELS.menu, command),
+                () => void claudeConnection(),
             );
+            void applyMcp();
             Menu.setApplicationMenu(template ? Menu.buildFromTemplate(template) : null);
             mainWindow = createMainWindow();
             const launched = fileFromArgv(process.argv);

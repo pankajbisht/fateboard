@@ -42,5 +42,6 @@ export function desktopPlatform(bridge: DesktopBridge): Platform {
         window: { setTitle: (t) => bridge.setTitle(t), setDirty: (d) => bridge.setDirty(d) },
         onOpenFile: (handler) => bridge.onOpenFile((f) => handler(opened(f)!)),
         onMenuCommand: (handler) => bridge.onMenuCommand(handler),
+        onToolRequest: (handler) => bridge.onToolRequest?.(handler) ?? (() => {}),
     };
 }

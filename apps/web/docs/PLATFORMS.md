@@ -406,6 +406,14 @@ API practices (from the current Claude API guidance; re-check the live docs when
 
 ### 10.2 Fateboard MCP server (Claude Desktop, Claude Code and other MCP clients)
 
+**Done 2026-12-01 (desktop, first version, tests pending except E2E):** Electron (not Tauri, Q14) runs a local
+Streamable HTTP server (`apps/desktop/src/main/mcp.ts`, `@modelcontextprotocol/sdk` 1.32.2, stateless) that is **off
+until File > Connect Claude (MCP)…** turns it on: 127.0.0.1 only, a per-install secret key (Bearer), requests with an
+`Origin` refused (`mcpPolicy.ts`). Tools `get_board`, `list_pages`, `add_diagram`, `get_board_image`; each call is
+relayed to the page over the bridge and answered with the editor's own actions (`boardTools.ts`,
+`createDiagramSlice`: one undo step). The menu copies the `claude mcp add --transport http …` command. Not done: stdio
+(`fateboard --mcp`), reading / writing closed `.fateboard` files.
+
 What it offers:
 
 - **Resources**: boards (list, read as summary + SVG / PNG).
@@ -427,6 +435,9 @@ validation with the in-app AI. Write tools / resources defensively: inputs valid
 paths outside the user's documents.
 
 ### 10.3 One schema for both
+
+**Done 2026-12-01:** `src/lib/diagramSpec/spec.ts` (`parseDiagramSpec`: caps, repair, errors; `layoutDiagram`:
+layered top-down / left-right; node shapes → text-shape catalog types). Round-trip (board → spec) not done.
 
 `diagram-spec` (JSON Schema + TypeScript types + a `specToObjects()` function in `lib/`): nodes (shape, text,
 style), edges (connector, arrowheads), groups, layout hint. Used by the AI tools, the MCP server, template

@@ -30,6 +30,8 @@ export interface DesktopBridge {
     onOpenFile: (handler: (file: DesktopFile) => void) => () => void;
     /** A native menu item: a command id (`file.new`, `file.open`, `file.save`, `file.saveAs`, …). */
     onMenuCommand: (handler: (command: string) => void) => () => void;
+    /** MCP tool calls (Claude drawing into the board, PLATFORMS.md §10.2): the page answers each one. */
+    onToolRequest?: (handler: (req: { tool: string; args: unknown }) => unknown) => () => void;
 }
 
 /** The bridge, when the page runs in a desktop shell that provides a known version. */

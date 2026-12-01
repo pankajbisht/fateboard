@@ -42,4 +42,5 @@ export const webPlatform: Platform = {
     window: { setTitle: (title) => void (document.title = title), setDirty: () => {} },
     onOpenFile: () => () => {},
     onMenuCommand: () => () => {},
+    onToolRequest: () => () => {},
 };

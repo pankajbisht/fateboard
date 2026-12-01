@@ -27,6 +27,16 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+    // the board changed: say it was saved, or the unsaved-changes prompt holds the close (D2)
+    await (
+        await app?.firstWindow()
+    )
+        ?.evaluate(() =>
+            (
+                window as unknown as { fateboard: { setDirty: (d: boolean) => void } }
+            ).fateboard.setDirty(false),
+        )
+        .catch(() => undefined);
     await app?.close();
     rmSync(userData, { recursive: true, force: true });
     rmSync(files, { recursive: true, force: true });
@@ -43,7 +53,7 @@ test('the page gets the bridge, never ipcRenderer', async () => {
 test('Save writes the board where the Save dialog says', async () => {
     const target = path.join(files, 'mine');
     await app.evaluate(({ dialog }, p) => {
-        dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath: p }));
+        dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: p });
     }, target);
     const saved = await page.evaluate(async () => {
         const b = (

@@ -34,4 +34,21 @@ contextBridge.exposeInMainWorld('fateboard', {
         return off;
     },
     onMenuCommand: listen('fb:menu'),
+    /** MCP tool calls (Claude drawing into the board): the page answers each one. */
+    onToolRequest: (handler: (req: { tool: string; args: unknown }) => unknown) =>
+        listen('fb:tool')((raw) => {
+            const req = raw as { id: string; tool: string; args: unknown };
+            void Promise.resolve()
+                .then(() => handler({ tool: String(req.tool), args: req.args }))
+                .then(
+                    (value) =>
+                        ipcRenderer.invoke('fb:tool-result', { id: req.id, ok: true, value }),
+                    (error: unknown) =>
+                        ipcRenderer.invoke('fb:tool-result', {
+                            id: req.id,
+                            ok: false,
+                            error: error instanceof Error ? error.message : String(error),
+                        }),
+                );
+        }),
 });

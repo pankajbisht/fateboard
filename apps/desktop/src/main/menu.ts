@@ -14,6 +14,7 @@ export function menuTemplate(
     platform: NodeJS.Platform,
     isPackaged: boolean,
     command: (id: string) => void = () => {},
+    claude: () => void = () => {},
 ): MenuItemConstructorOptions[] | null {
     const file: MenuItemConstructorOptions = {
         label: 'File',
@@ -36,6 +37,8 @@ export function menuTemplate(
                 accelerator: 'CmdOrCtrl+Shift+S',
                 click: () => command('file.saveAs'),
             },
+            { type: 'separator' },
+            { label: 'Connect Claude (MCP)…', click: claude },
             ...(platform === 'darwin'
                 ? []
                 : [{ type: 'separator' as const }, { role: 'quit' as const }]),

@@ -51,5 +51,8 @@
             "eslint --fix"
         ],
         "*.{json,md,yml,yaml}": "prettier --write"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "1.32.2"
     }
 }

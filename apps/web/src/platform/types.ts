@@ -30,4 +30,5 @@ export interface Platform {
     window: { setTitle: (title: string) => void; setDirty: (dirty: boolean) => void };
     onOpenFile: (handler: (file: OpenedFile) => void) => () => void;
     onMenuCommand: (handler: (command: string) => void) => () => void;
+    onToolRequest: (handler: (req: { tool: string; args: unknown }) => unknown) => () => void;
 }

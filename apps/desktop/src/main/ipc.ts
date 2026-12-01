@@ -34,10 +34,14 @@ export const CHANNELS = {
     title: 'fb:title',
     dirty: 'fb:dirty',
     ready: 'fb:ready',
+    toolResult: 'fb:tool-result',
     /** main → page */
     openFile: 'fb:open-file',
     menu: 'fb:menu',
+    tool: 'fb:tool',
 } as const;
+
+const TOOL_TIMEOUT_MS = 60_000;
 
 type BoardFile = Awaited<ReturnType<typeof readBoardFile>>;
 
@@ -46,6 +50,16 @@ export function registerIpc(d: IpcDeps) {
     let dirty = false;
     let pageReady = false;
     const queue: BoardFile[] = [];
+    // MCP tool calls waiting for the page's answer
+    let nextId = 1;
+    const asked = new Map<
+        string,
+        {
+            resolve: (v: unknown) => void;
+            reject: (e: Error) => void;
+            timer: ReturnType<typeof setTimeout>;
+        }
+    >();
 
     const fromApp = (e: IpcMainInvokeEvent) => {
         if (!isAppUrl(e.senderFrame?.url ?? '')) throw new Error('refused: not the app page');
@@ -122,6 +136,20 @@ export function registerIpc(d: IpcDeps) {
         d.window()?.setDocumentEdited?.(dirty);
     });
 
+    d.ipcMain.handle(CHANNELS.toolResult, (e, raw: unknown) => {
+        fromApp(e);
+        const r = raw as { id?: unknown; ok?: unknown; value?: unknown; error?: unknown } | null;
+        const waiting = typeof r?.id === 'string' ? asked.get(r.id) : undefined;
+        if (!r || !waiting) return;
+        asked.delete(r.id as string);
+        clearTimeout(waiting.timer);
+        if (r.ok === true) waiting.resolve(r.value);
+        else
+            waiting.reject(
+                new Error(typeof r.error === 'string' ? r.error : 'The board could not do that.'),
+            );
+    });
+
     // the page listens for opened files: send the ones that arrived before it was ready
     d.ipcMain.handle(CHANNELS.ready, (e) => {
         fromApp(e);
@@ -139,6 +167,22 @@ export function registerIpc(d: IpcDeps) {
             }
         },
         isDirty: () => dirty,
+        /** An MCP tool call, done by the page (it owns the editor). Rejects when no board is open or it times out. */
+        askPage: (tool: string, args: unknown) =>
+            new Promise<unknown>((resolve, reject) => {
+                const w = d.window();
+                if (!pageReady || !w || w.isDestroyed()) {
+                    reject(new Error('Fateboard has no board open yet.'));
+                    return;
+                }
+                const id = String(nextId++);
+                const timer = setTimeout(() => {
+                    asked.delete(id);
+                    reject(new Error('Fateboard did not answer in time.'));
+                }, TOOL_TIMEOUT_MS);
+                asked.set(id, { resolve, reject, timer });
+                w.webContents.send(CHANNELS.tool, { id, tool, args });
+            }),
         /** A reloaded page subscribes again. */
         pageGone: () => {
             pageReady = false;

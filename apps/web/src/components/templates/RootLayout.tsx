@@ -84,6 +84,11 @@ function startPlatform() {
     p.window.setTitle('Fateboard');
     p.onOpenFile(async (file) => importFile(await boardReady(), new File([file.bytes], file.name)));
     p.onMenuCommand((command) => void MENU_COMMANDS[command]?.());
+    p.onToolRequest(async (req) => {
+        await boardReady();
+        const { answerBoardTool } = await import('./boardTools');
+        return answerBoardTool(req);
+    });
 }
 
 function RootLayout() {
