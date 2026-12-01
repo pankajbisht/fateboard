@@ -22,6 +22,7 @@ import { createComboStorage } from './comboStorage';
 import { createCharacterStorage } from './characterStorage';
 import { createSceneStorage } from './sceneStorage';
 import type { KeyValueBackend } from './types';
+import { createErrorLogStorage } from './errorLogStorage';
 
 /** IndexedDB database of the opendb store (projects). */
 export const PROJECT_DATABASE = 'fateboard-data';
@@ -45,6 +46,9 @@ export const settingsStorage = createSettingsStorage(() => preferences);
 
 /** View preferences per browser (dock sizes, overlays): not part of any document. */
 export const uiPrefsStorage = createUiPrefsStorage(() => preferences);
+
+/** The local error log (lib/errorLog): this browser only. */
+export const errorLogStorage = createErrorLogStorage(() => preferences);
 
 let characterBackend: KeyValueBackend | null = null;
 /** Character Studio library + draft, in the project database (memory in tests / without IndexedDB). */
@@ -95,3 +99,4 @@ export { readLocalList, writeLocalList } from './localList';
 export { readSessionFlag, writeSessionFlag } from './sessionFlags';
 export { createLatestWriter } from './latestWriter';
 export { keepStoredData, isStoredDataKept } from './keepStoredData';
+export { ERROR_LOG_KEY, type ErrorLogEntry } from './errorLogStorage';

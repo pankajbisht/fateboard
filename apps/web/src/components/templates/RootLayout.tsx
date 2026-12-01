@@ -1,3 +1,4 @@
+import { installErrorLog } from '@/lib/errorLog/errorLog';
 import { useStore } from '@/store';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -19,6 +20,7 @@ import { importFile } from '@/feature/import';
  * Fabric never reach the marketing pages (`SiteLayout`). Fabric's selection chrome is applied here,
  * when this chunk loads, which is before any editor route can create a Fabric object.
  */
+installErrorLog(); // local error log, first: Settings > App and storage downloads it
 applyFabricChrome(); // selection handles readable in light and dark mode
 installLayerBlur(); // objects' `layerBlur` renders and exports (before any canvas draws)
 installCrispCache(); // zoomed-in objects draw as vectors instead of a stretched cache (BUG-221)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/atoms/Button';
 import { isStoredDataKept, keepStoredData } from '@/lib/storage';
 import { promptInstall, useCanInstall } from '@/lib/pwa/installPrompt';
+import { clearErrorLog, downloadErrorLog, useErrorLogCount } from '@/lib/errorLog/errorLog';
 import { Row, Section } from './SettingsLayout';
 
 const isStandalone = () =>
@@ -10,6 +11,7 @@ const isStandalone = () =>
 /** Settings > App and storage: install, offline, whether the browser keeps the boards (BUG-174). */
 export default function AppSettings() {
     const canInstall = useCanInstall();
+    const errorCount = useErrorLogCount();
     const [kept, setKept] = useState<boolean | null>(null);
     const offline = typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller;
 
@@ -76,6 +78,31 @@ export default function AppSettings() {
                         </Button>
                     )}
                     {kept && <span className="text-sm text-ink-muted">Kept</span>}
+                </Row>
+            </Section>
+
+            <Section
+                title="Problems"
+                description="Errors are recorded on this device only. Nothing is sent anywhere."
+            >
+                <Row
+                    title="Error log"
+                    description={
+                        errorCount === 0
+                            ? 'No errors recorded.'
+                            : `${errorCount} recorded. Download the log and attach it to a bug report.`
+                    }
+                >
+                    {errorCount > 0 && (
+                        <div className="flex gap-2">
+                            <Button size="sm" variant="secondary" onClick={downloadErrorLog}>
+                                Download log
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={clearErrorLog}>
+                                Clear
+                            </Button>
+                        </div>
+                    )}
                 </Row>
             </Section>
         </div>

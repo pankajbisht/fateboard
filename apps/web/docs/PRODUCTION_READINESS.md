@@ -59,7 +59,7 @@ Should fix soon (not blocking): **BUG-174** (ask the browser to keep saved board
   visible in exports (decision Q2 kept, BUG-234).
 - **TypeScript `any`**: 246 remain (decision Q10); the lint ratchet stops new ones.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
-- **Remote error reporting**: none; the error boundary logs to the console only.
+- **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.
 - **Opened files are trusted for image addresses** (BUG-160, decision Q13) and have no size limit (BUG-161).
 - **Storage can be cleared by the browser** (BUG-174): no persistent-storage request yet; Save Board is the backup.
 - **opendb-store hides failures by design**: our adapter (`lib/storage/adapters/opendbIndexed.ts`) turns them back
