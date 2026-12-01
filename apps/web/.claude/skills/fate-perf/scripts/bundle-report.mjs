@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * What each page really downloads, from the BUILT site (run `npm run build` first). No dependencies.
+ * What each page really downloads, from the BUILT site (run `pnpm run build` first). No dependencies.
  *
  *   node .claude/skills/fate-perf/scripts/bundle-report.mjs [--save file.json] [--compare file.json] [--dist dir]
  *

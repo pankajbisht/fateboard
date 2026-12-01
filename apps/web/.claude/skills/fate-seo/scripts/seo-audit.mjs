@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * SEO audit of the BUILT site (run `npm run build` first). Reads every prerendered page in dist/,
+ * SEO audit of the BUILT site (run `pnpm run build` first). Reads every prerendered page in dist/,
  * sitemap.xml and robots.txt, and checks what crawlers actually get. No dependencies.
  *
  *   node .claude/skills/fate-seo/scripts/seo-audit.mjs [distDir]

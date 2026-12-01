@@ -13,6 +13,8 @@ Live site: [fateboard.com](https://www.fateboard.com) (the editor is at `/draw`)
 
 ## Contents
 
+Every command with what it does: **[COMMANDS.md](COMMANDS.md)**.
+
 1. [Tech stack](#1-tech-stack)
 2. [Repository layout](#2-repository-layout)
 3. [Requirements](#3-requirements)
@@ -267,25 +269,26 @@ boards, so use **File → Save Board** (`.fateboard`) or **Pages → Export proj
 
 All docs are in [`apps/web/docs/`](apps/web/docs/):
 
-| Doc                                                                                             | About                                                              |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [ARCHITECTURE](apps/web/docs/ARCHITECTURE.md)                                                   | layers, data flow, canvas ownership, save / load, SEO, deploy      |
-| [STATE](apps/web/docs/STATE.md)                                                                 | every zustand slice and key                                        |
-| [CANVAS](apps/web/docs/CANVAS.md)                                                               | Fabric lifecycle, events, serialization, history, zoom / pan       |
-| [COMPONENTS](apps/web/docs/COMPONENTS.md)                                                       | panels, props, slices used                                         |
-| [CONVENTIONS](apps/web/docs/CONVENTIONS.md)                                                     | naming, TypeScript, errors, how to add a slice / panel / tool, git |
-| [TESTING](apps/web/docs/TESTING.md)                                                             | test strategy, mocking Fabric, coverage, Playwright                |
-| [BUGS](apps/web/docs/BUGS.md) / [BUGS_ARCHIVE](apps/web/docs/BUGS_ARCHIVE.md)                   | open / fixed bugs                                                  |
-| [ROADMAP](apps/web/docs/ROADMAP.md)                                                             | milestones and features                                            |
-| [DECISIONS](apps/web/docs/DECISIONS.md)                                                         | decision log and open questions                                    |
-| [DESIGN](apps/web/docs/DESIGN.md)                                                               | brand tokens, text styles, dark mode, panel rules                  |
-| [CHARACTER_STUDIO](apps/web/docs/CHARACTER_STUDIO.md)                                           | characters, rigs, scenes                                           |
-| [PERFORMANCE_AUDIT](apps/web/docs/PERFORMANCE_AUDIT.md)                                         | runtime performance checklist                                      |
-| [PRODUCTION_READINESS](apps/web/docs/PRODUCTION_READINESS.md)                                   | ship verdict and what is left                                      |
-| [CODE_REVIEW](apps/web/docs/CODE_REVIEW.md)                                                     | review findings and refactor roadmap                               |
-| [LIMITATIONS](apps/web/docs/LIMITATIONS.md)                                                     | browser limits vs a native editor                                  |
-| [PLATFORMS](apps/web/docs/PLATFORMS.md) / [BACKEND](apps/web/docs/BACKEND.md)                   | plans: PWA, extension, desktop, mobile, accounts, sync, AI         |
-| [AGENT_WORKFLOW](apps/web/docs/AGENT_WORKFLOW.md) / [AGENT_GUIDE](apps/web/docs/AGENT_GUIDE.md) | Claude Code skills, agents and hooks                               |
+| Doc                                                                                             | About                                                                                   |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [COMMANDS](COMMANDS.md)                                                                         | every command (workspace, apps, tests, dependencies, git, CI, Claude) with what it does |
+| [ARCHITECTURE](apps/web/docs/ARCHITECTURE.md)                                                   | layers, data flow, canvas ownership, save / load, SEO, deploy                           |
+| [STATE](apps/web/docs/STATE.md)                                                                 | every zustand slice and key                                                             |
+| [CANVAS](apps/web/docs/CANVAS.md)                                                               | Fabric lifecycle, events, serialization, history, zoom / pan                            |
+| [COMPONENTS](apps/web/docs/COMPONENTS.md)                                                       | panels, props, slices used                                                              |
+| [CONVENTIONS](apps/web/docs/CONVENTIONS.md)                                                     | naming, TypeScript, errors, how to add a slice / panel / tool, git                      |
+| [TESTING](apps/web/docs/TESTING.md)                                                             | test strategy, mocking Fabric, coverage, Playwright                                     |
+| [BUGS](apps/web/docs/BUGS.md) / [BUGS_ARCHIVE](apps/web/docs/BUGS_ARCHIVE.md)                   | open / fixed bugs                                                                       |
+| [ROADMAP](apps/web/docs/ROADMAP.md)                                                             | milestones and features                                                                 |
+| [DECISIONS](apps/web/docs/DECISIONS.md)                                                         | decision log and open questions                                                         |
+| [DESIGN](apps/web/docs/DESIGN.md)                                                               | brand tokens, text styles, dark mode, panel rules                                       |
+| [CHARACTER_STUDIO](apps/web/docs/CHARACTER_STUDIO.md)                                           | characters, rigs, scenes                                                                |
+| [PERFORMANCE_AUDIT](apps/web/docs/PERFORMANCE_AUDIT.md)                                         | runtime performance checklist                                                           |
+| [PRODUCTION_READINESS](apps/web/docs/PRODUCTION_READINESS.md)                                   | ship verdict and what is left                                                           |
+| [CODE_REVIEW](apps/web/docs/CODE_REVIEW.md)                                                     | review findings and refactor roadmap                                                    |
+| [LIMITATIONS](apps/web/docs/LIMITATIONS.md)                                                     | browser limits vs a native editor                                                       |
+| [PLATFORMS](apps/web/docs/PLATFORMS.md) / [BACKEND](apps/web/docs/BACKEND.md)                   | plans: PWA, extension, desktop, mobile, accounts, sync, AI                              |
+| [AGENT_WORKFLOW](apps/web/docs/AGENT_WORKFLOW.md) / [AGENT_GUIDE](apps/web/docs/AGENT_GUIDE.md) | Claude Code skills, agents and hooks                                                    |
 
 ## 14. Troubleshooting
 

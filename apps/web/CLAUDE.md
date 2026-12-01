@@ -112,6 +112,7 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 
 ## Docs
 
+- [Commands](../../COMMANDS.md): every command in the repo with what it does (root, apps, tests, deps, git, CI, skills)
 - [Architecture](docs/ARCHITECTURE.md): layers, data flow, canvas ownership, save/load
 - [State](docs/STATE.md): every slice, key collisions
 - [Canvas](docs/CANVAS.md): Fabric lifecycle, events, serialization, history, zoom/pan, perf
