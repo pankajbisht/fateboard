@@ -78,7 +78,7 @@ jobs:
                   PROJECTS: ${{ matrix.projects }}
                   SHARD: ${{ matrix.shard }}/${{ matrix.shard-total }}
               # PROJECTS is intentionally unquoted: it holds several --project flags
-              run: pnpm run e2e -- $PROJECTS --shard="$SHARD"
+              run: pnpm run e2e $PROJECTS --shard="$SHARD"
 
             # always: the merge job needs every shard's results, green or red
             - name: Upload blob report

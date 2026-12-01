@@ -298,7 +298,7 @@ All docs are in [`apps/web/docs/`](apps/web/docs/):
 | Turbo task shows stale output                          | `pnpm turbo run <task> --force` skips the cache once.                                                                                                   |
 | Build stops: `VITE_SITE_URL is missing`                | Create `apps/web/.env` from `.env.example` and set `VITE_SITE_URL`.                                                                                     |
 | E2E: `Executable doesn't exist`                        | `pnpm exec playwright install chromium` in `apps/web`.                                                                                                  |
-| Many unrelated E2E timeouts                            | The machine is busy: check `uptime`, rerun with `pnpm run e2e -- --workers=2`.                                                                          |
+| Many unrelated E2E timeouts                            | The machine is busy: check `uptime`, rerun with `pnpm run e2e --workers=2`.                                                                             |
 | Pre-commit hook does not run                           | Run `pnpm install` at the repo root (its `prepare` script installs husky).                                                                              |
 | Hook: `pnpm is not on PATH` (VS Code / GUI git client) | The client does not load your shell profile: put the PATH setup in `~/.config/husky/init.sh` (e.g. `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"`). |
 | Boards gone after clearing browser data                | Data is local only; restore from a `.fateboard` file or an exported project.                                                                            |

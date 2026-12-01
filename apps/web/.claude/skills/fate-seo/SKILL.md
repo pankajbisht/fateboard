@@ -60,7 +60,7 @@ renders either way; the risk is a redirect hop and a canonical mismatch.
 ## 4. Browser checks (for route or head changes)
 
 ```
-pnpm run e2e -- e2e/seo.spec.ts e2e/a11y.spec.ts --reporter=line 2>&1 | grep -E "passed|failed|✘"
+pnpm run e2e e2e/seo.spec.ts e2e/a11y.spec.ts --reporter=line 2>&1 | grep -E "passed|failed|✘"
 ```
 
 A new public route also gets a line in `e2e/a11y.spec.ts` `ROUTES` and a direct-visit HTTP 200 assertion in

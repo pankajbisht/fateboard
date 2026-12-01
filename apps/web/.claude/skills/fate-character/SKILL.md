@@ -246,7 +246,7 @@ Run from `apps/web`, summary output only:
 pnpm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "
 pnpm run check 2>&1 | grep -E "error|✖|problems|warning" | tail -5      # lint ratchet: --max-warnings 246, never raise it
 pnpm run build 2>&1 | grep -E "error|built in" | tail -3
-pnpm run e2e -- --reporter=line --workers=2                              # machine is often loaded: 2 workers
+pnpm run e2e --reporter=line --workers=2                              # machine is often loaded: 2 workers
 ```
 
 - Look tests failing after a redraw are of two kinds: **real regressions** (fix the code: bust profile, missing part

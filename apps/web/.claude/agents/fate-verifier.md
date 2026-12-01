@@ -11,7 +11,7 @@ uptime
 pnpm run check 2>&1 | grep -E "error|✖|problems|warn|Code style" | tail -20
 pnpm run test:coverage 2>&1 | grep -E "FAIL|×|Test Files|Tests |All files|ERROR" | tail -30
 pnpm run build 2>&1 | grep -iE "error|built in" | tail -10
-pnpm run e2e -- <specs the caller names> --project=desktop-chromium --workers=2 --reporter=line 2>&1 | grep -E "Error:|passed|failed|flaky|✘" | tail -30
+pnpm run e2e <specs the caller names> --project=desktop-chromium --workers=2 --reporter=line 2>&1 | grep -E "Error:|passed|failed|flaky|✘" | tail -30
 ```
 
 Keep output small: always pipe through `grep` / `tail` as above. When a gate fails, rerun only the failing file

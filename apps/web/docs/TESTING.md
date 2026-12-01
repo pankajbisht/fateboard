@@ -91,7 +91,7 @@ a merge step that checks the whole result once.
 | Level            | Unit (Vitest)                                                                                          | E2E (Playwright)                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | One machine      | files in parallel (`forks` pool, one worker per core); tests inside a file run in order                | `fullyParallel`: every test on its own worker (local: half the cores; CI: 2)                     |
-| CI shards        | `Quality / Unit tests (shard n/3)`: `pnpm run test:shard -- --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
+| CI shards        | `Quality / Unit tests (shard n/3)`: `pnpm run test:shard --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
 | Merge            | `Quality / Unit tests (coverage)`: `pnpm run test:merge` fails on any shard's failed test and checks the coverage ratchet over all shards (a shard skips it: `vitest.config.ts`) | `Test / E2E report`: `playwright merge-reports` into one HTML report (artifact `playwright-report`) |
 | Local shortcuts  | `pnpm run test:changed` (only tests touched by uncommitted changes); `pnpm exec vitest run <path>`            | `pnpm exec playwright test <spec>`; `--workers=2` on a loaded machine                                  |
 
@@ -399,7 +399,7 @@ pnpm exec playwright install chromium
         retries: process.env.CI ? 2 : 0,
         use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry', acceptDownloads: true },
         webServer: {
-            command: 'pnpm run build:no-check && pnpm run preview -- --port 4173',
+            command: 'pnpm run build:no-check && pnpm run preview --port 4173',
             port: 4173,
             reuseExistingServer: !process.env.CI,
         },

@@ -44,7 +44,7 @@ land it green, then change behaviour in a separate step with its own failing tes
 4. **Replace local duplicates** with existing atoms/helpers (`IconButton`, `PanelSection`, `Field`, a shared
    `clamp` in `src/lib/utils`), never the other way round.
 5. **Gates**: `pnpm run check`, `pnpm run test:run`, `pnpm run build`, and the E2E specs for the feature
-   (`pnpm run e2e -- <spec> --workers=2`). Behaviour tests must pass **unchanged**.
+   (`pnpm run e2e <spec> --workers=2`). Behaviour tests must pass **unchanged**.
 6. **Ratchets**: lower or delete the file's line in `LEGACY_CEILINGS` (`src/__tests__/fileBudget.test.ts`); add new
    folders that pass strict mode to `tsconfig.strict.json`; lower `--max-warnings` if `any`s were removed.
 7. **Docs**: `docs/COMPONENTS.md` / `docs/STATE.md` for moved code, the roadmap row in `docs/CODE_REVIEW.md`.

@@ -1176,7 +1176,7 @@ test('500 objects: open, scroll and undo stay within budget', async ({ editor, p
 });
 ```
 
-Run: `pnpm run e2e -- perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
+Run: `pnpm run e2e perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
 shape label come from `e2e/data-safety.spec.ts`; if Open Board asks to confirm replacing the board, click that
 button first (`UNKNOWN - verify`, data-safety's `openFile` does not).
 

@@ -91,7 +91,7 @@ jobs:
             - name: Unit tests with coverage (one shard)
               env:
                   SHARD: ${{ matrix.shard }}/${{ matrix.shard-total }}
-              run: pnpm run test:shard -- --shard="$SHARD"
+              run: pnpm run test:shard --shard="$SHARD"
 
             - name: Upload shard report
               if: ${{ !cancelled() }}
