@@ -17,6 +17,10 @@ export interface ToneParams {
     /** Screen angle, degrees, 0 … 180. */
     angle: number;
     color: string;
+    /** Gradient tone (2026-12-01): how much the tone fades out across the shape, 0 (flat) … 1 (to nothing). */
+    fade: number;
+    /** Direction the tone fades towards, degrees (90 = down). */
+    fadeAngle: number;
 }
 
 export const DEFAULT_TONE: ToneParams = {
@@ -25,6 +29,8 @@ export const DEFAULT_TONE: ToneParams = {
     density: 0.3,
     angle: 45,
     color: '#000000',
+    fade: 0,
+    fadeAngle: 90,
 };
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) =>
@@ -44,6 +50,8 @@ export function normalizeTone(input: unknown): ToneParams {
             typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color)
                 ? r.color
                 : DEFAULT_TONE.color,
+        fade: clamp(r.fade, 0, 1, DEFAULT_TONE.fade),
+        fadeAngle: ((clamp(r.fadeAngle, -1e6, 1e6, DEFAULT_TONE.fadeAngle) % 360) + 360) % 360,
     };
 }
 
@@ -112,4 +120,56 @@ export function tonePatternMatrix(
 ): [number, number, number, number, number, number] {
     const a = (angleDeg * Math.PI) / 180;
     return [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0];
+}
+
+/** Longest side of a gradient tone's picture; bigger shapes stretch it (the pattern transform scales it up). */
+const MAX_GRADIENT_SIDE = 2048;
+
+/**
+ * A gradient tone (manga "gradation tone", 2026-12-01): one picture the size of the shape (w × h, local px), a dot
+ * screen at `angle` whose dots shrink along `fadeAngle` by `fade`. Used once (no repeat). Returns the picture and
+ * the scale it was drawn at (≤ 1); null without a 2D context.
+ */
+export function gradientToneTile(
+    doc: Document,
+    p: ToneParams,
+    w: number,
+    h: number,
+): { tile: HTMLCanvasElement; scale: number } | null {
+    const scale = Math.min(1, MAX_GRADIENT_SIDE / Math.max(w, h, 1));
+    const tile = doc.createElement('canvas');
+    tile.width = Math.max(1, Math.round(w * scale));
+    tile.height = Math.max(1, Math.round(h * scale));
+    const ctx = tile.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = p.color;
+    // fade: 0 at the side the direction points away from, 1 at the side it points to
+    const f = (p.fadeAngle * Math.PI) / 180;
+    const fx = Math.cos(f);
+    const fy = Math.sin(f);
+    const span = Math.abs(fx) * w + Math.abs(fy) * h || 1;
+    const start = Math.min(0, fx * w) + Math.min(0, fy * h);
+    // one dot per lattice cell (cell = spacing / √2: the same look as the flat dots tone)
+    const cell = p.spacing / Math.SQRT2;
+    const a = ((p.angle + 45) * Math.PI) / 180;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const reach = Math.ceil(Math.hypot(w, h) / cell) + 1;
+    const cx = w / 2;
+    const cy = h / 2;
+    for (let i = -reach; i <= reach; i++) {
+        for (let j = -reach; j <= reach; j++) {
+            const x = cx + (i * ux - j * uy) * cell;
+            const y = cy + (i * uy + j * ux) * cell;
+            if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
+            const t = Math.min(1, Math.max(0, (x * fx + y * fy - start) / span));
+            const density = p.density * (1 - p.fade * t);
+            if (density <= 0.002) continue;
+            ctx.beginPath();
+            ctx.arc(x, y, Math.sqrt((density * cell * cell) / Math.PI), 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    return { tile, scale };
 }

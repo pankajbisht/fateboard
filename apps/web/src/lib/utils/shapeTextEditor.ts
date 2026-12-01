@@ -7,6 +7,7 @@
  */
 import { BRAND } from '@/lib/theme';
 import { canvasPxPerCss, windowOf } from '@/lib/canvas/deepZoom';
+import { verticalLayout } from '@/lib/text/verticalText';
 import * as fabric from 'fabric';
 
 import type { TextShapeGroup, TextShapeText } from './textShape.types';
@@ -63,7 +64,11 @@ export function openShapeTextEditor(
         canvas.wrapperEl ?? canvas.upperCanvasEl?.parentElement ?? null;
     if (!host) return;
 
-    const startText: string = text.text ?? '';
+    // a vertical text (manga kit v2) is typed horizontally: the textarea shows what was typed
+    const vertical = text as typeof text & { verticalText?: boolean; verticalSource?: string };
+    const startText: string = vertical.verticalText
+        ? (vertical.verticalSource ?? '')
+        : (text.text ?? '');
     const prevOpacity: number = text.opacity ?? 1;
 
     const ta = document.createElement('textarea');
@@ -149,7 +154,9 @@ export function openShapeTextEditor(
         canvas.off('mouse:down', onCanvasDown);
         ta.remove();
 
-        text.set('text', commit ? value : startText);
+        const typed = commit ? value : startText;
+        if (vertical.verticalText) vertical.verticalSource = typed;
+        text.set('text', vertical.verticalText ? verticalLayout(typed) : typed);
         text.set('opacity', prevOpacity);
 
         opts.fit(group);

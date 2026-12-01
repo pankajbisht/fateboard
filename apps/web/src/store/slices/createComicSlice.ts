@@ -9,8 +9,12 @@
  * Geometry: lib/comic (panelLayouts, mangaEffects, screentone). Saved props: `comicPanel`, `comicPanelArea`,
  * `panelId`, `toneParams`, `fillBeforeTone` (CUSTOM_PROPS).
  */
-import { Path, Pattern, Rect, type Canvas, type FabricObject } from 'fabric';
+import { Path, Rect, type Canvas, type FabricObject } from 'fabric';
 import { boxOf, fitObjectToPanel, zoomObject } from '../comicFit';
+import { tonePattern } from '../comicTone';
+import { splitFrameSlanted } from '../comicSlant';
+import { bindBalloonTails } from '../comicBalloonTail';
+import { applyVerticalText, bindVerticalText } from '../comicVerticalText';
 import { bindComicCanvas, framesOf, syncTwin } from '../comicBind';
 import { clipToPanel, isInPanel, lockFrame, reclip } from '../comicClip';
 import type { FitMode } from '@/lib/comic/fitToPanel';
@@ -19,13 +23,7 @@ import { isLayerHelper, makeLayer, normalizeLayers, type DocLayer } from '@/lib/
 import { contentRect, normalizePageSetup, type Rect as Box } from '@/lib/document/pageSetup';
 import { PANEL_PRESETS, layoutPanels, splitRect } from '@/lib/comic/panelLayouts';
 import { burstPath, focusLinesPath, speedLinesPath } from '@/lib/comic/mangaEffects';
-import {
-    DEFAULT_TONE,
-    normalizeTone,
-    tonePatternMatrix,
-    toneTile,
-    type ToneParams,
-} from '@/lib/comic/screentone';
+import { DEFAULT_TONE, normalizeTone, toneTile, type ToneParams } from '@/lib/comic/screentone';
 
 export type MangaEffect = 'focus' | 'speed' | 'burst';
 export interface ComicStyle {
@@ -45,10 +43,12 @@ export interface ComicSlice {
     /** Replace the page's panels with a preset layout (inside the margins). Returns the panel count. */
     addPanelLayout: (presetId: string) => number;
     /** Cut the selected panel in two: 'horizontal' = top / bottom, 'vertical' = left / right. */
-    splitComicPanel: (dir: 'horizontal' | 'vertical') => boolean;
+    splitComicPanel: (dir: 'horizontal' | 'vertical', slant?: number) => boolean;
     /** Screentone fill on the selected objects. Returns how many got it. */
     applyTone: (params: Partial<ToneParams>) => number;
     removeTone: () => number;
+    /** Selected texts (and balloon texts) shown vertically, or back to rows. How many changed. */
+    setVerticalText: (on: boolean) => number;
     /** Effect lines in the selected panel, else in the page margins. */
     addMangaEffect: (kind: MangaEffect) => boolean;
     /** Put the selected scene or picture in a panel ('fill' covers it, 'fit' shows it whole); false if nothing fits. */
@@ -72,6 +72,7 @@ type Peers = ComicSlice & {
     pageWidth?: number;
     pageHeight?: number;
     saveState?: (immediate?: boolean) => void;
+    fitTextShape?: (shape: FabricObject) => void;
     setActiveLayer?: (id: string) => void;
     currentPageNumber?: () => number | null;
     _isRestoring?: boolean;
@@ -87,6 +88,7 @@ const EFFECT_NAMES: Record<MangaEffect, string> = {
 
 export const createComicSlice: SliceCreator<ComicSlice> = (set, get) => {
     const peers = () => get() as Peers;
+    const refit = (shape: FabricObject) => peers().fitTextShape?.(shape);
     const content = (c: ComicCanvas) => (c.getObjects() as Obj[]).filter((o) => !isLayerHelper(o));
 
     /** The comic layers, made when missing. */
@@ -192,11 +194,19 @@ export const createComicSlice: SliceCreator<ComicSlice> = (set, get) => {
             }
         },
 
-        bindComic: (canvas) =>
-            bindComicCanvas(canvas, {
+        bindComic: (canvas) => {
+            const unbind = bindComicCanvas(canvas, {
                 busy: () => !!(peers()._isRestoring || peers().isPageSwitching),
                 locked: () => get().comicStyle.panelsLocked,
-            }),
+            });
+            const unbindTails = bindBalloonTails(canvas); // draggable balloon tails (manga kit v2)
+            const unbindVertical = bindVerticalText(canvas, refit);
+            return () => {
+                unbind();
+                unbindTails();
+                unbindVertical();
+            };
+        },
 
         addPanelLayout: (presetId) =>
             run('addPanelLayout', 0, (c) => {
@@ -214,11 +224,17 @@ export const createComicSlice: SliceCreator<ComicSlice> = (set, get) => {
                 return rects.length;
             }),
 
-        splitComicPanel: (dir) =>
+        splitComicPanel: (dir, slant = 0) =>
             run('splitComicPanel', false, (c) => {
                 const frame = c.getActiveObject() as Obj | undefined;
                 if (!frame?.comicPanel) return false;
                 const ids = comicLayers(c);
+                const { gutter, border } = get().comicStyle;
+                if (slant !== 0 || frame.points) {
+                    const ok = splitFrameSlanted(c, frame, { dir, slant, gutter, border, ids });
+                    if (ok) peers().saveState?.();
+                    return ok;
+                }
                 const [a, b] = splitRect(boxOf(frame), dir, get().comicStyle.gutter);
                 frame.set({
                     originX: 'left',
@@ -285,13 +301,7 @@ export const createComicSlice: SliceCreator<ComicSlice> = (set, get) => {
                 );
                 for (const o of targets) {
                     if (!o.toneParams && typeof o.fill === 'string') o.fillBeforeTone = o.fill;
-                    o.set({
-                        fill: new Pattern({
-                            source: tile,
-                            repeat: 'repeat',
-                            patternTransform: tonePatternMatrix(p.angle),
-                        }),
-                    });
+                    o.set({ fill: tonePattern(c, o, p, tile) });
                     o.toneParams = p;
                 }
                 if (targets.length) {
@@ -299,6 +309,13 @@ export const createComicSlice: SliceCreator<ComicSlice> = (set, get) => {
                     peers().saveState?.();
                 }
                 return targets.length;
+            }),
+
+        setVerticalText: (on) =>
+            run('setVerticalText', 0, (c) => {
+                const n = applyVerticalText(c, on, refit);
+                if (n) peers().saveState?.();
+                return n;
             }),
 
         removeTone: () =>

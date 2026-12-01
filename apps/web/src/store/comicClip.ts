@@ -12,8 +12,14 @@ import { panelClipPolygon, type Mat } from '@/lib/comic/panelClip';
 type Obj = FabricObject & Record<string, unknown>;
 
 /** A frame's corners on the page (its geometry; the stroke is drawn over the edge). */
-function corners(frame: FabricObject) {
+export function corners(frame: FabricObject) {
     const m = frame.calcTransformMatrix();
+    // a slanted panel (a Polygon frame, manga kit v2): its own points
+    const poly = frame as FabricObject & { points?: Point[]; pathOffset?: Point };
+    if (poly.points && poly.pathOffset)
+        return poly.points.map((p) =>
+            util.transformPoint(new Point(p.x - poly.pathOffset!.x, p.y - poly.pathOffset!.y), m),
+        );
     const w = (frame.width ?? 0) / 2;
     const h = (frame.height ?? 0) / 2;
     return [

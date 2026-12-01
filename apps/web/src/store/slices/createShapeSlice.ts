@@ -509,6 +509,8 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
             if (!shape) return;
 
             Object.assign(shape, { shapeId: uid(), __instances: [] });
+            // a speech balloon remembers its kind: its tail can be dragged (store/comicBalloonTail)
+            if (def.category === 'balloons') Object.assign(shape, { balloonType: def.type });
 
             canvas.add(shape);
             canvas.setActiveObject(shape);

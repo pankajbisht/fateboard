@@ -123,7 +123,11 @@ settings (BUG-222), per-action undo for tools (BUG-223); Copy spray: symmetry wh
 
 **Done 2026-11-17 (first version):** 12 panel layouts, split, frames + clipped Art layer (`createComicSlice`), 6 manga
 balloons (text shapes), screentones (dots, lines, cross-hatch, noise), focus / speed lines, bursts (left rail Comic).
-**Next:** slanted and polygon panel cuts, balloon tails you can drag, vertical text, gradient tones, BUG-236.
+**Done 2026-12-01 (v2):** slanted cuts (Cut angle + split: polygon frames + twins, `store/comicSlant.ts`,
+`splitPolygon`), draggable tails on the speech / box balloons (`lib/comic/balloonTail.ts`, a handle at the tip,
+`store/comicBalloonTail.ts`), vertical text (Manga text > Vertical: columns right to left, vertical punctuation,
+typed horizontally, `lib/text/verticalText.ts`), gradient tones (Screentones > Gradient + direction,
+`gradientToneTile`). **Next:** BUG-236; vertical text with Latin runs turned sideways.
 
 ### F10. Document tools _(owner request 2026-11-17, phase 3; next session)_
 
@@ -184,7 +188,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ✅     |
 | 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ✅     |
 | 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ✅     |
-| 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ⬜ |
+| 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ✅ |
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ⬜     |
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ⬜     |
 | 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ⬜     |

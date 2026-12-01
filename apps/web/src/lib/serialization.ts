@@ -44,6 +44,10 @@ export const CUSTOM_PROPS = [
     'pageNotes', // canvas-level: the page's note pins (lib/notes/pageNotes)
     'pageNumberField', // a text that shows the page number
     'toneParams', // screentone settings of a tone fill (lib/comic/screentone)
+    'balloonType', // the catalog balloon a text shape is (tail handle, lib/comic/balloonTail)
+    'balloonTail', // tip of a dragged balloon tail (lib/comic/balloonTail)
+    'verticalText', // a text shown vertically (lib/text/verticalText) …
+    'verticalSource', // … and what was typed (store/comicVerticalText)
     'fillBeforeTone', // the fill a tone replaced (Remove tone puts it back)
     'comicPanel', // comic panel frame (border) …
     'comicPanelArea', // … and its fill twin on the clip base layer
