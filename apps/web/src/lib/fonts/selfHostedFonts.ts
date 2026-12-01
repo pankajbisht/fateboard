@@ -47,8 +47,11 @@ export function registerFontFace(family: string, weight = 400, italic = false): 
         pending = faces[key]!().then(
             () => true,
             (error: unknown) => {
-                registered.delete(id); // a failed chunk load (offline before the first visit) may retry
-                console.error(`[fonts] could not load ${id}:`, error);
+                // a failed chunk load may retry later: offline before the first visit, or Safari cancelling
+                // the font stylesheets of a page that is being left (WebKit fires `error` for those). Not an
+                // app error: text keeps its fallback font.
+                registered.delete(id);
+                console.warn(`[fonts] could not load ${id}:`, error);
                 return false;
             },
         );

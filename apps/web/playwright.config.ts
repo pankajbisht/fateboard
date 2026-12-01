@@ -8,6 +8,11 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4173;
 /** Firefox runs in CI; locally opt in with E2E_FIREFOX=1 (needs `npx playwright install firefox`). */
 const withFirefox = !!process.env.CI || !!process.env.E2E_FIREFOX;
+/** WebKit (Safari, iPad) runs in CI; locally opt in with E2E_WEBKIT=1 (`pnpm exec playwright install webkit`). */
+const withWebkit = !!process.env.CI || !!process.env.E2E_WEBKIT;
+/** The flows that must work in Safari (PLATFORMS.md Phase 0.1): editing, pages, files, layers, a11y. */
+const WEBKIT_CORE =
+    /(smoke|core|canvas|shapes|text|undo|pages|file|persistence|library|layers-v2|a11y|settings)\.spec\.ts/;
 
 export default defineConfig({
     testDir: './e2e',
@@ -16,9 +21,7 @@ export default defineConfig({
     retries: process.env.CI ? 2 : 0,
     workers: process.env.CI ? 2 : undefined,
     // CI runs in shards (.github/workflows/_web-e2e.yml): each writes a blob report, merged into one HTML report
-    reporter: process.env.CI
-        ? [['github'], ['blob']]
-        : [['list'], ['html', { open: 'never' }]],
+    reporter: process.env.CI ? [['github'], ['blob']] : [['list'], ['html', { open: 'never' }]],
     timeout: 30_000,
     expect: { timeout: 5_000 },
     use: {
@@ -43,6 +46,21 @@ export default defineConfig({
                       },
                       // drives a pen through the Chrome DevTools Protocol, which Firefox lacks
                       testIgnore: /pen-pressure\.spec\.ts/,
+                  },
+              ]
+            : []),
+        // third engine (WebKit = Safari) and a touch tablet (PLATFORMS.md Phase 0.1, 2026-12-01)
+        ...(withWebkit
+            ? [
+                  {
+                      name: 'desktop-webkit',
+                      use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+                      testMatch: WEBKIT_CORE,
+                  },
+                  {
+                      name: 'ipad-webkit',
+                      use: { ...devices['iPad Pro 11 landscape'] },
+                      testMatch: /(touch|layout|responsive|mobile|smoke)\.spec\.ts/,
                   },
               ]
             : []),

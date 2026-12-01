@@ -232,7 +232,10 @@ active, its own build pipeline). WXT runs on Vite like this repo.
 
 ### Phase 0: foundation in this repo (no new product yet)
 
-1. **WebKit in CI**: add a Playwright `webkit` project (desktop Safari) and a tablet project (iPad viewport,
+1. ~~**WebKit in CI**~~ Done 2026-12-01: `desktop-webkit` (core flows, `WEBKIT_CORE`) and `ipad-webkit` (touch, layout)
+   projects, opt-in locally with `E2E_WEBKIT=1`, a `webkit` job in `_web-e2e.yml`; first run 94 / 95 (the last one
+   is `file.spec` expecting the old JSON file, test pass). It found WebKit's font-stylesheet errors on leaving a page.
+   Original: add a Playwright `webkit` project (desktop Safari) and a tablet project (iPad viewport,
    `hasTouch`, `isMobile`). Fix what fails or file bugs. Exit: core flows + axe green on WebKit.
 2. **Platform port** (`src/platform/`, section 3.1) with the web adapter only; migrate the inventory; add
    `platformBoundary.test.ts`. No behaviour change on the web. Exit: guard test green, E2E unchanged.
