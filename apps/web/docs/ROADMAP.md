@@ -148,7 +148,10 @@ state; plan first.
 
 **Done 2026-11-17 (first version):** real page layers + folders holding objects, whole-layer opacity / blend, clip to
 layer below, reference layer (bucket), merge down / flatten, drag cache (`createPageLayersSlice`, `lib/canvas/layerCompositor`).
-**Next:** SVG clipping (BUG-231), per-layer thumbnails, layer masks, lock transparency, object rows filtered by layer.
+**Done 2026-12-01 (v2):** per-layer thumbnails (`LayerThumb`), layer masks (Layer settings > Paint mask: strokes
+drawn then hide the layer, red tint while painting, Delete mask; `layerMask`), lock transparency (`alphaLock`: new
+strokes `source-atop`), both drawn through an isolated layer buffer (`lib/canvas/layerIsolate.ts`).
+**Next:** SVG clipping and masks in SVG export (BUG-231), object rows filtered by layer.
 
 ### F10. Character Studio _(owner request 2026-11-18)_
 
@@ -196,7 +199,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ✅ |
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ✅     |
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ✅     |
-| 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ⬜     |
+| 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ✅     |
 | 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ⬜     |
 | 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ⬜ |
 | 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ⬜ |

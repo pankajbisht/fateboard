@@ -37,6 +37,7 @@ export const CUSTOM_PROPS = [
     'isFreehand', // brush strokes
     'layerBlur', // layer blur radius (lib/canvas/layerBlur)
     'layerId', // the page layer an object sits on (lib/canvas/docLayers)
+    'layerMask', // a stroke of its layer's mask: hides the layer where painted (lib/canvas/layerIsolate)
     'docLayers', // canvas-level: the page's layers + folders (Fabric's toObject picks canvas props too)
     'pageSetup', // canvas-level: margins, columns, bleed, facing pages, guides (lib/document/pageSetup)
     'pageRole', // canvas-level: 'master' on a master page

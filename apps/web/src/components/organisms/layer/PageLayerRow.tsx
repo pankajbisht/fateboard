@@ -4,6 +4,7 @@ import { Icon } from '@/components/atoms/Icon';
 import { IconButton } from '@/components/atoms/IconButton';
 import { Input } from '@/components/atoms/Input';
 import type { DocLayer } from '@/lib/canvas/docLayers';
+import { LayerThumb } from './LayerThumb';
 
 /** Drag data type for a page layer row. */
 export const LAYER_DRAG_TYPE = 'text/x-fate-layer';
@@ -114,7 +115,11 @@ export function PageLayerRow({
                     onDoubleClick={() => setRenaming(true)}
                     className="flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-sm px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
                 >
-                    <Icon name={folder ? 'folder' : 'layer-group'} className="shrink-0" />
+                    {folder ? (
+                        <Icon name="folder" className="shrink-0" />
+                    ) : (
+                        <LayerThumb layerId={layer.id} />
+                    )}
                     <span data-layer-name className="truncate">
                         {name}
                     </span>
