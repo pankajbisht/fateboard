@@ -1,4 +1,5 @@
 import ExportCanvas from '../organisms/effects/ui/ExportCanvas';
+import PdfExportSection from '../organisms/effects/ui/PdfExportSection';
 import { PathEffects } from '../organisms/effects/ui/PathEffects';
 import { RepeatAlongPath } from '../organisms/effects/ui/RepeatAlongPath';
 import { RepeatRadially } from '../organisms/effects/ui/RepeatRadially';
@@ -118,7 +119,12 @@ export const TABS_CONFIG = [
         label: 'Export',
         icon: 'file-export',
         closable: false,
-        content: () => <ExportCanvas />,
+        content: () => (
+            <>
+                <ExportCanvas />
+                <PdfExportSection />
+            </>
+        ),
     },
 
     // Animate moved to the bottom timeline dock (TimelineDock, 2026-11-17)

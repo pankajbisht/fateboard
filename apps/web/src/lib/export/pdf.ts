@@ -1,7 +1,8 @@
 /**
- * A one-page PDF from an RGB picture, written by hand (no library): header, a catalog, one page sized to the picture,
- * a content stream that draws the image over the whole page, the image itself (8-bit RGB, deflate-compressed with the
- * browser's CompressionStream), an info dictionary and a cross-reference table with exact byte offsets.
+ * PDFs from pictures, written by hand (no library): header, a catalog, one page per picture sized in points, a
+ * content stream that draws the picture over the whole page, the picture itself (8-bit RGB deflate-compressed
+ * with the browser's CompressionStream, or a JPEG as is), an info dictionary and a cross-reference table with
+ * exact byte offsets. Print pages carry a TrimBox / BleedBox (2026-12-01, multi-page Export > PDF).
  */
 export interface PdfImage {
     width: number;
@@ -48,15 +49,38 @@ async function deflate(data: Uint8Array): Promise<Uint8Array> {
 const literal = (s: string) => `(${s.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1')})`;
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
-export async function pdfFromImage(image: PdfImage, opts: PdfOptions = {}): Promise<Uint8Array> {
-    const { width, height, rgb } = image;
-    if (!(width > 0 && height > 0) || rgb.length !== width * height * 3)
-        throw new Error('The picture does not match its size.');
-    const pw = opts.pageWidth ?? width * 0.75;
-    const ph = opts.pageHeight ?? height * 0.75;
-    const pixels = await deflate(rgb);
-    const content = enc.encode(`q ${num(pw)} 0 0 ${num(ph)} 0 0 cm /Im0 Do Q`);
+/** One page: its picture and its size in points (1/72 inch); boxes are [x, y, w, h] from the bottom left. */
+export interface PdfPage {
+    image: PdfImage | { jpeg: Uint8Array; width: number; height: number };
+    pageWidth: number;
+    pageHeight: number;
+    /** the finished page inside the media box (print: the page without its bleed) */
+    trimBox?: [number, number, number, number];
+    bleedBox?: [number, number, number, number];
+}
 
+const box = (b: [number, number, number, number]) =>
+    `[${num(b[0])} ${num(b[1])} ${num(b[0] + b[2])} ${num(b[1] + b[3])}]`;
+
+export async function pdfFromImage(image: PdfImage, opts: PdfOptions = {}): Promise<Uint8Array> {
+    return pdfFromPages(
+        [
+            {
+                image,
+                pageWidth: opts.pageWidth ?? image.width * 0.75,
+                pageHeight: opts.pageHeight ?? image.height * 0.75,
+            },
+        ],
+        opts.title ?? 'Scene',
+    );
+}
+
+/** A PDF with one page per picture, in order. Rejects when a picture does not match its size. */
+export async function pdfFromPages(
+    pages: readonly PdfPage[],
+    title = 'fateboard',
+): Promise<Uint8Array> {
+    if (pages.length === 0) throw new Error('There is no page to put in the PDF.');
     const chunks: Uint8Array[] = [];
     let size = 0;
     const push = (c: Uint8Array | string) => {
@@ -75,25 +99,51 @@ export async function pdfFromImage(image: PdfImage, opts: PdfOptions = {}): Prom
         } else push(`${dict}\nendobj\n`);
     };
 
+    // objects: 1 catalog, 2 pages, 3 info, then per page: page, content, image
+    const first = (i: number) => 4 + i * 3;
     push('%PDF-1.4\n%âãÏÓ\n');
     object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    object(
-        3,
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pw)} ${num(ph)}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`,
-    );
-    object(4, '', content);
-    object(
-        5,
-        `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode`,
-        pixels,
-    );
-    object(6, `<< /Title ${literal(opts.title ?? 'Scene')} /Producer (fateboard) >>`);
+    const kids = pages.map((_, i) => `${first(i)} 0 R`).join(' ');
+    object(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
+    object(3, `<< /Title ${literal(title)} /Producer (fateboard) >>`);
 
+    for (const [i, page] of pages.entries()) {
+        const n = first(i);
+        const { pageWidth: pw, pageHeight: ph, image } = page;
+        let pixels: Uint8Array;
+        let filter: string;
+        if ('jpeg' in image) {
+            pixels = image.jpeg;
+            filter = '/DCTDecode';
+        } else {
+            if (
+                !(image.width > 0 && image.height > 0) ||
+                image.rgb.length !== image.width * image.height * 3
+            )
+                throw new Error('The picture does not match its size.');
+            pixels = await deflate(image.rgb);
+            filter = '/FlateDecode';
+        }
+        const boxes =
+            (page.trimBox ? ` /TrimBox ${box(page.trimBox)}` : '') +
+            (page.bleedBox ? ` /BleedBox ${box(page.bleedBox)}` : '');
+        object(
+            n,
+            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pw)} ${num(ph)}]${boxes} /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`,
+        );
+        object(n + 1, '', enc.encode(`q ${num(pw)} 0 0 ${num(ph)} 0 0 cm /Im0 Do Q`));
+        object(
+            n + 2,
+            `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ${filter}`,
+            pixels,
+        );
+    }
+
+    const count = first(pages.length);
     const xref = size;
-    push(`xref\n0 7\n0000000000 65535 f \n`);
-    for (let n = 1; n <= 6; n++) push(`${String(offsets[n]).padStart(10, '0')} 00000 n \n`);
-    push(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+    for (let n = 1; n < count; n++) push(`${String(offsets[n]).padStart(10, '0')} 00000 n \n`);
+    push(`trailer\n<< /Size ${count} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 
     const out = new Uint8Array(size);
     let p = 0;

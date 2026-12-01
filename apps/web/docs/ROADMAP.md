@@ -99,8 +99,11 @@ rect and pan. **Depends on:** M0.5, M2.1.
 
 ### F6. Export & sharing (exists: Export tab PNG/JPEG/SVG/JSON with crop; `saveBoard`; per-page PNG; local-only share)
 
-Work: one export pipeline that uses page geometry; PDF _(proposed; no PDF library installed today)_;
-decide Share (Q6). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
+Work: one export pipeline that uses page geometry; decide Share (Q6).
+**Done 2026-12-01:** Export > PDF (print): all pages or this one, 96 / 150 / 300 dpi, JPEG or lossless, bleed
+(TrimBox / BleedBox) and crop marks, written in-house (`lib/export/pdf.ts` multi-page, `lib/export/printPage.ts`,
+`PdfExportSection`); pages are shown one by one while it renders, then the open page returns. Raster pages
+(vector PDF would need the SVG export per page: later). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
 
 ### F7. Brush quality (exists: 102 brushes in 17 categories, eraser, symmetry, paint tools; lightning `jag` 2026-11-17)
 
@@ -179,7 +182,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 3   | Self-hosted fonts + PWA (offline, install, open `.fateboard`, update toast) (PLATFORMS P1) | ✅  |
 | 4   | Local error log (no remote service: kept in the browser, downloadable from Settings)   | ✅     |
 | 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ✅     |
-| 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ⬜     |
+| 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ✅     |
 | 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ⬜     |
 | 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ⬜ |
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ⬜     |
