@@ -26,7 +26,15 @@ if [ -n "$markers" ]; then
     fail 'Staged changes still contain merge-conflict markers:' "$markers" 'Resolve the conflict, then stage again.'
 fi
 
-# 4. The lockfile matches every package.json (CI installs with --frozen-lockfile and would fail later).
+# 4. No `pnpm run <script> -- <args>`: pnpm passes the `--` on to the script (npm swallowed it), and Vitest and
+# Playwright then ignore every argument after it, so a shard or a single spec silently runs the whole suite.
+dashdash=$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -E 'pnpm( [^|;&]*)? run [a-z0-9:_-]+ -- ' || true)
+if [ -n "$dashdash" ]; then
+    fail 'Staged lines pass arguments as `pnpm run <script> -- <args>`; pnpm forwards the `--` and the tools then ignore the arguments:' \
+        "$dashdash" 'Write them without the dashes: pnpm run <script> <args>'
+fi
+
+# 5. The lockfile matches every package.json (CI installs with --frozen-lockfile and would fail later).
 if printf '%s\n' "$staged" | grep -qE '(^|/)package\.json$|^pnpm-workspace\.yaml$|^pnpm-lock\.yaml$'; then
     if ! pnpm install --frozen-lockfile --lockfile-only --ignore-scripts --reporter=silent > /dev/null 2>&1; then
         fail 'pnpm-lock.yaml does not match the package.json files.' \
@@ -43,5 +51,5 @@ if printf '%s\n' "$staged" | grep -qE '(^|/)package\.json$|^pnpm-workspace\.yaml
     fi
 fi
 
-# 5. Format + lint the staged files: each package's own `lint-staged` rules in its package.json.
+# 6. Format + lint the staged files: each package's own `lint-staged` rules in its package.json.
 pnpm exec lint-staged

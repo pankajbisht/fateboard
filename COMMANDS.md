@@ -10,7 +10,8 @@ workspace + Turborepo** (README "Repository layout"): `apps/web` (package `fateb
 2. **Where to run.** Commands marked _root_ run in the repo root (`fate/`); app commands run inside that app's folder,
    or from the root with `pnpm --filter <package> run <script>` (section 6).
 3. **Extra arguments go straight after the script name, with no `--`**: `pnpm run e2e e2e/help.spec.ts`. In this
-   workspace `pnpm run <script> -- <args>` silently drops the arguments and runs everything.
+   workspace `pnpm run <script> -- <args>` hands the `--` on to the script, and Vitest and Playwright then ignore
+   every argument after it (a shard or one spec quietly runs the whole suite). The pre-commit hook and CI reject it.
 4. **Never skip the git hooks** (`--no-verify`): fix what they report (section 10).
 
 ## Contents

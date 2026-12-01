@@ -41,6 +41,16 @@ jobs:
               with:
                   filter: fateboard...
 
+            # pnpm passes the `--` of `pnpm run <script> -- <args>` on to the script, and Vitest and Playwright then
+            # ignore every argument after it: a shard or a single spec would silently run the whole suite.
+            - name: No arguments after `--` in pnpm run
+              working-directory: .
+              run: |
+                  if git grep -nE 'pnpm( [^|;&]*)? run [a-z0-9:_-]+ -- ' -- . ':!apps/web/docs/BUGS_ARCHIVE.md'; then
+                      echo '::error::Pass script arguments without the dashes: pnpm run <script> <args>'
+                      exit 1
+                  fi
+
             # Supply chain: registry provenance is checked by the install itself (pnpm-workspace.yaml trustPolicy:
             # a version with weaker trust evidence than an earlier one fails `pnpm install --frozen-lockfile`).
             # Runtime deps only; dev-tool advisories are handled by Dependabot (BUG-136).
