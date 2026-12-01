@@ -1,3 +1,4 @@
+import { platform } from '@/platform';
 import { canZip, isZip, readZip, writeZip, type ZipEntryInput } from './zip';
 
 /**
@@ -127,27 +128,30 @@ export async function unpackProject(bytes: Uint8Array): Promise<string> {
     return JSON.stringify(doc);
 }
 
-/** Packs and downloads the project as `<name>.fateboard`. Never throws: falls back to plain JSON. */
-export async function downloadProjectFile(
+/**
+ * Packs the project and saves it through the platform (`@/platform`): a download of `<name>.fateboard` in the
+ * browser; on the desktop, in place when the board came from a file, else the Save dialog (also for Save As).
+ * Never throws: packing falls back to plain JSON. Resolves to whether it was saved.
+ */
+export async function saveProjectFile(
     json: string,
-    fileName = 'drawing.fateboard',
-): Promise<void> {
-    let blob: Blob;
+    o: { saveAs?: boolean; fileName?: string } = {},
+): Promise<boolean> {
+    let bytes: Uint8Array;
+    let type = FATEBOARD_MIME;
     try {
-        const { bytes, zipped } = await packProject(json);
-        blob = new Blob([bytes as Uint8Array<ArrayBuffer>], {
-            type: zipped ? FATEBOARD_MIME : 'application/json',
-        });
+        const packed = await packProject(json);
+        bytes = packed.bytes;
+        if (!packed.zipped) type = 'application/json';
     } catch (error) {
         console.error('[file] could not pack the project, saving plain JSON:', error);
-        blob = new Blob([json], { type: 'application/json' });
+        bytes = enc.encode(json);
+        type = 'application/json';
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const req = { bytes, suggestedName: o.fileName ?? 'drawing.fateboard', type };
+    const files = platform().files;
+    return o.saveAs ? files.saveAs(req) : files.save(req);
 }
+
+/** Save (the canvas slice's Save board). */
+export const downloadProjectFile = (json: string) => saveProjectFile(json);

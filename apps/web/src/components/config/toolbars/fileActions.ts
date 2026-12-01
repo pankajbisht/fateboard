@@ -1,5 +1,7 @@
 import { useStore } from '@/store';
 import { importFile } from '@/feature/import';
+import { platform } from '@/platform';
+import { saveProjectFile } from '@/lib/fileFormat/fateboardFile';
 
 /** File types the "Open Board" picker accepts (same list as the FileBar input). */
 export const OPEN_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,.fateboard,.json';
@@ -28,22 +30,23 @@ export async function newBoard(
         return false;
     }
     clearBoard();
+    platform().files.forget(); // the next Save asks where (desktop)
     return true;
 }
 
-/** "Open board": shows a file picker and imports the chosen file. Never clears anything by itself. */
-export function openBoardFile(): void {
+/** "Open board": the platform's picker (a file input, or the desktop's Open dialog), then the import. */
+export async function openBoardFile(): Promise<void> {
     if (typeof document === 'undefined') return;
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = OPEN_ACCEPT;
-    input.addEventListener('change', async () => {
-        const file = input.files?.[0];
-        const canvas = useStore.getState().canvas;
-        if (!file || !canvas) return;
-        await importFile(canvas, file);
-    });
-    input.click();
+    const picked = await platform().files.open(OPEN_ACCEPT);
+    const canvas = useStore.getState().canvas;
+    if (!picked || !canvas) return;
+    await importFile(canvas, new File([picked.bytes], picked.name));
+}
+
+/** "Save as": always asks where (desktop); a download in the browser. */
+export function saveBoardAsFile(): void {
+    const json = useStore.getState().exportProject?.();
+    if (json) void saveProjectFile(json, { saveAs: true });
 }
 
 /** "Save board": downloads the current board as a .fateboard file. */

@@ -15,4 +15,17 @@ await build({
     legalComments: 'none',
     logLevel: 'warning',
 });
-console.log('[desktop] built dist/main/main.js');
+// the sandboxed preload: only the DesktopBridge, nothing else (DESKTOP.md §3)
+await build({
+    entryPoints: ['src/preload/preload.ts'],
+    outfile: 'dist/preload/preload.js',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    sourcemap: 'linked',
+    legalComments: 'none',
+    logLevel: 'warning',
+});
+console.log('[desktop] built dist/main/main.js and dist/preload/preload.js');

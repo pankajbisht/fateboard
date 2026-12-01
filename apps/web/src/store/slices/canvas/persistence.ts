@@ -6,6 +6,7 @@ import {
     type StoredBoard,
 } from '@/lib/storage';
 import { timed } from '@/lib/perf/perfMarks';
+import { platform } from '@/platform';
 import type { ConfirmDialogOptions } from '../createDialogSlice';
 
 /**
@@ -111,6 +112,7 @@ export function createPersistence(get: () => PersistPeers) {
 
     /** Debounced save of the whole project. */
     const schedule = () => {
+        platform().window.setDirty(true); // not saved to a file since (the desktop asks before closing)
         if (state.lock > 0) {
             state.dropped = true;
             return;

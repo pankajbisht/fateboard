@@ -14,6 +14,13 @@ import { registerServiceWorker } from '@/lib/pwa/serviceWorker';
 import { watchInstallPrompt } from '@/lib/pwa/installPrompt';
 import { consumeLaunchedFiles } from '@/lib/pwa/fileLaunch';
 import { importFile } from '@/feature/import';
+import { platform } from '@/platform';
+import {
+    newBoard,
+    openBoardFile,
+    saveBoardAsFile,
+    saveBoardFile,
+} from '@/components/config/toolbars/fileActions';
 
 /*
  * Layout of the editor routes (store-backed). Loaded as its own lazy chunk (BUG-209) so the store and
@@ -59,6 +66,24 @@ function startPwa() {
         }),
     );
     consumeLaunchedFiles(async (file) => importFile(await boardReady(), file));
+    startPlatform();
+}
+
+/** The native menu's commands, the same actions as the editor's buttons and keys (DESKTOP.md D3). */
+const MENU_COMMANDS: Record<string, () => unknown> = {
+    'file.new': () => newBoard(),
+    'file.open': () => openBoardFile(),
+    'file.save': () => saveBoardFile(),
+    'file.saveAs': () => saveBoardAsFile(),
+};
+
+/** Desktop shell (DESKTOP.md D2 / D3): files opened from the OS and native menu commands. Inert on the web. */
+function startPlatform() {
+    const p = platform();
+    if (p.target === 'web') return;
+    p.window.setTitle('Fateboard');
+    p.onOpenFile(async (file) => importFile(await boardReady(), new File([file.bytes], file.name)));
+    p.onMenuCommand((command) => void MENU_COMMANDS[command]?.());
 }
 
 function RootLayout() {

@@ -205,7 +205,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ✅     |
 | 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ✅     |
 | 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ✅     |
-| 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ⬜ |
+| 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ✅ |
 | 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ⬜ |
 | 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ⬜     |
 | 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ⬜     |

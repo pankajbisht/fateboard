@@ -43,3 +43,10 @@ linux:
     category: Graphics
     target: [AppImage, deb, rpm]
     maintainer: Fateboard
+# Double-click a board to open it in Fateboard (DESKTOP.md D3, 2026-12-01).
+fileAssociations:
+    - ext: fateboard
+      name: Fateboard board
+      description: Fateboard board
+      mimeType: application/x-fateboard
+      role: Editor
