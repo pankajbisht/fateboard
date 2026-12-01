@@ -25,7 +25,7 @@ fixed with tests (BUG-154 to BUG-158) and BUG-152 was closed. Seven more were fo
 browser.
 
 **Archive (2026-11-13):** fixed bugs moved to [BUGS_ARCHIVE.md](BUGS_ARCHIVE.md) to keep this file short to read. This
-file lists only bugs that are not fixed. Highest ID so far: **BUG-289**; new bugs take the next one. Look up any
+file lists only bugs that are not fixed. Highest ID so far: **BUG-290**; new bugs take the next one. Look up any
 ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to the archive with its new status.
 
 ## Summary
@@ -95,6 +95,7 @@ ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to t
 | BUG-278 | Minor  | comic panels | open | Found while cutting content to its panel (2026-11-27): Fabric's hit test ignores `clipPath`, so the hidden part of a scene filled into one panel still catches clicks over the next panel (a click there can select the big scene instead of the neighbour's art). Fix idea: a `containsPoint` check against the panel clip for bound content (`store/comicClip.ts`), or per-pixel find for bound groups. Test needed: two panels, a filled scene in the left one, a click in the right panel selects the right panel's object |
 | BUG-284 | Minor  | fight clips / playback | open | Found while fixing BUG-283 (2026-11-27): (a) every rendered frame Fabric's `Group.shouldCache` / `willDrawShadow` walks all of a clip's children (12k shapes: ~1.5 ms a frame in headless Chromium, 9 % of the playback profile); the clip could answer from its visible layers only. (b) A video / GIF export started in the ~1 s after a reload or file open, before `restoreFightClipFrames` finished, would show the clip's empty slots (UNKNOWN - verify; export could wait for pending restores). |
 | BUG-288 | Medium | command palette page way out | open | Found while fixing BUG-287 (2026-12-01): `/command-palette` (`pages/Command/CommandPalette.tsx`) is a `root`-layout route too and has no link, logo or close button, so it is the same dead end (only Back leaves). Fix: give it the Help / Settings exits (logo → home, "Open editor" → `/draw`), or decide it should only be an in-editor dialog. Not reproduced in a browser |
+| BUG-290 | Minor  | analytics / CSP | open | Found 2026-12-01 while smoke-testing the PWA (production build with `VITE_GA_ID`): gtag sends `page_view` to `https://www.google.com/g/collect`, which the CSP `connect-src` (`src/app/seo/csp.ts` `GA.connect`: `*.google-analytics.com`, `*.analytics.google.com`, `*.googletagmanager.com`) blocks, so those hits never arrive and the console shows a CSP error on every page view. Decide: allow `https://www.google.com` in `connect-src` (analytics builds only) or drop the hit. |
 | BUG-289 | Minor  | settings / theme switch | open | Found while fixing BUG-287 (2026-12-01): at 1280 px the Theme segmented control in Preferences shows "Light / Dark / Sys…": "System" is truncated (screenshot of `/setting`, desktop). Check the control's width rules in `organisms/settings/ui/Preferences.tsx`; the label must fit or wrap, not cut |
 
 ## Details

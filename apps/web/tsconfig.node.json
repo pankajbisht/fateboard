@@ -11,6 +11,7 @@
         "vite.config.ts",
         "src/app/seo/routes.ts",
         "src/app/seo/prerender.ts",
-        "src/app/seo/csp.ts"
+        "src/app/seo/csp.ts",
+        "src/app/pwa/precache.ts"
     ]
 }

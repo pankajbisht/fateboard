@@ -6,6 +6,7 @@ import { FOCUS_RING } from '@/components/atoms/control.styles';
 import { Icon } from '@/components/atoms/Icon';
 import { MBrandLogo } from '@/components/molecules/BrandLogo';
 import Preferences from '@/components/organisms/settings/ui/Preferences';
+import AppSettings from '@/components/organisms/settings/ui/AppSettings';
 import { Input } from '@/components/atoms/Input';
 
 interface SettingsSection {
@@ -38,6 +39,21 @@ const SECTIONS: SettingsSection[] = [
             'reset',
         ],
         component: Preferences,
+    },
+    {
+        id: 'app',
+        label: 'App and storage',
+        keywords: [
+            'install',
+            'offline',
+            'pwa',
+            'storage',
+            'keep',
+            'boards',
+            'persistent',
+            'errors',
+        ],
+        component: AppSettings,
     },
 ];
 

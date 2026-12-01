@@ -38,11 +38,12 @@ export function buildCsp({ scriptHashes, analytics }: CspOptions): string {
     const directives: [string, string[]][] = [
         ['default-src', ["'self'"]],
         ['script-src', ["'self'", ...scriptHashes, ...ga(GA.script)]],
-        ['style-src', ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']],
-        ['font-src', ["'self'", 'https://fonts.gstatic.com']],
+        // fonts are self-hosted (lib/fonts); Vite may inline a tiny font file as a data: URL
+        ['style-src', ["'self'", "'unsafe-inline'"]],
+        ['font-src', ["'self'", 'data:']],
         ['img-src', ["'self'", 'data:', 'blob:', ...ga(GA.img)]],
         ['media-src', ["'self'", 'blob:']],
-        ['connect-src', ["'self'", 'https://fonts.googleapis.com', ...ga(GA.connect)]],
+        ['connect-src', ["'self'", ...ga(GA.connect)]],
         ['manifest-src', ["'self'"]],
         ['object-src', ["'none'"]],
         ['base-uri', ["'self'"]],

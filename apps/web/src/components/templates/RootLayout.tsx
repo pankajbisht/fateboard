@@ -8,6 +8,11 @@ import { ToastHost } from '@/components/organisms/ToastHost';
 import { applyFabricChrome } from '@/lib/fabricChrome';
 import { installLayerBlur } from '@/lib/canvas/layerBlur';
 import { installCrispCache } from '@/lib/canvas/crispCache';
+import '@/lib/fonts/textToolFonts';
+import { registerServiceWorker } from '@/lib/pwa/serviceWorker';
+import { watchInstallPrompt } from '@/lib/pwa/installPrompt';
+import { consumeLaunchedFiles } from '@/lib/pwa/fileLaunch';
+import { importFile } from '@/feature/import';
 
 /*
  * Layout of the editor routes (store-backed). Loaded as its own lazy chunk (BUG-209) so the store and
@@ -22,6 +27,38 @@ installCrispCache(); // zoomed-in objects draw as vectors instead of a stretched
 // Loaded here, not in main.tsx, because it imports the store (BUG-209: site pages stay store-free).
 if (import.meta.env.MODE === 'e2e') void import('@/test/e2eHook');
 
+watchInstallPrompt(); // early: Chromium fires it soon after load (Settings shows "Install app")
+
+/** The board is ready once the saved project was read and the pages exist (createCanvasSlice mount). */
+const boardReady = () =>
+    new Promise<NonNullable<ReturnType<typeof useStore.getState>['canvas']>>((resolve) => {
+        const check = () => {
+            const { canvas, pages } = useStore.getState();
+            return canvas && (pages?.length ?? 0) > 0 ? canvas : null;
+        };
+        const now = check();
+        if (now) return resolve(now);
+        const stop = useStore.subscribe(() => {
+            const canvas = check();
+            if (!canvas) return;
+            stop();
+            resolve(canvas);
+        });
+    });
+
+/** Offline + installable editor (docs/PLATFORMS.md Phase 1): update toast, files opened from the OS. */
+function startPwa() {
+    registerServiceWorker((apply) =>
+        useStore.getState().showToast({
+            message: 'A new version of fateboard is ready.',
+            actionLabel: 'Reload',
+            onAction: apply,
+            duration: 60_000,
+        }),
+    );
+    consumeLaunchedFiles(async (file) => importFile(await boardReady(), file));
+}
+
 function RootLayout() {
     const [store, setStore] = useState(false);
     const { pathname } = useLocation();
@@ -30,6 +67,7 @@ function RootLayout() {
         const data = settingsStorage.load() ?? {};
         useStore.getState().hydrate(data);
         setStore(true);
+        startPwa();
     }, []);
 
     return (

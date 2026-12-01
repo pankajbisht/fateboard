@@ -250,6 +250,16 @@ active, its own build pipeline). WXT runs on Vite like this repo.
 
 ### Phase 1: PWA
 
+**Done 2026-12-01 (first version, tests pending):** hand-written `public/sw.js` (Workbox failed the supply-chain
+check) + build-time `sw-precache.js` (`src/app/pwa/precache.ts`, `vite.config.ts`): every JS / CSS chunk and the app
+pages stored on install, pages network-first with the stored page offline, hashed files cache-first, other files
+stale-while-revalidate (gallery / template images, font files on first use). Registered on editor routes only
+(`lib/pwa/serviceWorker.ts`; off in dev, E2E builds and `app://`); a new version waits for the update toast's
+Reload. Install button + offline + storage status in Settings > App and storage; manifest `file_handlers` +
+`launch_handler` open `.fateboard` files (`lib/pwa/fileLaunch.ts`). Fonts self-hosted (`lib/fonts`, @fontsource,
+woff2 only), Google Fonts removed from `index.html` and both CSPs. Smoke-checked: offline reload of `/draw` and
+`/setting` in Chromium. Left: Lighthouse run, chunk-load error path test.
+
 Service worker (precache the app shell and route chunks, runtime cache for gallery / template images), offline
 page, install prompt, manifest `file_handlers` for `.fateboard` (Chromium), `launch_handler`, update toast
 ("New version, reload"). Exit: Lighthouse PWA checks pass; editor works offline after one visit; an update never
