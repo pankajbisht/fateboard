@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
+import type { ExportSettings } from '@/animation/exportRun';
+import type { Transition } from '@/animation/exportScenes';
 import { GIF_DEFAULTS, GIF_MAX_MS, type GifSettings } from '@/animation/gif/gifSettings';
 import {
     getRealtimeFormats,
@@ -17,6 +19,7 @@ import { PanelAction } from '../../molecules/PanelAction';
 import { PanelSection } from '../../molecules/PanelSection';
 import {
     EXPORT_FITS,
+    SCENE_OPTIONS,
     EXPORT_FPS,
     EXPORT_QUALITY,
     EXPORT_SIZES,
@@ -53,6 +56,8 @@ export function ExportSection() {
     const [range, setRange] = useState<'full' | 'work'>('full');
     const [size, setSize] = useState('1080');
     const [fit, setFit] = useState<ExportFit>('contain');
+    const [scenes, setScenes] = useState<'page' | Transition>('page');
+    const [sceneProgress, setSceneProgress] = useState<number | null>(null);
     const [quality, setQuality] = useState('high');
     const [bg, setBg] = useState('#ffffff');
     const [name, setName] = useState('animation');
@@ -76,7 +81,7 @@ export function ExportSection() {
 
     const run = () => {
         const sz = EXPORT_SIZES.find((x) => x.id === size)!;
-        a.exportVideo({
+        const settings: ExportSettings = {
             mode,
             container,
             range,
@@ -93,7 +98,18 @@ export function ExportSection() {
             fit,
             audio: useStore.getState().audioClips, // the audio track, mixed into MP4 / WebM
             fileName: name.trim() || 'animation',
-        });
+        };
+        if (scenes === 'page' || mode !== 'mp4-fast') return void a.exportVideo(settings);
+        const toast = (message: string) => useStore.getState().showToast?.({ message });
+        setSceneProgress(0);
+        void import('./scenesExport')
+            .then((m) => m.runScenesExport(settings, scenes, setSceneProgress))
+            .then((file) => toast(`Saved ${file}`))
+            .catch((err) => {
+                console.error('[export] scenes failed', err);
+                toast(err instanceof Error ? err.message : 'The scenes could not be exported.');
+            })
+            .finally(() => setSceneProgress(null));
     };
 
     return (
@@ -201,6 +217,17 @@ export function ExportSection() {
                         />
                     </Field>
                 )}
+                {mode === 'mp4-fast' && fast && (
+                    <Field wrap label="Pages">
+                        <Select<'page' | Transition>
+                            aria-label="Pages"
+                            value={scenes}
+                            onChange={setScenes}
+                            disabled={rendering || sceneProgress !== null}
+                            options={SCENE_OPTIONS}
+                        />
+                    </Field>
+                )}
                 {mode !== 'png' && (
                     <Field wrap label="Range">
                         <Select<'full' | 'work'>
@@ -233,9 +260,15 @@ export function ExportSection() {
                 <PanelAction
                     icon={mode === 'png' ? 'image' : 'video'}
                     onClick={run}
-                    disabled={!canRun}
+                    disabled={!canRun || sceneProgress !== null}
                 >
-                    {mode === 'png' ? 'Save PNG' : isGif ? 'Export GIF' : 'Export video'}
+                    {sceneProgress !== null
+                        ? `Exporting scenes… ${Math.round(sceneProgress * 100)}%`
+                        : mode === 'png'
+                          ? 'Save PNG'
+                          : isGif
+                            ? 'Export GIF'
+                            : 'Export video'}
                 </PanelAction>
             )}
             <ExportProgress />

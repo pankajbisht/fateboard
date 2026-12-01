@@ -82,7 +82,11 @@ Priority: high (headline feature), but it has the most blockers. Work, in order:
    **Audio track** (music / SFX / recorded or uploaded voice, waveform, volume / mute / solo) with the audio clock
    as the playback master, mixed into the MP4 export (`OfflineAudioContext` + `AudioEncoder`; mp4-muxer already takes
    audio). Owner (2026-11-17): clips are stored in the project with their page (size-capped).
-   b. **Scenes** = pages played in order with transitions (cut / fade / slide), one video for a multi-page project (Q12
+   b. ~~**Scenes** + **Camera**~~ Done 2026-12-01: Export > Pages = All pages (cut / fade / slide) writes one MP4 of
+   every page in order with each page's animation, camera and sound (`animation/exportScenes.ts`, the shared
+   `mp4Encoder.ts`); the camera move per page (still, zoom in / out, pans, shake; `animation/camera.ts`, canvas
+   prop `cameraMove`, Export > Camera) applies to every video export, never to the board. Not done: a camera frame
+   drawn on the board, keyframed camera. Original plan: **Scenes** = pages played in order with transitions (cut / fade / slide), one video for a multi-page project (Q12
    proposed). **Camera** track (zoom / pan / shake keyframes, close-up / wide presets) on the same engine. Owner
    (2026-11-17): a camera frame drawn on the board; only the export follows it (the board's zoom is untouched).
    c. **Text-to-speech + lip sync**: a `TTSProvider` interface (Web Speech previews only: it gives no audio for export;
@@ -200,7 +204,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ✅     |
 | 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ✅     |
 | 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ✅     |
-| 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ⬜     |
+| 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ✅     |
 | 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ⬜ |
 | 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ⬜ |
 | 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ⬜     |

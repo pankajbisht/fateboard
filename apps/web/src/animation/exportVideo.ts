@@ -1,5 +1,6 @@
 import type { Canvas } from 'fabric';
 import type { AudioClip } from './audio/audioClip';
+import { cameraAt, normalizeCamera } from './camera';
 
 export type ExportMode = 'mp4-fast' | 'realtime' | 'png' | 'gif';
 export type ContainerFormat = 'mp4' | 'webm';
@@ -91,7 +92,9 @@ export function makeCompositor(
         height / canvas.getHeight(),
     );
 
-    const draw = () => {
+    const camera = normalizeCamera((canvas as Canvas & { cameraMove?: unknown }).cameraMove);
+    /** `p`: 0 … 1 through the page (the camera move), `frame`: the frame number (its shake). */
+    const draw = (p = 0, frameNo = 0) => {
         // toCanvasElement re-renders the scene at `scale`, so 1080p output is sharp, not an upscaled screenshot.
         const frame =
             background === null
@@ -103,7 +106,16 @@ export function makeCompositor(
             ctx.fillRect(0, 0, width, height);
         }
         ctx.imageSmoothingQuality = 'high';
+        const view = cameraAt(camera, p, frameNo);
+        ctx.save();
+        if (view.zoom !== 1 || view.x !== 0.5 || view.y !== 0.5) {
+            // the camera move (export only): zoom about the view's centre
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(view.zoom, view.zoom);
+            ctx.translate(-width * view.x, -height * view.y);
+        }
         ctx.drawImage(frame, (width - frame.width) / 2, (height - frame.height) / 2);
+        ctx.restore();
         // free the frame's bitmap now: it is native memory the GC does not weigh, so 300 unfreed
         // full-size frames grew an export to several GB
         frame.width = 0;
@@ -129,47 +141,10 @@ export async function renderMp4Fast(opts: BaseOptions): Promise<Blob> {
     const { canvas, from, to, fps, bitrate, background, renderFrame, signal, onProgress } = opts;
     const width = even(opts.width);
     const height = even(opts.height);
-
-    let muxerLib: typeof import('mp4-muxer');
-    try {
-        muxerLib = await import('mp4-muxer');
-    } catch {
-        throw new Error(WEBCODECS_UNSUPPORTED);
-    }
-
-    let codec: string | null = null;
-    for (const c of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e', 'avc1.42001f']) {
-        const res = await VideoEncoder.isConfigSupported({
-            codec: c,
-            width,
-            height,
-            bitrate,
-            framerate: fps,
-        });
-        if (res.supported) {
-            codec = c;
-            break;
-        }
-    }
-    if (!codec) throw new Error(WEBCODECS_UNSUPPORTED);
-
-    const { prepareMp4Audio } = await import('./audio/mp4Audio');
-    const sound = await prepareMp4Audio(opts.audio, from, to);
-    const target = new muxerLib.ArrayBufferTarget();
-    const muxer = new muxerLib.Muxer({
-        target,
-        video: { codec: 'avc', width, height, frameRate: fps },
-        ...(sound ? { audio: sound.config } : {}),
-        fastStart: 'in-memory',
-    });
-
-    let encoderError: Error | null = null;
-    const encoder = new VideoEncoder({
-        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-        error: (e) => (encoderError = e instanceof Error ? e : new Error(String(e))),
-    });
-    encoder.configure({ codec, width, height, bitrate, framerate: fps });
-
+    const [{ encodeMp4 }, { prepareMp4Audio }] = await Promise.all([
+        import('./mp4Encoder'),
+        import('./audio/mp4Audio'),
+    ]);
     const { out, draw, release } = makeCompositor(
         canvas,
         width,
@@ -180,38 +155,22 @@ export async function renderMp4Fast(opts: BaseOptions): Promise<Blob> {
     );
     const span = Math.max(1, to - from);
     const total = Math.max(1, Math.floor((span / 1000) * fps) + 1);
-    const frameUs = 1_000_000 / fps;
-
     try {
-        for (let i = 0; i < total; i++) {
-            if (signal?.aborted) throw abortError();
-            if (encoderError) throw encoderError;
-
-            renderFrame(Math.min(to, from + (i * 1000) / fps));
-            draw();
-
-            const frame = new VideoFrame(out, {
-                timestamp: Math.round(i * frameUs),
-                duration: Math.round(frameUs),
-            });
-            encoder.encode(frame, { keyFrame: i % Math.max(1, Math.round(fps * 2)) === 0 });
-            frame.close();
-
-            while (encoder.encodeQueueSize > 6) await yieldToUi(); // back-pressure
-            if (i % 3 === 0) {
-                onProgress?.(i / total);
-                await yieldToUi();
-            }
-        }
-        await encoder.flush();
-        if (encoderError) throw encoderError;
-        if (sound) await sound.encode((chunk, meta) => muxer.addAudioChunk(chunk, meta), signal);
-        if (signal?.aborted) throw abortError();
-        muxer.finalize();
-        onProgress?.(1);
-        return new Blob([target.buffer], { type: 'video/mp4' });
+        return await encodeMp4({
+            out,
+            fps,
+            bitrate,
+            total,
+            paint: (i) => {
+                const t = Math.min(span, (i * 1000) / fps);
+                renderFrame(from + t);
+                draw(t / span, i);
+            },
+            audio: await prepareMp4Audio(opts.audio, from, to),
+            signal,
+            onProgress,
+        });
     } finally {
-        if (encoder.state !== 'closed') encoder.close();
         release();
     }
 }
@@ -274,7 +233,7 @@ export async function renderRealtime(
     const span = Math.max(1, to - from);
     const frame = (t: number) => {
         renderFrame(from + t);
-        draw();
+        draw(t / span, Math.round((t * fps) / 1000));
         track.requestFrame?.();
     };
 

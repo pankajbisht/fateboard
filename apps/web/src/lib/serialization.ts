@@ -40,6 +40,7 @@ export const CUSTOM_PROPS = [
     'layerMask', // a stroke of its layer's mask: hides the layer where painted (lib/canvas/layerIsolate)
     'docLayers', // canvas-level: the page's layers + folders (Fabric's toObject picks canvas props too)
     'pageSetup', // canvas-level: margins, columns, bleed, facing pages, guides (lib/document/pageSetup)
+    'cameraMove', // canvas-level: the page's camera move for video exports (animation/camera)
     'pageRole', // canvas-level: 'master' on a master page
     'masterId', // canvas-level: the master page drawn under this page
     'pageNotes', // canvas-level: the page's note pins (lib/notes/pageNotes)

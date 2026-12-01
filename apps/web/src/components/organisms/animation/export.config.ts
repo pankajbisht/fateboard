@@ -10,6 +10,14 @@ export const EXPORT_SIZES = [
     { id: 'square', label: '1080 × 1080 (Square)', w: 1080, h: 1080 },
 ];
 
+/** One page, or every page as scenes joined by a transition (ROADMAP F4 8b). */
+export const SCENE_OPTIONS = [
+    { value: 'page' as const, label: 'This page' },
+    { value: 'cut' as const, label: 'All pages (cut)' },
+    { value: 'fade' as const, label: 'All pages (fade)' },
+    { value: 'slide' as const, label: 'All pages (slide)' },
+];
+
 /** How the board fits a size of other proportions. */
 export const EXPORT_FITS = [
     { value: 'contain' as const, label: 'Fit (whole board, bars)' },

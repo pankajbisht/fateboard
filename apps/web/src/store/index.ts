@@ -40,6 +40,7 @@ import { createScenePropsSlice } from './slices/createScenePropsSlice.ts';
 import { createFightSlice } from './slices/createFightSlice.ts';
 import { createClipboardSlice } from './slices/createClipboardSlice.ts';
 import { createAudioSlice } from './slices/createAudioSlice.ts';
+import { createCameraSlice } from './slices/createCameraSlice.ts';
 import { createAnimationSlice } from './slices/createAnimationSlice.ts';
 
 export const combinedSlice = (set, get, store) => ({
@@ -82,6 +83,7 @@ export const combinedSlice = (set, get, store) => ({
     ...createFightSlice(set, get, store),
     ...createClipboardSlice(set, get, store),
     ...createAudioSlice(set, get, store),
+    ...createCameraSlice(set, get, store),
     ...createAnimationSlice(set, get, store),
 });
 
