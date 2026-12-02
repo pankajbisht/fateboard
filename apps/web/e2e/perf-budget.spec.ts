@@ -2,8 +2,8 @@
  * Busy-board budgets (docs/PERFORMANCE_AUDIT.md P11): a 500-object project opens, scrolls and undoes in time.
  * Budgets are loose on purpose (CI machines vary); the measured numbers are written to the report.
  */
-import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
+import { readSavedProject } from './savedFile';
 
 const COUNT = 500;
 
@@ -56,7 +56,9 @@ test('500 objects: open, scroll and undo stay within budget', async ({ editor, p
         page.waitForEvent('download'),
         page.getByRole('button', { name: 'Save Board' }).first().click(),
     ]);
-    const project = JSON.parse(readFileSync(await download.path(), 'utf8'));
+    const project = readSavedProject(await download.path()) as {
+        pages: { canvasJSON: { objects?: unknown; version?: string } }[];
+    }; // zip (Q17)
     const pageJson = project.pages[0].canvasJSON;
     pageJson.objects = stressObjects(String(pageJson.version ?? '7.4.0'));
 

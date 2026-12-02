@@ -148,8 +148,8 @@ export function PdfExportSection() {
                             onChange={setBleed}
                         />
                         <LabeledToggle
-                            label="Crop marks"
-                            hint="Trim marks and the slug around every page"
+                            label="Trim marks"
+                            hint="Marks at the page corners and the slug around every page"
                             checked={marks}
                             onChange={setMarks}
                         />

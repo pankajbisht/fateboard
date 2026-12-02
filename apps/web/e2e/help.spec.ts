@@ -73,7 +73,7 @@ test('a dock tab opens from its link too', async ({ page }) => {
     await page.getByRole('link', { name: 'Open Export' }).click();
 
     await expect(page).toHaveURL(/\/draw\?tab=export/);
-    await expect(page.getByRole('textbox', { name: 'File name' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'File name', exact: true })).toBeVisible();
 });
 
 test('an unknown panel in the link is ignored', async ({ page }) => {

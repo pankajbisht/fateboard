@@ -189,7 +189,7 @@ Owner (2026-12-01): work the "what next" plan **without the backend** (and witho
 proxy), one task at a time by priority; **all functionality first, then unit + E2E tests for everything**. Owner
 answers the same day: dependencies `@fontsource/*`, `vite-plugin-pwa`, `@modelcontextprotocol/sdk` (desktop) allowed;
 persistent-storage and microphone prompts allowed; Q17 = **zip container** (in-house, `CompressionStream`); one commit
-per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · ⏳ in progress · ⬜ not started.
+per feature on `feat/next-plan`, no push. Status: ✅ done (with unit + E2E tests since task 18) · ⏳ in progress · ⬜ not started.
 
 | #   | Task                                                                                  | Status |
 | --- | ------------------------------------------------------------------------------------- | ------ |
@@ -210,7 +210,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ✅     |
 | 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ✅     |
 | 17  | i18n: strings out of components, Japanese first                                        | ✅     |
-| 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ⏳     |
+| 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ✅     |
 
 Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),
 browser extension, mobile apps, analytics (remote service), smudge / paint mixing (needs a raster layer type).
