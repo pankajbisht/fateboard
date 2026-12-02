@@ -10,7 +10,7 @@
  */
 import { Color, FabricObject, Point, classRegistry, util } from 'fabric';
 import { dabBounds, strokeDabs, type Dab, type StrokePoint } from './dabs';
-import { resolveStamp, type StampParams } from './stampParams';
+import { STAMP_FILE_BASE, resolveStamp, stampParamsDiff, type StampParams } from './stampParams';
 import { applyStrokeTexture, renderDabs } from './renderDabs';
 
 export const STAMP_KEYS = [
@@ -104,7 +104,8 @@ export class StampStroke extends FabricObject {
             fill: null,
             stroke: null,
         } as never);
-        this.stampParams = resolveStamp(options.stampParams);
+        // saved params are a difference from the frozen file base (P7); old files hold full params, which win
+        this.stampParams = resolveStamp(options.stampParams, STAMP_FILE_BASE as StampParams);
         this.stampPoints = Array.isArray(options.stampPoints) ? options.stampPoints : [];
         this.stampOrient = Array.isArray(options.stampOrient) ? options.stampOrient : [];
         this.stampColor = typeof options.stampColor === 'string' ? options.stampColor : '#000000';
@@ -237,12 +238,14 @@ export class StampStroke extends FabricObject {
     }
 
     toObject(propertiesToInclude: string[] = []): Record<string, unknown> {
-        return (
+        const out = (
             FabricObject.prototype.toObject as (
                 this: unknown,
                 p: string[],
             ) => Record<string, unknown>
         ).call(this, [...STAMP_KEYS, ...propertiesToInclude]);
+        out.stampParams = stampParamsDiff(this.stampParams); // P7: only what differs from the file base
+        return out;
     }
 
     /** SVG: the stroke as an embedded PNG at 2 × (vector tips would be thousands of elements). */

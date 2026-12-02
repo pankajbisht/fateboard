@@ -62,6 +62,8 @@ function remeasureWhenLoaded(
         // a stored value can be a list ("'Inter', Arial, sans-serif"): load its first family
         .load(`16px "${family.split(',')[0].replace(/['"]/g, '').trim()}"`)
         .then(() => {
+            // widths measured with the fallback face are cached under this family: drop them (BUG-237, P8)
+            fabric.cache.clearFontCache(family.split(',')[0].replace(/['"]/g, '').trim());
             objs.forEach((o) => {
                 o.initDimensions();
                 o.setCoords();

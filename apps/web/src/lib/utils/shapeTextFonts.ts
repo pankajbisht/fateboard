@@ -7,6 +7,7 @@
  *
  * Formatting UI is NOT here: text shapes use the app's one text float (FloatingTextToolbar).
  */
+import { cache } from 'fabric';
 import type * as fabric from 'fabric';
 
 import { injectFontStyles, loadFont } from './shapeFonts';
@@ -34,6 +35,8 @@ export function installShapeTextFonts(canvas: fabric.Canvas, api: ShapeTextFonts
             return;
         }
 
+        // a font arrived: glyph widths measured with the fallback are stale (BUG-237, P8; refills lazily)
+        cache.clearFontCache();
         canvas
             .getObjects()
             .filter((o): o is TextShapeGroup => !!(o as TextShapeGroup).isTextShape)
