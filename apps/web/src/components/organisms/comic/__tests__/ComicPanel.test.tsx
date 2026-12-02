@@ -31,7 +31,7 @@ describe('ComicPanel', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Panel layout Manga page' }));
         expect(a.addPanelLayout).toHaveBeenCalledWith('manga');
         fireEvent.click(screen.getByRole('button', { name: 'Split top / bottom' }));
-        expect(a.splitComicPanel).toHaveBeenCalledWith('horizontal');
+        expect(a.splitComicPanel).toHaveBeenCalledWith('horizontal', 0);
         fireEvent.change(screen.getByRole('slider', { name: 'Gutter' }), {
             target: { value: '20' },
         });

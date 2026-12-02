@@ -11,6 +11,9 @@ const SRC = import.meta.glob<string>(
         '/src/character/**/*.ts',
         '/src/scene/**/*.ts',
         '/src/props/**/*.ts',
+        '/src/library/**/*.ts', // Library clip items (docs/LIBRARY.md L2)
+        '/src/lib/diagramSpec/**/*.ts', // diagram spec (PLATFORMS §10.3)
+        '/src/lib/text/**/*.ts', // vertical text layout
         '!/src/**/__tests__/**',
         '!/src/**/*.test.ts',
     ],

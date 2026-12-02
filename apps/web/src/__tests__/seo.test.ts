@@ -54,12 +54,9 @@ describe('index.html SEO', () => {
         expect(meta('name="theme-color"')).toMatch(/^#[0-9a-f]{6}$/i);
     });
 
-    it('loads Google Fonts in one request with preconnect', () => {
-        const fonts = doc.head.querySelectorAll('link[href^="https://fonts.googleapis.com/css2"]');
-        expect(fonts).toHaveLength(1);
-        expect(
-            doc.head.querySelector('link[rel="preconnect"][href="https://fonts.gstatic.com"]'),
-        ).not.toBeNull();
+    it('asks no font host: fonts are self-hosted (lib/fonts, 2026-12-01)', () => {
+        expect(doc.head.querySelector('link[href*="fonts.googleapis.com"]')).toBeNull();
+        expect(doc.head.querySelector('link[href*="fonts.gstatic.com"]')).toBeNull();
     });
 
     it('loads the real entry file and has no unreplaced env placeholders', () => {
@@ -88,7 +85,9 @@ describe('public/ crawl files', () => {
     it('web manifest is valid JSON whose icons exist', () => {
         const manifest = JSON.parse(root('public/site.webmanifest'));
         expect(manifest.name).toMatch(/fateboard/i);
-        expect(manifest.start_url).toBe('/');
+        // the installed app opens the editor (PWA, 2026-12-01); its identity stays the site root
+        expect(manifest.start_url).toBe('/draw');
+        expect(manifest.id).toBe('/');
         for (const icon of manifest.icons) {
             expect(existsSync(`${process.cwd()}/public${icon.src}`)).toBe(true);
         }

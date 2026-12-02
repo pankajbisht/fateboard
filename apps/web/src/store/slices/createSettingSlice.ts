@@ -124,7 +124,6 @@ export function sanitizeSettings(raw: unknown): Settings {
         colorTheme: pick(r.colorTheme, COLOR_THEME_IDS, DEFAULT_SETTINGS.colorTheme),
         iconSize: pick(r.iconSize, ICON_SIZES, DEFAULT_SETTINGS.iconSize),
         unit: pick(r.unit, UNITS, DEFAULT_SETTINGS.unit),
-        language: pick(r.language, LANGUAGES, DEFAULT_SETTINGS.language),
         freehand: typeof r.freehand === 'boolean' ? r.freehand : DEFAULT_SETTINGS.freehand,
         defaultCanvasPresetId: pick(
             // an id merged into another entry (A4 Landscape → A4) keeps its format
@@ -141,6 +140,8 @@ export function sanitizeSettings(raw: unknown): Settings {
         ),
         customCanvasSize: sanitizeCustomSize(r.customCanvasSize),
         grid: sanitizeGridPrefs(r.grid),
+        // last, like DEFAULT_SETTINGS: `commit` compares the JSON, so key order matters
+        language: pick(r.language, LANGUAGES, DEFAULT_SETTINGS.language),
     };
 }
 

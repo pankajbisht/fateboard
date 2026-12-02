@@ -36,15 +36,6 @@ const PINCH_DELTA_MAX = 50;
 
 type CanvasInstance = fabric.Canvas;
 
-// interface EditingSession {
-//     canvas: CanvasInstance;
-//     group: CanvasObject;
-//     text: CanvasObject;
-//     onChanged: EventHandler;
-//     onExit: EventHandler;
-//     finished: boolean;
-// }
-
 const typeOf = (object: CanvasObject): string => String(object?.type ?? '').toLowerCase();
 
 const isGradient = (fill: unknown): boolean => fill instanceof fabric.Gradient;

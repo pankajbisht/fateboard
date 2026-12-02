@@ -30,7 +30,9 @@ export async function runScenesExport(
         return {
             pageId: page.id,
             duration: Object.keys(tracks).length > 0 ? duration : STILL_MS,
-            audio: open ? st.audioClips : parseAudioClips(page.animation?.audio),
+            audio: open
+                ? st.audioClips
+                : parseAudioClips((page.animation as { audio?: unknown } | undefined)?.audio),
         };
     });
     try {

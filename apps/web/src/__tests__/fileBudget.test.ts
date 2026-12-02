@@ -42,7 +42,7 @@ const DATA_FILES = new Set([
 const LEGACY_CEILINGS: Record<string, number> = {
     '/src/store/slices/createNodeEditorSlice.ts': 1710, // -8: screenScale moved to lib/canvas
     '/src/lib/utils/GradientTool.ts': 1319,
-    '/src/store/slices/createCanvasSlice.ts': 1068, // was 1223: autosave → slices/canvas/persistence.ts (P2, 2026-11-27); was 1257: CanvasTool type → store/canvasTools.ts, size setting → store/pagePreset.ts (2026-11-17); 1224 → 1223: empty select case folded (notes, 2026-11-17)
+    '/src/store/slices/createCanvasSlice.ts': 1060, // was 1223: autosave → slices/canvas/persistence.ts (P2, 2026-11-27); was 1257: CanvasTool type → store/canvasTools.ts, size setting → store/pagePreset.ts (2026-11-17); 1224 → 1223: empty select case folded (notes, 2026-11-17)
     '/src/components/organisms/effects/ui/ExportCanvas.tsx': 1150, // was 1183: export bounds moved to lib/export/exportBounds.ts (2026-11-17)
     '/src/store/slices/createLayersSlice.ts': 1024,
     '/src/store/slices/templateSlice.ts': 933,

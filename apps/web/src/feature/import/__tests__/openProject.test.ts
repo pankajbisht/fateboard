@@ -66,7 +66,10 @@ describe('Save', () => {
         const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
         useStore.getState().saveBoard();
         expect(exportProject).toHaveBeenCalled();
-        expect(click).toHaveBeenCalled();
-        expect(await saved!.text()).toBe('{"app":"fateboard","pages":[1,2]}');
+        // packed (a .fateboard zip, Q17) and saved through the platform: asynchronous
+        await vi.waitFor(() => expect(click).toHaveBeenCalled());
+        const { unpackProject } = await import('@/lib/fileFormat/fateboardFile');
+        const bytes = new Uint8Array(await saved!.arrayBuffer());
+        expect(await unpackProject(bytes)).toBe('{"app":"fateboard","pages":[1,2]}');
     });
 });

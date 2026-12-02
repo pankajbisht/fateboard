@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { pdfFromImage, rgbaOverWhite } from '../export/pdf';
+import { pdfFromImage, pdfFromPages, rgbaOverWhite } from '../export/pdf';
 
 const latin = (b: Uint8Array) => Buffer.from(b).toString('latin1');
 
@@ -10,7 +10,11 @@ function read(pdf: Uint8Array) {
     const text = latin(pdf);
     const start = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)![1]);
     expect(text.slice(start, start + 4)).toBe('xref');
-    const table = text.slice(start).split('\n').slice(2, 9);
+    const count = Number(/^xref\n0 (\d+)\n/.exec(text.slice(start))![1]); // objects + the free entry
+    const table = text
+        .slice(start)
+        .split('\n')
+        .slice(2, 2 + count);
     const objects = new Map<number, { dict: string; stream?: Buffer }>();
     table.slice(1).forEach((row, i) => {
         const n = i + 1;
@@ -43,31 +47,31 @@ describe('pdfFromImage', () => {
         expect(latin(pdf.subarray(0, 8))).toBe('%PDF-1.4');
         const { objects, trailer } = read(pdf);
         expect(objects.size).toBe(6);
-        expect(trailer).toContain('/Size 7 /Root 1 0 R /Info 6 0 R');
+        expect(trailer).toContain('/Size 7 /Root 1 0 R /Info 3 0 R');
         expect(objects.get(1)!.dict).toContain('/Type /Catalog');
         expect(objects.get(2)!.dict).toContain('/Count 1');
-        expect(objects.get(3)!.dict).toMatch(/\/MediaBox \[0 0 2\.25 1\.5\]/);
+        expect(objects.get(4)!.dict).toMatch(/\/MediaBox \[0 0 2\.25 1\.5\]/);
     });
 
     it('the page is the picture at 96 dpi unless a size is given, and the title is escaped ASCII', async () => {
         const a = read(
             await pdfFromImage({ width: 1920, height: 1080, rgb: new Uint8Array(1920 * 1080 * 3) }),
         );
-        expect(a.objects.get(3)!.dict).toContain('/MediaBox [0 0 1440 810]');
+        expect(a.objects.get(4)!.dict).toContain('/MediaBox [0 0 1440 810]');
         const b = read(
             await pdfFromImage(
                 { width: 3, height: 2, rgb },
                 { pageWidth: 600, pageHeight: 400, title: 'Café (best) \\ photo' },
             ),
         );
-        expect(b.objects.get(3)!.dict).toContain('/MediaBox [0 0 600 400]');
-        expect(b.objects.get(6)!.dict).toContain('/Title (Caf? \\(best\\) \\\\ photo)');
-        expect(latin(b.objects.get(4)!.stream!)).toBe('q 600 0 0 400 0 0 cm /Im0 Do Q');
+        expect(b.objects.get(4)!.dict).toContain('/MediaBox [0 0 600 400]');
+        expect(b.objects.get(3)!.dict).toContain('/Title (Caf? \\(best\\) \\\\ photo)');
+        expect(latin(b.objects.get(5)!.stream!)).toBe('q 600 0 0 400 0 0 cm /Im0 Do Q');
     });
 
     it('the image is stored deflated and decompresses to exactly the pixels given', async () => {
         const { objects } = read(await pdfFromImage({ width: 3, height: 2, rgb }));
-        const img = objects.get(5)!;
+        const img = objects.get(6)!;
         expect(img.dict).toContain(
             '/Width 3 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode',
         );
@@ -98,5 +102,36 @@ describe('rgbaOverWhite', () => {
         expect(out[6]).toBeGreaterThan(120);
         expect(out[6]).toBeLessThan(135);
         expect(out).toHaveLength(9);
+    });
+
+    it('writes one page per picture, JPEGs as they are, with trim and bleed boxes (Export > PDF)', async () => {
+        const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+        const rgb = new Uint8Array(2 * 2 * 3).fill(200);
+        const pdf = await pdfFromPages(
+            [
+                {
+                    image: { jpeg, width: 2, height: 2 },
+                    pageWidth: 100,
+                    pageHeight: 150,
+                    trimBox: [9, 9, 82, 132],
+                    bleedBox: [0, 0, 100, 150],
+                },
+                { image: { width: 2, height: 2, rgb }, pageWidth: 50, pageHeight: 50 },
+            ],
+            'Comic',
+        );
+        const { objects, trailer } = read(pdf);
+        expect(objects.size).toBe(9);
+        expect(trailer).toContain('/Size 10 /Root 1 0 R /Info 3 0 R');
+        expect(objects.get(2)!.dict).toContain('/Kids [4 0 R 7 0 R] /Count 2');
+        expect(objects.get(4)!.dict).toContain('/TrimBox [9 9 91 141] /BleedBox [0 0 100 150]');
+        expect(objects.get(6)!.dict).toContain('/Filter /DCTDecode');
+        expect([...objects.get(6)!.stream!]).toEqual([...jpeg]);
+        expect(objects.get(7)!.dict).not.toContain('TrimBox');
+        expect(objects.get(9)!.dict).toContain('/Filter /FlateDecode');
+    });
+
+    it('refuses an empty page list', async () => {
+        await expect(pdfFromPages([])).rejects.toThrow(/no page/);
     });
 });

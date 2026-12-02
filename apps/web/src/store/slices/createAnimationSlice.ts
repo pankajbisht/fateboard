@@ -127,8 +127,7 @@ export interface AnimationSlice {
     loadAnimationData: (data: AnimationData, options?: { keepHistory?: boolean }) => void;
 
     /** Always-on canvas listeners (registered by the canvas slice): an object edited at rest updates its track's
-     *  rest state, so mute / clear track / saving never bring back a stale position (BUG-011).
-     */
+     *  rest state, so mute / clear track / saving never bring back a stale position (BUG-011). */
     registerAnimationEvents: (canvas: fabric.Canvas) => void;
     unregisterAnimationEvents: (canvas: fabric.Canvas) => void;
 }
@@ -784,7 +783,7 @@ export const createAnimationSlice: StateCreator<
                 ...(keepHistory ? {} : { past: [], future: [] }),
             });
             (get() as unknown as { loadAudioClips?: (a: unknown) => void }).loadAudioClips?.(
-                data.audio,
+                (data as { audio?: unknown }).audio,
             );
             applyAt(0);
         },

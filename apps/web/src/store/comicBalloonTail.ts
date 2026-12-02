@@ -70,49 +70,52 @@ export function setBalloonTail(g: Balloon, tip: TailPt): boolean {
 
 const tipOf = (g: Balloon) => tailTipOf(g.balloonType ?? '', g.balloonTail);
 
-const TAIL_CONTROL = new Control({
-    actionName: 'balloonTail',
-    cursorStyle: 'crosshair',
-    sizeX: 14,
-    sizeY: 14,
-    positionHandler: (_dim, _matrix, target) => {
-        const g = target as Balloon;
-        const box = boxOf(g);
-        const tip = tipOf(g);
-        if (!box || !tip) return new Point(-1e5, -1e5);
-        const scene = util.transformPoint(toLocal(box, tip), g.calcTransformMatrix());
-        const vpt = g.canvas?.viewportTransform;
-        return vpt ? util.transformPoint(scene, vpt) : scene;
-    },
-    actionHandler: (_e, transform, x, y) => {
-        const g = transform.target as Balloon;
-        const box = boxOf(g);
-        if (!box) return false;
-        const local = util.transformPoint(
-            new Point(x, y),
-            util.invertTransform(g.calcTransformMatrix()),
-        );
-        return setBalloonTail(g, toAuthoring(box, local));
-    },
-    render: (ctx, left, top) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(left, top, 6, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0a60d6';
-        ctx.lineWidth = 2;
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-    },
-});
+/** Made on first use: nothing Fabric is built when the store module loads. */
+let tailControl: Control | null = null;
+const control = (): Control =>
+    (tailControl ??= new Control({
+        actionName: 'balloonTail',
+        cursorStyle: 'crosshair',
+        sizeX: 14,
+        sizeY: 14,
+        positionHandler: (_dim, _matrix, target) => {
+            const g = target as Balloon;
+            const box = boxOf(g);
+            const tip = tipOf(g);
+            if (!box || !tip) return new Point(-1e5, -1e5);
+            const scene = util.transformPoint(toLocal(box, tip), g.calcTransformMatrix());
+            const vpt = g.canvas?.viewportTransform;
+            return vpt ? util.transformPoint(scene, vpt) : scene;
+        },
+        actionHandler: (_e, transform, x, y) => {
+            const g = transform.target as Balloon;
+            const box = boxOf(g);
+            if (!box) return false;
+            const local = util.transformPoint(
+                new Point(x, y),
+                util.invertTransform(g.calcTransformMatrix()),
+            );
+            return setBalloonTail(g, toAuthoring(box, local));
+        },
+        render: (ctx, left, top) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(left, top, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0a60d6';
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        },
+    }));
 
 /** Gives a selected tailed balloon its tail handle. Returns the unbind function. */
 export function bindBalloonTails(canvas: Canvas): () => void {
     const attach = () => {
         const o = canvas.getActiveObject();
         if (!isTailed(o) || o.controls.balloonTail) return;
-        o.controls = { ...o.controls, balloonTail: TAIL_CONTROL };
+        o.controls = { ...o.controls, balloonTail: control() };
         o.setCoords();
         canvas.requestRenderAll();
     };

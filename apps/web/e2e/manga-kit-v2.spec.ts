@@ -60,9 +60,7 @@ test('balloon text turns vertical, first line on the right', async ({ editor, pa
     });
     await editor.openPanel('Comic');
     await page.getByRole('button', { name: 'Vertical', exact: true }).click();
-    await expect
-        .poll(() => editor.objects().then((o) => o[0]?.text))
-        .toBe('えあ\nおい\n　う');
+    await expect.poll(() => editor.objects().then((o) => o[0]?.text)).toBe('えあ\nおい\n　う');
     await page.getByRole('button', { name: 'Horizontal', exact: true }).click();
     await expect.poll(() => editor.objects().then((o) => o[0]?.text)).toBe('あいう\nえお');
 });

@@ -846,6 +846,37 @@ export const HELP_TOPICS: HelpTopic[] = [
         related: ['comic', 'layers'],
     },
     {
+        id: 'library',
+        group: 'Tools',
+        title: 'Library and clipboard',
+        icon: 'library',
+        summary:
+            'Everything you copy or save comes back here: copied objects, saved characters and scenes, and your own props, ready to add again.',
+        keywords:
+            'library clipboard copy paste ctrl c reuse saved characters scenes props pin rename recent objects drag drop studio',
+        open: { panel: 'library', label: 'Open the Library' },
+        sections: [
+            {
+                title: 'What lands in the clipboard',
+                items: [
+                    'Ctrl+C or Ctrl+X on the board: the copied objects (Ctrl+V still pastes the last copy as before)',
+                    'Characters and scenes you save in the Character Studio, and props you import into My props',
+                    'The newest 30 stay; pin an item to keep it for good',
+                ],
+            },
+            {
+                title: 'Use an item',
+                items: [
+                    'Click a card to add it in the middle of the view, or drag it onto the page',
+                    'With the Character Studio open, a character joins the cast, a prop stands on the stage and a scene opens to edit',
+                    'Rename, pin or remove an item with the small buttons under its card; Remove offers Undo',
+                    'Search and the kind chips (Characters, Scenes, Props, Objects) narrow the list',
+                ],
+            },
+        ],
+        related: ['scene-objects', 'characters'],
+    },
+    {
         id: 'scene-objects',
         group: 'Tools',
         title: 'Scene Objects',

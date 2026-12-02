@@ -31,7 +31,10 @@ describe('main process wiring', () => {
     const main = read('src/main/main.ts');
 
     it('uses the shared secure webPreferences and starts on the app origin', () => {
-        expect(main).toContain('webPreferences: { ...SECURE_WEB_PREFERENCES }');
+        // the shared secure values plus ONLY the sandboxed preload (D2, DECISIONS 2026-12-01)
+        expect(main).toMatch(
+            /webPreferences: \{\s*\.\.\.SECURE_WEB_PREFERENCES,\s*preload: path\.join\(app\.getAppPath\(\), 'dist', 'preload', 'preload\.js'\),\s*\}/,
+        );
         expect(main).toContain('loadURL(APP_START_URL)');
         expect(main).toContain('app.enableSandbox()');
         expect(main).toContain('requestSingleInstanceLock()');
@@ -62,5 +65,17 @@ describe('main process wiring', () => {
         ]) {
             expect(read(`src/main/${file}`)).not.toContain('new BrowserWindow');
         }
+    });
+});
+
+describe('preload (DesktopBridge)', () => {
+    const preload = read('src/preload/preload.ts');
+
+    it('exposes one named bridge, never ipcRenderer itself', () => {
+        expect(preload.match(/exposeInMainWorld\(/g)).toHaveLength(1);
+        expect(preload).toContain("contextBridge.exposeInMainWorld('fateboard', {");
+        // ipcRenderer only as a receiver of calls (invoke / on / removeListener), never as a value
+        expect(preload).not.toMatch(/:\s*ipcRenderer\s*[,}]/);
+        expect(preload).not.toMatch(/ipcRenderer\.send(Sync)?\(/);
     });
 });

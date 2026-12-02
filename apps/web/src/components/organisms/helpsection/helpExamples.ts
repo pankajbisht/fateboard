@@ -1688,6 +1688,34 @@ export const HELP_EXAMPLES: Record<string, HelpExample[]> = {
         },
     ],
 
+    library: [
+        {
+            id: 'reuse-a-logo',
+            title: 'Reuse a logo on every page',
+            brief: 'Copy a logo once, then add it to any page from the Library, even after a reload.',
+            icon: 'library',
+            steps: [
+                s('Select your logo and press Ctrl+C', 'the board', [80, 60]),
+                s(
+                    'Open the Library: the logo is in the Clipboard',
+                    'Library › Clipboard',
+                    [230, 50],
+                ),
+                s('Pin it so it stays', 'Pin under the card', [250, 90]),
+                s('On another page, drag the card onto the page', 'drag onto the page', [120, 130]),
+            ],
+            result: 'The same logo on every page, from one copy.',
+            scene: [
+                ...at(0, rect(20, 14, 280, 152, { fill: 'page', stroke: 'line', w: 1 })),
+                ...at(0, ...badge(50, 40, 'LOGO')),
+                ...at(1, rect(200, 24, 90, 120, { fill: 'page', stroke: 'line', w: 1 })),
+                ...at(1, ...badge(212, 40, 'LOGO')),
+                ...at(2, rect(276, 30, 8, 8, { fill: 'primary', stroke: 'ink', w: 1 })),
+                ...at(3, ...badge(90, 120, 'LOGO')),
+            ],
+            uses: ['scene-objects'],
+        },
+    ],
     'scene-objects': [
         {
             id: 'park-backdrop',

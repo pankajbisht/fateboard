@@ -32,7 +32,7 @@ const Waveform = memo(function Waveform({ clip, width }: { clip: AudioClip; widt
             live = false;
         };
     }, [clip, width]);
-    return <canvas ref={ref} aria-hidden className="h-6 w-full text-primary-600" />;
+    return <canvas ref={ref} aria-hidden className="h-6 w-full text-primary-ink" />;
 });
 
 /** One clip: name, mute, volume and remove on the left; its bar (drag to move in time) on the lane. */

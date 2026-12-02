@@ -81,14 +81,14 @@ test('Claude lists the tools, draws a diagram and reads it back', async () => {
             ],
         },
     });
-    const result = JSON.parse((added.content as { text: string }[])[0].text) as {
+    const result = JSON.parse((added.content as { text: string }[])[0]!.text) as {
         nodes: number;
         edges: number;
     };
     expect(result).toMatchObject({ nodes: 3, edges: 2 });
 
     const board = await client.callTool({ name: 'get_board', arguments: {} });
-    const summary = JSON.parse((board.content as { text: string }[])[0].text) as {
+    const summary = JSON.parse((board.content as { text: string }[])[0]!.text) as {
         objects: { text?: string }[];
     };
     expect(summary.objects.map((o) => o.text).filter(Boolean)).toEqual(

@@ -44,6 +44,7 @@ describe('help topics', () => {
             'notes',
             'characters',
             'sceneObjects',
+            'library',
             'comic',
         ]);
         expect(tabIds).toEqual([

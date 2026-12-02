@@ -37,13 +37,12 @@ describe('buildCsp', () => {
 
     it('allows what the app really loads: fonts, data / blob images and media, same-origin fetch', () => {
         expect(directive(csp, 'default-src')).toBe("default-src 'self'");
-        expect(directive(csp, 'style-src')).toContain('https://fonts.googleapis.com');
-        expect(directive(csp, 'font-src')).toContain('https://fonts.gstatic.com');
+        // fonts are self-hosted (lib/fonts, 2026-12-01): no font host at all
+        expect(directive(csp, 'style-src')).toBe("style-src 'self' 'unsafe-inline'");
+        expect(directive(csp, 'font-src')).toBe("font-src 'self' data:");
         expect(directive(csp, 'img-src')).toBe("img-src 'self' data: blob:");
         expect(directive(csp, 'media-src')).toBe("media-src 'self' blob:");
-        expect(directive(csp, 'connect-src')).toBe(
-            "connect-src 'self' https://fonts.googleapis.com",
-        );
+        expect(directive(csp, 'connect-src')).toBe("connect-src 'self'");
     });
 
     it('blocks plugins, base hijacking and foreign form posts', () => {

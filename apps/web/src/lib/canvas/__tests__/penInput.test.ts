@@ -20,7 +20,12 @@ describe('penInput', () => {
         detach = attachPenInput(el);
         const pe = pointer('pointermove', { pointerType: 'pen', pressure: 0.4 });
         el.dispatchEvent(pe);
-        expect(penSample(el, { timeStamp: pe.timeStamp })).toEqual({ pen: true, pressure: 0.4 });
+        expect(penSample(el, { timeStamp: pe.timeStamp })).toEqual({
+            pen: true,
+            pressure: 0.4,
+            tilt: 0,
+            angle: null,
+        });
     });
 
     it('a stale pointer event (> 40 ms) does not count', () => {
@@ -32,6 +37,8 @@ describe('penInput', () => {
         expect(penSample(el, { timeStamp: pe.timeStamp + 100 })).toEqual({
             pen: false,
             pressure: 1,
+            tilt: 0,
+            angle: null,
         });
     });
 
@@ -39,12 +46,14 @@ describe('penInput', () => {
         expect(penSample(document.createElement('canvas'), { timeStamp: 1 })).toEqual({
             pen: false,
             pressure: 1,
+            tilt: 0,
+            angle: null,
         });
     });
 
     it('an iPad stylus touch reads its force', () => {
         const e = { changedTouches: [{ touchType: 'stylus', force: 0.3 }] };
-        expect(penSample(undefined, e)).toEqual({ pen: true, pressure: 0.3 });
+        expect(penSample(undefined, e)).toEqual({ pen: true, pressure: 0.3, tilt: 0, angle: null });
     });
 
     it('coalesced samples are converted to scene points, without the last one', () => {
@@ -61,5 +70,35 @@ describe('penInput', () => {
             { x: 10, y: 0, pressure: 0.2 },
             { x: 20, y: 0, pressure: 0.5 },
         ]);
+    });
+
+    it('reads the pen tilt and turn: barrel rotation first, else the way it leans (2026-12-01)', () => {
+        const flat = penSample(undefined, {
+            pointerType: 'pen',
+            pressure: 0.5,
+            tiltX: 45,
+            tiltY: 0,
+        });
+        expect(flat).toEqual({ pen: true, pressure: 0.5, tilt: 0.5, angle: 0 });
+        const turned = penSample(undefined, {
+            pointerType: 'pen',
+            pressure: 0.5,
+            tiltX: 45,
+            twist: 90,
+        });
+        expect(turned.angle).toBe(90);
+        const upright = penSample(undefined, {
+            pointerType: 'pen',
+            pressure: 0.5,
+            altitudeAngle: Math.PI / 2,
+        });
+        expect(upright).toMatchObject({ tilt: 0, angle: null });
+        const leaning = penSample(undefined, {
+            pointerType: 'pen',
+            pressure: 0.5,
+            altitudeAngle: Math.PI / 4,
+            azimuthAngle: Math.PI / 2,
+        });
+        expect(leaning).toMatchObject({ tilt: 0.5, angle: 90 });
     });
 });

@@ -79,7 +79,6 @@ export interface AnimationData {
     workIn: number;
     workOut: number | null;
     tracks: Tracks;
-    audio?: unknown[]; // the page's sound clips (audio track, createAudioSlice); absent = none
 }
 
 /* ══════════════════════════════ Easing ══════════════════════════════ */
