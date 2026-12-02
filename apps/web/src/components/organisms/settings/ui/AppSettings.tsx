@@ -4,6 +4,7 @@ import { isStoredDataKept, keepStoredData } from '@/lib/storage';
 import { promptInstall, useCanInstall } from '@/lib/pwa/installPrompt';
 import { clearErrorLog, downloadErrorLog, useErrorLogCount } from '@/lib/errorLog/errorLog';
 import { Row, Section } from './SettingsLayout';
+import { useT } from '@/hooks/useT';
 
 const isStandalone = () =>
     typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
@@ -11,6 +12,7 @@ const isStandalone = () =>
 /** Settings > App and storage: install, offline, whether the browser keeps the boards (BUG-174). */
 export default function AppSettings() {
     const canInstall = useCanInstall();
+    const t = useT();
     const errorCount = useErrorLogCount();
     const [kept, setKept] = useState<boolean | null>(null);
     const offline = typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller;
@@ -28,15 +30,20 @@ export default function AppSettings() {
     return (
         <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
             <header>
-                <h1 className="text-2xl font-semibold text-ink">App and storage</h1>
+                <h1 className="text-2xl font-semibold text-ink">
+                    {t('settings.app.title', 'App and storage')}
+                </h1>
                 <p className="mt-1 text-sm text-ink-muted">
-                    fateboard runs in your browser and keeps your boards on this device.
+                    {t(
+                        'settings.app.intro',
+                        'fateboard runs in your browser and keeps your boards on this device.',
+                    )}
                 </p>
             </header>
 
-            <Section title="App">
+            <Section title={t('settings.app.section', 'App')}>
                 <Row
-                    title="Install fateboard"
+                    title={t('settings.app.install', 'Install fateboard')}
                     description={
                         isStandalone()
                             ? 'You are using the installed app.'
@@ -47,12 +54,12 @@ export default function AppSettings() {
                 >
                     {canInstall && (
                         <Button size="sm" onClick={() => void promptInstall()}>
-                            Install app
+                            {t('settings.app.install.button', 'Install app')}
                         </Button>
                     )}
                 </Row>
                 <Row
-                    title="Works offline"
+                    title={t('settings.app.offline', 'Works offline')}
                     description={
                         offline
                             ? 'Ready: the editor opens without a connection.'
@@ -63,9 +70,9 @@ export default function AppSettings() {
                 </Row>
             </Section>
 
-            <Section title="Storage">
+            <Section title={t('settings.storage', 'Storage')}>
                 <Row
-                    title="Keep my boards"
+                    title={t('settings.storage.keep', 'Keep my boards')}
                     description={
                         kept
                             ? 'This browser keeps your saved boards, even when the disk is low.'
@@ -74,7 +81,7 @@ export default function AppSettings() {
                 >
                     {kept === false && (
                         <Button size="sm" variant="secondary" onClick={() => void askToKeep()}>
-                            Ask the browser
+                            {t('settings.storage.ask', 'Ask the browser')}
                         </Button>
                     )}
                     {kept && <span className="text-sm text-ink-muted">Kept</span>}
@@ -82,11 +89,11 @@ export default function AppSettings() {
             </Section>
 
             <Section
-                title="Problems"
+                title={t('settings.problems', 'Problems')}
                 description="Errors are recorded on this device only. Nothing is sent anywhere."
             >
                 <Row
-                    title="Error log"
+                    title={t('settings.errors', 'Error log')}
                     description={
                         errorCount === 0
                             ? 'No errors recorded.'
@@ -96,10 +103,10 @@ export default function AppSettings() {
                     {errorCount > 0 && (
                         <div className="flex gap-2">
                             <Button size="sm" variant="secondary" onClick={downloadErrorLog}>
-                                Download log
+                                {t('settings.errors.download', 'Download log')}
                             </Button>
                             <Button size="sm" variant="ghost" onClick={clearErrorLog}>
-                                Clear
+                                {t('settings.errors.clear', 'Clear')}
                             </Button>
                         </div>
                     )}

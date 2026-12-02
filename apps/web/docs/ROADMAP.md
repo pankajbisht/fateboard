@@ -209,7 +209,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (tests pending) · �
 | 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ✅ |
 | 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ✅     |
 | 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ✅     |
-| 17  | i18n: strings out of components, Japanese first                                        | ⬜     |
+| 17  | i18n: strings out of components, Japanese first                                        | ✅     |
 | 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ⬜     |
 
 Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),

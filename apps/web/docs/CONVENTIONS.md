@@ -181,3 +181,12 @@ commits pass the hook.
 
 - **Never**: `--no-verify`, force push (`--force-with-lease` only with the owner's OK), committing `.env*`
   (except `.env.example`), keys, build output or `CLAUDE.local.md`.
+
+## Translations (i18n, 2026-12-01)
+
+- Settings > Language (`settings.language`: System, English, 日本語). In-house: `src/lib/i18n/` (no dependency).
+- In a component: `const t = useT();` then `t('area.key', 'English text', { name })`. The English text stays in the code
+  (source and fallback); `src/lib/i18n/ja.ts` holds Japanese by key. A key without a translation shows English.
+- Keys follow the screen: `rail.*` (left rail), `dock.*` (right dock), `settings.*`. Move strings a screen at a time;
+  done so far: the rail, the dock tabs and the Settings page. Accessible names change with the language, so E2E specs
+  run in English (the default for an English browser).

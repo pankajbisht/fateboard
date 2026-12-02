@@ -11,6 +11,7 @@ import {
     sideRail,
 } from '../sidebar.const';
 import type { SidebarItem } from '../../editorsidebar/editorsidebar.type';
+import { useT } from '@/hooks/useT';
 
 interface SidebarRailProps {
     items: SidebarItem[];
@@ -34,6 +35,7 @@ export function SidebarRail({
     onSelect,
     onToggle,
 }: SidebarRailProps) {
+    const t = useT();
     return (
         <nav
             aria-label="Editor tools and panels"
@@ -57,8 +59,12 @@ export function SidebarRail({
                         )}
                         <button
                             type="button"
-                            title={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
-                            aria-label={item.label}
+                            title={
+                                item.shortcut
+                                    ? `${t(`rail.${item.id}`, item.label)} (${item.shortcut})`
+                                    : t(`rail.${item.id}`, item.label)
+                            }
+                            aria-label={t(`rail.${item.id}`, item.label)}
                             aria-pressed={active}
                             disabled={item.disabled}
                             onClick={() => onSelect(item)}
@@ -85,7 +91,11 @@ export function SidebarRail({
             <button
                 type="button"
                 title={expanded ? 'Collapse sidebar panel' : 'Expand sidebar panel'}
-                aria-label={expanded ? 'Collapse sidebar panel' : 'Expand sidebar panel'}
+                aria-label={
+                    expanded
+                        ? t('rail.collapse', 'Collapse sidebar panel')
+                        : t('rail.expand', 'Expand sidebar panel')
+                }
                 aria-expanded={expanded}
                 disabled={!canExpand}
                 onClick={onToggle}

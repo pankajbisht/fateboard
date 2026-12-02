@@ -6,6 +6,7 @@ import { FOCUS_RING } from '@/components/atoms/control.styles';
 import { Icon } from '@/components/atoms/Icon';
 import { MBrandLogo } from '@/components/molecules/BrandLogo';
 import Preferences from '@/components/organisms/settings/ui/Preferences';
+import { useT } from '@/hooks/useT';
 import AppSettings from '@/components/organisms/settings/ui/AppSettings';
 import { Input } from '@/components/atoms/Input';
 
@@ -58,6 +59,7 @@ const SECTIONS: SettingsSection[] = [
 ];
 
 export default function EditorSettingPage() {
+    const t = useT();
     const [activeId, setActiveId] = useState(SECTIONS[0].id);
     const [query, setQuery] = useState('');
 
@@ -104,9 +106,9 @@ export default function EditorSettingPage() {
                     id="settings-search"
                     type="search"
                     leadingIcon="magnifying-glass"
-                    aria-label="Search settings"
+                    aria-label={t('settings.search', 'Search settings')}
                     value={query}
-                    placeholder="Search settings"
+                    placeholder={t('settings.search', 'Search settings')}
                     autoComplete="off"
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -136,7 +138,7 @@ export default function EditorSettingPage() {
                                                         : 'text-ink hover:bg-surface-muted'
                                                 }`}
                                         >
-                                            {section.label}
+                                            {t(`settings.section.${section.id}`, section.label)}
                                         </button>
                                     </li>
                                 );
