@@ -11,7 +11,9 @@
  *  - Delete a node: double-click it, or press Delete / Backspace.
  *  - Alt+click an anchor (or toggleSelectedType()) converts smooth <-> corner.
  *  - Alt+drag a handle breaks the tangent. Shift constrains axis / 45deg.
- *  - Arrow keys nudge the selected node (Shift = 10px).
+ *  - Arrow keys nudge the selected nodes (Shift = 10px).
+ *  - Several nodes: Shift+click, drag a box from an empty spot, Ctrl/Cmd+A. They move, change type and
+ *    are deleted together; two ends of open paths can be joined.
  *  - Enter / Escape / click outside = commit. cancel() reverts everything.
  *  - The source object is hidden while editing by skipping its render (not `visible`), so an
  *    autosave / page capture taken mid-edit still saves it as visible.
@@ -31,27 +33,31 @@ import * as fabric from 'fabric';
 import { screenScale } from '@/lib/canvas/screenScale';
 import { fitTextShape } from './createShapeSlice';
 import { canvasKeysBlocked } from '@/lib/keyboard/modalOpen';
+import {
+    EPS,
+    buildCommands,
+    cloneCommands,
+    computeBounds,
+    copyProps,
+    cubicPt,
+    dist,
+    extractGeometry,
+    isCurve,
+    lerp,
+    makeAnchor,
+    nz,
+    parseCommands,
+    segPts,
+    type Pt,
+    type HandleKind,
+    type SubPath,
+    type Anchor,
+} from './nodeEditor/pathModel';
+import { canJoin, joinEnds, minNodes, withoutNodes } from './nodeEditor/pathEdits';
 
 /* ============================================================
    Types & constants
 ============================================================ */
-type Pt = { x: number; y: number };
-type HandleKind = 'in' | 'out';
-
-interface SubPath {
-    nodes: Anchor[];
-    closed: boolean;
-}
-
-interface Anchor {
-    x: number;
-    y: number;
-    inH: Pt | null; // handle controlling the segment BEFORE this anchor
-    outH: Pt | null; // handle controlling the segment AFTER this anchor
-    smooth: boolean; // true => handles are kept collinear
-    parent: SubPath;
-}
-
 export interface NodeSelectionInfo {
     index: number;
     subPathIndex: number;
@@ -65,8 +71,12 @@ export interface NodeSelectionInfo {
     closed: boolean;
     /** Deleting keeps a valid path (closed >= 3 nodes, open >= 2). */
     canDelete: boolean;
-    /** Break is possible: any node of a closed path, a middle node of an open one. */
+    /** Break is possible: one node selected, of a closed path or in the middle of an open one. */
     canBreak: boolean;
+    /** Nodes selected (the other fields describe the one picked last). */
+    count: number;
+    /** The two selected nodes are ends of two open paths. */
+    canJoin: boolean;
 }
 
 export type NodeType = 'corner' | 'smooth';
@@ -95,13 +105,12 @@ interface ExitOptions {
     point?: Pt;
 }
 
-const EPS = 1e-6;
-const KAPPA = 0.5522847498307936;
 const ACCENT = BRAND.primary;
 const ANCHOR_SIZE = 8; // screen px
 const HANDLE_RADIUS = 4; // screen px
 const HIT_RADIUS = 9; // screen px
 const SEGMENT_TOLERANCE = 6; // screen px
+const MARQUEE_MIN = 4; // screen px: less is a click
 
 const STYLE_PROPS = [
     'fill',
@@ -148,293 +157,6 @@ export const isNodeEditorObject = (obj: unknown): boolean =>
     !!obj && editorObjects.has(obj as object);
 
 /* ============================================================
-   Small math helpers
-============================================================ */
-const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-const lerp = (a: Pt, b: Pt, t: number): Pt => ({
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-});
-const cloneCommands = (c: any[]): any[] => c.map((s) => [...s]);
-const nz = (anchor: Pt, h: Pt): Pt | null => (dist(anchor, h) < EPS ? null : h);
-
-function copyProps(from: any, to: any, keys: readonly string[]) {
-    for (const k of keys) if (from[k] !== undefined) to.set(k, from[k]);
-}
-
-function cubicPt(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
-    const u = 1 - t;
-    const a = u * u * u;
-    const b = 3 * u * u * t;
-    const c = 3 * u * t * t;
-    const d = t * t * t;
-    return {
-        x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
-        y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
-    };
-}
-
-function cubicExtremaT(p0: number, p1: number, p2: number, p3: number): number[] {
-    const d0 = p1 - p0;
-    const d1 = p2 - p1;
-    const d2 = p3 - p2;
-    const a = d0 - 2 * d1 + d2;
-    const b = 2 * (d1 - d0);
-    const c = d0;
-    const ts: number[] = [];
-    if (Math.abs(a) < 1e-12) {
-        if (Math.abs(b) > 1e-12) ts.push(-c / b);
-    } else {
-        const disc = b * b - 4 * a * c;
-        if (disc >= 0) {
-            const s = Math.sqrt(disc);
-            ts.push((-b + s) / (2 * a), (-b - s) / (2 * a));
-        }
-    }
-    return ts.filter((t) => t > 0 && t < 1);
-}
-
-/* ============================================================
-   Model <-> path commands
-============================================================ */
-function makeAnchor(parent: SubPath, x: number, y: number): Anchor {
-    return { x, y, inH: null, outH: null, smooth: false, parent };
-}
-
-const isCurve = (a: Anchor, b: Anchor) => !!(a.outH || b.inH);
-
-function segPts(a: Anchor, b: Anchor): [Pt, Pt, Pt, Pt] {
-    return [a, a.outH ?? a, b.inH ?? b, b];
-}
-
-/** Parse any fabric path data into anchors + handles (Q is elevated to C exactly). */
-function parseCommands(raw: any[]): SubPath[] {
-    const util: any = fabric.util;
-    const simple: any[] =
-        typeof util.makePathSimpler === 'function' ? util.makePathSimpler(raw) : raw;
-
-    const subs: SubPath[] = [];
-    let cur: SubPath | null = null;
-    let start: Pt | null = null;
-
-    for (const seg of simple) {
-        const cmd = String(seg[0]).toUpperCase();
-
-        if (cmd === 'M') {
-            cur = { nodes: [], closed: false };
-            subs.push(cur);
-            cur.nodes.push(makeAnchor(cur, seg[1], seg[2]));
-            start = { x: seg[1], y: seg[2] };
-            continue;
-        }
-
-        if (cmd === 'Z') {
-            if (cur) {
-                cur.closed = true;
-                const f = cur.nodes[0];
-                const l = cur.nodes[cur.nodes.length - 1];
-                if (cur.nodes.length > 1 && dist(f, l) < EPS) {
-                    f.inH = l.inH; // closing curve ended exactly on the start point
-                    cur.nodes.pop();
-                }
-            }
-            cur = null; // a following drawing command implicitly starts at `start`
-            continue;
-        }
-
-        if (!cur) {
-            if (!start) continue;
-            cur = { nodes: [], closed: false };
-            subs.push(cur);
-            cur.nodes.push(makeAnchor(cur, start.x, start.y));
-        }
-
-        const prev = cur.nodes[cur.nodes.length - 1];
-
-        if (cmd === 'L') {
-            cur.nodes.push(makeAnchor(cur, seg[1], seg[2]));
-        } else if (cmd === 'C') {
-            prev.outH = { x: seg[1], y: seg[2] };
-            const n = makeAnchor(cur, seg[5], seg[6]);
-            n.inH = { x: seg[3], y: seg[4] };
-            cur.nodes.push(n);
-        } else if (cmd === 'Q') {
-            const q = { x: seg[1], y: seg[2] };
-            const e = { x: seg[3], y: seg[4] };
-            prev.outH = {
-                x: prev.x + (2 / 3) * (q.x - prev.x),
-                y: prev.y + (2 / 3) * (q.y - prev.y),
-            };
-            const n = makeAnchor(cur, e.x, e.y);
-            n.inH = { x: e.x + (2 / 3) * (q.x - e.x), y: e.y + (2 / 3) * (q.y - e.y) };
-            cur.nodes.push(n);
-        }
-    }
-
-    // Normalise degenerate handles and detect smooth nodes.
-    for (const sub of subs) {
-        for (const a of sub.nodes) {
-            if (a.inH) a.inH = nz(a, a.inH);
-            if (a.outH) a.outH = nz(a, a.outH);
-            if (a.inH && a.outH) {
-                const v1 = { x: a.inH.x - a.x, y: a.inH.y - a.y };
-                const v2 = { x: a.outH.x - a.x, y: a.outH.y - a.y };
-                const l1 = Math.hypot(v1.x, v1.y);
-                const l2 = Math.hypot(v2.x, v2.y);
-                const cross = (v1.x * v2.y - v1.y * v2.x) / (l1 * l2);
-                const dot = (v1.x * v2.x + v1.y * v2.y) / (l1 * l2);
-                a.smooth = Math.abs(cross) < 0.01 && dot < 0;
-            }
-        }
-    }
-    return subs;
-}
-
-function buildCommands(subs: SubPath[]): any[] {
-    const out: any[] = [];
-    for (const sub of subs) {
-        const n = sub.nodes.length;
-        if (n < 2) continue;
-        out.push(['M', sub.nodes[0].x, sub.nodes[0].y]);
-        const count = sub.closed ? n : n - 1;
-        for (let i = 0; i < count; i++) {
-            const a = sub.nodes[i];
-            const b = sub.nodes[(i + 1) % n];
-            if (isCurve(a, b)) {
-                const c1 = a.outH ?? a;
-                const c2 = b.inH ?? b;
-                out.push(['C', c1.x, c1.y, c2.x, c2.y, b.x, b.y]);
-            } else if (!(sub.closed && i === n - 1)) {
-                out.push(['L', b.x, b.y]); // closing straight segment is implied by Z
-            }
-        }
-        if (sub.closed) out.push(['Z']);
-    }
-    return out;
-}
-
-function computeBounds(subs: SubPath[]) {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    const ext = (p: Pt) => {
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
-    };
-    for (const sub of subs) {
-        const n = sub.nodes.length;
-        if (n < 2) continue;
-        sub.nodes.forEach(ext);
-        const count = sub.closed ? n : n - 1;
-        for (let i = 0; i < count; i++) {
-            const a = sub.nodes[i];
-            const b = sub.nodes[(i + 1) % n];
-            if (!isCurve(a, b)) continue;
-            const [p0, p1, p2, p3] = segPts(a, b);
-            const ts = [
-                ...cubicExtremaT(p0.x, p1.x, p2.x, p3.x),
-                ...cubicExtremaT(p0.y, p1.y, p2.y, p3.y),
-            ];
-            ts.forEach((t) => ext(cubicPt(p0, p1, p2, p3, t)));
-        }
-    }
-    if (!isFinite(minX)) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-    return { minX, minY, maxX, maxY };
-}
-
-/* ============================================================
-   Geometry extraction (any supported object -> path commands)
-   Local coordinates follow Fabric's convention:
-   canvasPoint = objectMatrix * (P - pathOffset)
-============================================================ */
-function ellipseCommands(rx: number, ry: number): any[] {
-    const kx = KAPPA * rx;
-    const ky = KAPPA * ry;
-    return [
-        ['M', rx, 0],
-        ['C', rx, ky, kx, ry, 0, ry],
-        ['C', -kx, ry, -rx, ky, -rx, 0],
-        ['C', -rx, -ky, -kx, -ry, 0, -ry],
-        ['C', kx, -ry, rx, -ky, rx, 0],
-        ['Z'],
-    ];
-}
-
-function rectCommands(w: number, h: number, rxIn: number, ryIn: number): any[] {
-    const x = -w / 2;
-    const y = -h / 2;
-    const rx = rxIn ? Math.min(rxIn, w / 2) : 0;
-    const ry = ryIn ? Math.min(ryIn, h / 2) : 0;
-    if (!rx && !ry) {
-        return [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']];
-    }
-    const kx = KAPPA * rx;
-    const ky = KAPPA * ry;
-    return [
-        ['M', x + rx, y],
-        ['L', x + w - rx, y],
-        ['C', x + w - rx + kx, y, x + w, y + ry - ky, x + w, y + ry],
-        ['L', x + w, y + h - ry],
-        ['C', x + w, y + h - ry + ky, x + w - rx + kx, y + h, x + w - rx, y + h],
-        ['L', x + rx, y + h],
-        ['C', x + rx - kx, y + h, x, y + h - ry + ky, x, y + h - ry],
-        ['L', x, y + ry],
-        ['C', x, y + ry - ky, x + rx - kx, y, x + rx, y],
-        ['Z'],
-    ];
-}
-
-function extractGeometry(obj: any): { commands: any[]; offset: Pt } | null {
-    if (obj instanceof fabric.Path) {
-        return {
-            commands: cloneCommands(obj.path as any[]),
-            offset: { x: obj.pathOffset.x, y: obj.pathOffset.y },
-        };
-    }
-    const zero = { x: 0, y: 0 };
-    if (obj instanceof fabric.Rect) {
-        return {
-            commands: rectCommands(obj.width, obj.height, obj.rx || 0, obj.ry || 0),
-            offset: zero,
-        };
-    }
-    if (obj instanceof fabric.Circle) {
-        return { commands: ellipseCommands(obj.radius, obj.radius), offset: zero };
-    }
-    if (obj instanceof fabric.Ellipse) {
-        return { commands: ellipseCommands(obj.rx, obj.ry), offset: zero };
-    }
-    if (obj instanceof fabric.Triangle) {
-        const w = obj.width / 2;
-        const h = obj.height / 2;
-        return { commands: [['M', -w, h], ['L', 0, -h], ['L', w, h], ['Z']], offset: zero };
-    }
-    if (obj instanceof fabric.Polyline) {
-        // Polygon extends Polyline
-        const pts: Pt[] = (obj as any).points || [];
-        if (pts.length < 2) return null;
-        const cmds: any[] = pts.map((p, i) => [i === 0 ? 'M' : 'L', p.x, p.y]);
-        if (obj instanceof fabric.Polygon) cmds.push(['Z']);
-        const off = (obj as any).pathOffset || zero;
-        return { commands: cmds, offset: { x: off.x, y: off.y } };
-    }
-    if (obj instanceof fabric.Line) {
-        const p = (obj as any).calcLinePoints();
-        return {
-            commands: [
-                ['M', p.x1, p.y1],
-                ['L', p.x2, p.y2],
-            ],
-            offset: zero,
-        };
-    }
-    return null; // text, image, group... not supported
-}
-
-/* ============================================================
    Editor
 ============================================================ */
 interface DragState {
@@ -443,6 +165,15 @@ interface DragState {
     grab: Pt; // scene-space offset between pointer and the dragged point
     startScene: Pt; // anchor position in scene space when drag began
     moved: boolean;
+    /** What a click (no drag) does to the selection: only this node, or take it out. */
+    onClick: 'only' | 'remove' | null;
+}
+
+/** A box dragged from an empty spot; without a drag it is a click that ends the edit. */
+interface Marquee {
+    from: Pt;
+    to: Pt;
+    event: MouseEvent;
 }
 
 export class PathNodeEditor {
@@ -454,7 +185,10 @@ export class PathNodeEditor {
     private opts: NodeEditorOptions;
     private extraProps: string[];
 
+    /** The node picked last: its handles and X / Y show. */
     private selected: Anchor | null = null;
+    private others = new Set<Anchor>();
+    private marquee: Marquee | null = null;
     private drag: DragState | null = null;
     private dirty = false;
     private disposed = false;
@@ -603,7 +337,31 @@ export class PathNodeEditor {
     }
 
     deleteSelected(): boolean {
-        return this.selected ? this.deleteAnchor(this.selected) : false;
+        if (!this.selected) return false;
+        if (!this.others.size) return this.deleteAnchor(this.selected);
+        const next = withoutNodes(this.subs, new Set(this.picked));
+        if (!next) return false;
+        this.subs = next;
+        this.others.clear();
+        this.selected = next[0].nodes[0];
+        this.afterEdit();
+        return true;
+    }
+
+    selectAll(): void {
+        this.pick(this.subs.flatMap((s) => s.nodes));
+    }
+
+    /** Joins the two selected ends of two open paths into one path. */
+    joinSelected(): boolean {
+        const [a, b] = this.picked;
+        const next = a && b ? joinEnds(this.subs, a, b) : null;
+        if (!next) return false;
+        this.subs = next;
+        this.others.clear();
+        this.selected = a;
+        this.afterEdit();
+        return true;
     }
 
     toggleSelectedType(): boolean {
@@ -635,9 +393,9 @@ export class PathNodeEditor {
         const a = this.selected;
         if (!a) return false;
         if (type === 'smooth') {
-            if (!this.makeSmooth(a)) return false;
+            if (!this.picked.map((n) => this.makeSmooth(n)).some(Boolean)) return false;
         } else {
-            a.smooth = false;
+            this.picked.forEach((n) => (n.smooth = false));
         }
         this.afterEdit();
         return true;
@@ -650,10 +408,12 @@ export class PathNodeEditor {
     setSelectedSegments(kind: SegmentKind): boolean {
         const a = this.selected;
         if (!a) return false;
-        const { prev, next } = this.neighbours(a);
         const segments: Array<[Anchor, Anchor]> = [];
-        if (prev) segments.push([prev, a]);
-        if (next) segments.push([a, next]);
+        for (const n of this.picked) {
+            const { prev, next } = this.neighbours(n);
+            if (prev) segments.push([prev, n]);
+            if (next) segments.push([n, next]);
+        }
         if (!segments.length) return false;
 
         for (const [p, q] of segments) {
@@ -723,11 +483,11 @@ export class PathNodeEditor {
         return true;
     }
 
-    /** Moves the selected node (its handles follow) to canvas (scene) coordinates. */
+    /** Moves the selected node (its handles follow) to canvas (scene) coordinates; the others move along. */
     moveSelectedTo(scene: Pt): boolean {
         const a = this.selected;
         if (!a || !Number.isFinite(scene.x) || !Number.isFinite(scene.y)) return false;
-        this.moveAnchor(a, this.tl(scene));
+        this.movePicked(a, this.tl(scene));
         this.afterEdit();
         return true;
     }
@@ -801,6 +561,8 @@ export class PathNodeEditor {
     }
 
     private afterEdit() {
+        const nodes = new Set(this.subs.flatMap((s) => s.nodes));
+        this.others = new Set([...this.others].filter((n) => nodes.has(n) && n !== this.selected));
         this.applyModel();
         this.emitSelection();
         this.canvas.requestRenderAll();
@@ -809,10 +571,26 @@ export class PathNodeEditor {
 
     /* ---------------- selection ---------------- */
 
+    private get picked(): Anchor[] {
+        return this.selected ? [this.selected, ...this.others] : [];
+    }
+
     private select(a: Anchor | null) {
-        this.selected = a;
+        this.pick(a ? [a] : []);
+    }
+
+    /** Selects these nodes; the first one shows its handles. */
+    private pick(nodes: Anchor[]) {
+        this.selected = nodes[0] ?? null;
+        this.others = new Set(nodes.slice(1));
         this.emitSelection();
         this.canvas.requestRenderAll();
+    }
+
+    /** Moves `a` to `local`, and every other selected node by the same distance. */
+    private movePicked(a: Anchor, local: Pt) {
+        const [dx, dy] = [local.x - a.x, local.y - a.y];
+        for (const n of this.picked) this.moveAnchor(n, { x: n.x + dx, y: n.y + dy });
     }
 
     private emitSelection() {
@@ -831,8 +609,10 @@ export class PathNodeEditor {
             x: round2(scene.x),
             y: round2(scene.y),
             closed: sub.closed,
-            canDelete: n > (sub.closed ? 3 : 2),
-            canBreak: sub.closed || (index > 0 && index < n - 1),
+            canDelete: this.others.size > 0 || n > minNodes(sub),
+            canBreak: !this.others.size && (sub.closed || (index > 0 && index < n - 1)),
+            count: this.picked.length,
+            canJoin: canJoin(this.picked),
         });
     }
 
@@ -860,7 +640,7 @@ export class PathNodeEditor {
     /** Handles shown: the selected node's own + the facing handles of its neighbours. */
     private visibleHandles(): Array<{ anchor: Anchor; kind: HandleKind; pt: Pt }> {
         const s = this.selected;
-        if (!s) return [];
+        if (!s || this.others.size) return [];
         const out: Array<{ anchor: Anchor; kind: HandleKind; pt: Pt }> = [];
         if (s.inH) out.push({ anchor: s, kind: 'in', pt: s.inH });
         if (s.outH) out.push({ anchor: s, kind: 'out', pt: s.outH });
@@ -982,6 +762,7 @@ export class PathNodeEditor {
         }
 
         sub.nodes.splice(index + 1, 0, na);
+        this.others.clear();
         this.selected = na;
         this.afterEdit();
         return true;
@@ -989,8 +770,7 @@ export class PathNodeEditor {
 
     private deleteAnchor(a: Anchor): boolean {
         const sub = a.parent;
-        const min = sub.closed ? 3 : 2;
-        if (sub.nodes.length <= min) return false;
+        if (sub.nodes.length <= minNodes(sub)) return false;
         const idx = sub.nodes.indexOf(a);
         sub.nodes.splice(idx, 1);
         this.selected = sub.nodes[Math.min(idx, sub.nodes.length - 1)] ?? null;
@@ -1085,7 +865,17 @@ export class PathNodeEditor {
 
         const hit = this.hitTest(p);
         if (hit) {
-            this.select(hit.anchor);
+            const was = this.picked;
+            const inside = was.includes(hit.anchor);
+            let onClick: DragState['onClick'] = null;
+            if (hit.kind === 'anchor' && e.shiftKey) {
+                // Shift+click adds or removes; a Shift+drag keeps the move straight
+                if (inside && was.length > 1) onClick = 'remove';
+                this.pick([hit.anchor, ...was.filter((n) => n !== hit.anchor)]);
+            } else if (hit.kind === 'anchor' && inside && was.length > 1 && !e.altKey) {
+                onClick = 'only'; // dragging one of them moves them all
+                this.pick([hit.anchor, ...was.filter((n) => n !== hit.anchor)]);
+            } else if (hit.kind === 'anchor' || !inside) this.select(hit.anchor);
             if (hit.kind === 'anchor' && e.altKey) {
                 this.toggleSelectedType();
                 return;
@@ -1100,6 +890,7 @@ export class PathNodeEditor {
                 grab: { x: p.x - current.x, y: p.y - current.y },
                 startScene: this.tc(hit.anchor),
                 moved: false,
+                onClick,
             };
             return;
         }
@@ -1107,7 +898,15 @@ export class PathNodeEditor {
         const seg = this.findNearestSegment(p);
         if (seg && seg.dist <= this.segmentTolerance()) return; // clicking the outline keeps editing
 
-        // clicked elsewhere -> leave node mode (and pass the click on to whatever is below)
+        // an empty spot: a box to select nodes (a plain click leaves node mode, on mouse up)
+        // the hidden source still takes clicks: inside it counts as empty too
+        const under = objectAt(this.canvas, p);
+        if (e?.shiftKey || !under || under === this.topLevel(this.src)) {
+            this.marquee = { from: p, to: p, event: e };
+            return;
+        }
+
+        // clicked another object -> leave node mode (and pass the click on to it)
         this.finish({ commit: true, select: false, event: e, point: p });
     }
 
@@ -1116,6 +915,11 @@ export class PathNodeEditor {
         const p = this.scenePoint(opt);
         const e: MouseEvent = opt.e;
 
+        if (this.marquee) {
+            this.marquee.to = p;
+            this.canvas.requestRenderAll();
+            return;
+        }
         if (!this.drag) {
             const hit = this.hitTest(p);
             this.canvas.defaultCursor = hit
@@ -1145,7 +949,7 @@ export class PathNodeEditor {
         }
 
         const local = this.tl(target);
-        if (d.kind === 'anchor') this.moveAnchor(d.anchor, local);
+        if (d.kind === 'anchor') this.movePicked(d.anchor, local);
         else this.moveHandle(d.anchor, d.kind, local, !!e?.altKey);
 
         d.moved = true;
@@ -1154,13 +958,33 @@ export class PathNodeEditor {
     }
 
     private onMouseUp() {
+        if (this.marquee) return this.endMarquee(this.marquee);
         if (!this.drag) return;
-        const moved = this.drag.moved;
+        const { moved, anchor, onClick } = this.drag;
         this.drag = null;
+        if (!moved && onClick === 'only') this.select(anchor);
+        if (!moved && onClick === 'remove') this.pick(this.picked.filter((n) => n !== anchor));
         if (moved) {
             this.emitSelection();
             this.opts.onChange?.();
         }
+    }
+
+    private endMarquee({ from, to, event }: Marquee) {
+        this.marquee = null;
+        if (dist(from, to) * this.zoom() < MARQUEE_MIN) {
+            if (!event?.shiftKey) this.finish({ commit: true, select: false, event, point: from });
+            return;
+        }
+        const inside = (v: number, a: number, b: number) =>
+            v >= Math.min(a, b) && v <= Math.max(a, b);
+        const hit = this.subs
+            .flatMap((s) => s.nodes)
+            .filter((n) => {
+                const p = this.tc(n);
+                return inside(p.x, from.x, to.x) && inside(p.y, from.y, to.y);
+            });
+        this.pick([...new Set([...(event?.shiftKey ? this.picked : []), ...hit])]);
     }
 
     private onDoubleClick(opt: any) {
@@ -1214,10 +1038,15 @@ export class PathNodeEditor {
                 const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
                 const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
                 const c = this.tc(this.selected);
-                this.moveAnchor(this.selected, this.tl({ x: c.x + dx, y: c.y + dy }));
+                this.movePicked(this.selected, this.tl({ x: c.x + dx, y: c.y + dy }));
                 this.afterEdit();
                 break;
             }
+            case 'a':
+                if (!e.metaKey && !e.ctrlKey) return;
+                swallow(); // the board's own Select all would end the edit
+                this.selectAll();
+                break;
             default:
         }
     };
@@ -1285,16 +1114,22 @@ export class PathNodeEditor {
 
         // anchors (square = corner, circle = smooth)
         const size = ANCHOR_SIZE / z;
+        const picked = new Set(this.picked);
         for (const sub of this.subs) {
             for (const a of sub.nodes) {
                 const p = this.tc(a);
-                ctx.fillStyle = a === this.selected ? ACCENT : '#fff';
+                ctx.fillStyle = picked.has(a) ? ACCENT : '#fff';
                 ctx.beginPath();
                 if (a.smooth) ctx.arc(p.x, p.y, size * 0.6, 0, Math.PI * 2);
                 else ctx.rect(p.x - size / 2, p.y - size / 2, size, size);
                 ctx.fill();
                 ctx.stroke();
             }
+        }
+        if (this.marquee) {
+            const { from, to } = this.marquee;
+            ctx.setLineDash([4 / z, 3 / z]);
+            ctx.strokeRect(from.x, from.y, to.x - from.x, to.y - from.y);
         }
         ctx.restore();
     }
@@ -1702,6 +1537,8 @@ export const createNodeEditorSlice = (set: any, get: any, store?: any) => {
         setPathClosed: (closed: boolean): boolean =>
             get().nodeEditor?.setSelectedPathClosed(closed) ?? false,
         breakPathAtSelectedNode: (): boolean => get().nodeEditor?.breakAtSelected() ?? false,
+        /** Joins the two selected ends of two open paths. */
+        joinSelectedNodes: (): boolean => get().nodeEditor?.joinSelected() ?? false,
         /** x / y in canvas (document) px. */
         moveSelectedNode: (x: number, y: number): boolean =>
             get().nodeEditor?.moveSelectedTo({ x, y }) ?? false,

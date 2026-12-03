@@ -148,14 +148,19 @@ export const matchFontValue = (fontFamily: string) =>
     FONT_OPTIONS.find((o) => firstFontFamily(o.value) === firstFontFamily(fontFamily))?.value ??
     fontFamily;
 
-/** Options with an unknown current font prepended, so the picker can still show it. */
-export const fontOptionsWith = (value: string) =>
-    !value || FONT_OPTIONS.some((o) => o.value === value)
-        ? FONT_OPTIONS
-        : [
-              { value, label: value.split(',')[0].replace(/['"]/g, '').trim() || value },
-              ...FONT_OPTIONS,
-          ];
+/** Options with the user's own fonts first, and an unknown current font prepended so the picker can still show it. */
+export const fontOptionsWith = (value: string, mine: readonly { name: string }[] = []) => {
+    const own = mine.map(({ name }) => ({
+        value: name,
+        label: name,
+        group: 'My fonts',
+        style: { fontFamily: name },
+    }));
+    const all = own.length ? [...own, ...FONT_OPTIONS] : FONT_OPTIONS;
+    return !value || all.some((o) => o.value === value)
+        ? all
+        : [{ value, label: value.split(',')[0].replace(/['"]/g, '').trim() || value }, ...all];
+};
 
 /** Flat list (kept for old imports). */
 export const SHAPE_FONTS = FONT_GROUPS.flatMap((g) =>

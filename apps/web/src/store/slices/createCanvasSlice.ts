@@ -1,4 +1,6 @@
 import * as fabric from 'fabric';
+import { loadProjectExtras } from './pages/projectExtras';
+import { isTextFloatTarget } from '@/lib/textTargets';
 import type { CanvasEvent, CanvasObject, EventHandler, SliceGet, SliceSet } from './canvas/types';
 
 import { fateboardCanvasConfig } from '@/components/config/fateboard.config';
@@ -286,7 +288,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 case 'bucket':
                 case 'lasso':
                 case 'geometry':
-                case 'note': {
+                case 'note':
+                case 'text': {
                     // a tool slice (drawing / paint tools, notes) takes the clicks; nothing is picked
                     canvas.discardActiveObject();
                     canvas.selection = false;
@@ -304,9 +307,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                     if (activeObject) get().enterNodeMode?.();
                     break;
                 }
-
-                default: // 'select'
-                    break;
+                // 'select': the defaults above
             }
 
             canvas.requestRenderAll();
@@ -449,7 +450,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                       ? fill
                       : '#ffffff',
 
-                stroke: obj.stroke || '#111827',
+                stroke: isGradient(obj.stroke) ? get().stroke : obj.stroke || '#111827',
 
                 // Zero is a valid stroke width.
                 strokeWidth: obj.strokeWidth ?? 2,
@@ -487,8 +488,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
             persistence.cancel();
 
-            // New board = new project: one empty page, and no saved copy. A project that could not
-            // be read is kept: the user never saw it (BUG-173).
+            // new project: no saved copy; one that could not be read is kept, nobody saw it (BUG-173)
             if (!ps.unread) {
                 projectStorage.clear().catch((error) => {
                     console.error('[canvas] failed to clear the saved project:', error);
@@ -497,10 +497,10 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
             get().loadAnimationData?.(emptyAnimation());
             applyDefaultPreset();
-            set({ pages: [], currentPageId: null }, false, 'canvas/clearBoard:pages');
+            set({ pages: [], currentPageId: null }, false, 'canvas/clearBoard');
+            loadProjectExtras(get()); // no styles, no components
             get().initPages?.();
-            // a new board is a new history: without a base snapshot the first change could
-            // not be undone (BUG-156)
+            // a new history needs a base snapshot, or the first change cannot be undone (BUG-156)
             get().initHistory?.();
 
             set({
@@ -710,9 +710,9 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 return;
             }
 
-            // text shapes / sticky notes: hand over the object so the one text float
+            // text shapes / sticky notes / tables: hand over the object so the one text float
             // (CanvasBoard + FloatingTextToolbar) can anchor to it; header text tools stay off
-            if ((obj as { isTextShape?: boolean } | undefined)?.isTextShape) {
+            if (isTextFloatTarget(obj)) {
                 set(
                     { selectedObject: obj, showTextToolbar: false, isEditingText: false },
                     false,
@@ -825,8 +825,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 void Promise.resolve(get().restoreFromStorage())
                     .catch((err) => console.error('[init] restore failed', err))
                     .finally(() => {
-                        // The surface may have been disposed (mode switch) while restoring.
-                        if (get().canvas !== canvas) return;
+                        if (get().canvas !== canvas) return; // disposed (mode switch) meanwhile
+                        get().markPageOpened?.(); // first: a failing initPages never hides the page
                         get().initPages();
                         get().applyCanvasSizeSetting();
                     });

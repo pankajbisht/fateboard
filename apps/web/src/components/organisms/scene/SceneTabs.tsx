@@ -25,6 +25,7 @@ export function SceneTabs() {
             <div className="shrink-0 p-2">
                 <SegmentedControl<Tab>
                     aria-label="Scene tabs"
+                    wrap
                     value={tab}
                     onChange={setTab}
                     options={[...TABS]}

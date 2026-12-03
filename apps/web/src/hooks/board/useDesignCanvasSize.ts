@@ -1,18 +1,15 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useStore } from '@store';
 import type * as fabric from 'fabric';
-import { designRenderRatio } from '@/lib/canvas/renderRatio';
-import { applyWindow, clearWindow, needsWindow, visibleWindow } from '@/lib/canvas/deepZoom';
+import { applyWindow, visibleWindow, windowCovers, windowOf } from '@/lib/canvas/deepZoom';
+import { keepCentre } from '@/lib/canvas/pageFit';
 
 type Size = { width: number; height: number };
 
 /**
  * DESIGN board canvas size (CanvasBoard is the one geometry owner, BUG-007 / Q2): the canvas is exactly the
- * page (W × H document px), shown at `display` CSS px; the viewport stays identity.
- *
- * - Up to `MAX_BACKSTORE_PX` the pixel buffer is the whole page at the density it is shown at (BUG-108).
- * - Past it (deep zoom, BUG-221) the buffer covers only the visible part of the page at full density
- *   (lib/canvas/deepZoom), re-placed as the board scrolls, so 6400 % stays sharp with a small buffer.
+ * page (W × H document px) with an identity viewport. Its pixel buffer is the part of the board in view, page and
+ * pasteboard (lib/canvas/deepZoom: BUG-221, BUG-234), re-placed when the zoom changes or a scroll leaves it.
  *
  * A layout effect: the page frame and the canvas resize in the same paint (BUG-146). Also opens the page view
  * (`useOpenPageView` below).
@@ -28,60 +25,78 @@ export function useDesignCanvasSize(
         scroller?: HTMLElement | null;
         view: { w: number; h: number };
         art: { x: number; y: number };
+        stage: { w: number; h: number };
     },
 ): void {
-    const { isWhiteboard, size, display } = o;
+    const { isWhiteboard, size, display, scroll, view, art, stage } = o;
     // a page opening (board measured, page size changed) gets its opening zoom
-    useOpenPageView(canvas, isWhiteboard, size, o.view.w > 0 && o.view.h > 0);
+    useOpenPageView(canvas, isWhiteboard, size, view.w > 0 && view.h > 0);
     const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-    const scale = size && display ? display.width / size.width : 1;
-    const windowed = !!size && !isWhiteboard && needsWindow(size.width, size.height, dpr * scale);
-    // in deep zoom the window follows the scroll position and the view size; otherwise they do not matter
-    const follow = windowed
-        ? `${o.scroll.x},${o.scroll.y},${o.view.w},${o.view.h},${o.art.x},${o.art.y}`
-        : '';
+    const follow = JSON.stringify([size, display, scroll, view, art, stage]);
 
     useLayoutEffect(() => {
         if (isWhiteboard || !canvas || !size || !display) return;
-        if (canvas.getWidth() !== size.width || canvas.getHeight() !== size.height)
+        const resized = canvas.getWidth() !== size.width || canvas.getHeight() !== size.height;
+        if (resized)
             canvas.setDimensions(
                 { width: size.width, height: size.height },
                 { backstoreOnly: true },
             );
-        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]); // design zoom is the CSS size (rulers / export)
+        // design zoom is the CSS size (rulers / export)
+        if (canvas.viewportTransform.some((v, i) => v !== (i === 0 || i === 3 ? 1 : 0)))
+            canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
 
-        const win = windowed
-            ? visibleWindow({
-                  scroll: o.scroller
-                      ? { x: o.scroller.scrollLeft, y: o.scroller.scrollTop }
-                      : o.scroll,
-                  view: o.view,
-                  art: o.art,
-                  page: { w: size.width, h: size.height },
-                  scale,
-                  dpr,
-              })
-            : null;
-        if (win) return applyWindow(canvas, win);
-
-        clearWindow(canvas);
-        // render at the density the page is shown at: Fabric reads this ratio everywhere (render, brush,
-        // hit-testing); export uses its own multiplier, so files are unaffected
-        const ratio = designRenderRatio({
+        const board = {
+            scroll: o.scroller
+                ? { x: o.scroller.scrollLeft, y: o.scroller.scrollTop }
+                : { x: scroll.x, y: scroll.y },
+            view,
+            art,
+            stage,
+            page: { w: size.width, h: size.height },
+            scale: display.width / size.width,
             dpr,
-            displayScale: scale,
-            width: size.width,
-            height: size.height,
-        });
-        (canvas as { getRetinaScaling: () => number }).getRetinaScaling = () =>
-            canvas.enableRetinaScaling ? ratio : 1;
-        // 1) real document pixels (this is what gets exported / saved)
-        canvas.setDimensions({ width: size.width, height: size.height }, { backstoreOnly: true });
-        // 2) on-screen size only; Fabric corrects pointer coordinates for the CSS scale
-        canvas.setDimensions({ width: display.width, height: display.height }, { cssOnly: true });
-        canvas.calcOffset?.();
-        canvas.requestRenderAll();
-    }, [canvas, isWhiteboard, size?.width, size?.height, display?.width, display?.height, follow]); // eslint-disable-line react-hooks/exhaustive-deps
+        };
+        const drawn = windowOf(canvas);
+        if (!resized && drawn && windowCovers(drawn, board)) return; // the browser scrolls it, no redraw
+        const win = visibleWindow(board);
+        if (win) applyWindow(canvas, win);
+    }, [canvas, isWhiteboard, dpr, follow]); // eslint-disable-line react-hooks/exhaustive-deps -- geometry by value (`follow`), not by object identity
+}
+
+/**
+ * DESIGN board: a zoom or a resize keeps the middle of the view where it is; a page that was just opened or
+ * resized starts centred (Page `applyPageSize` then scrolls a tall one to its top). Call before
+ * `useDesignCanvasSize`, which reads the scroll position this writes.
+ */
+export function useKeepBoardView(o: {
+    isWhiteboard: boolean;
+    size: Size | null | undefined;
+    scroller: HTMLElement | null;
+    view: { w: number; h: number };
+    art: { x: number; y: number };
+    scale: number;
+}): void {
+    const { isWhiteboard, size, scroller, view, art, scale } = o;
+    // read while rendering: once a smaller stage is in the DOM the browser has already clamped the scroll
+    const scroll = scroller ? { x: scroller.scrollLeft, y: scroller.scrollTop } : { x: 0, y: 0 };
+    const page = `${size?.width}x${size?.height}`;
+    const prev = useRef<{ page: string; view: typeof view; art: typeof art; scale: number }>(null);
+
+    useLayoutEffect(() => {
+        if (isWhiteboard || !scroller || !size || !view.w || !view.h) return;
+        const was = prev.current;
+        prev.current = { page, view, art, scale };
+        const to =
+            was?.page === page
+                ? keepCentre({ ...was, scroll }, { view, art, scale })
+                : {
+                      x: art.x + (size.width * scale - view.w) / 2,
+                      y: art.y + (size.height * scale - view.h) / 2,
+                  };
+        scroller.scrollLeft = to.x;
+        scroller.scrollTop = to.y;
+    }, [isWhiteboard, scroller, page, view.w, view.h, art.x, art.y, scale]); // eslint-disable-line react-hooks/exhaustive-deps -- geometry by value, not by object identity
 }
 
 /**

@@ -30,6 +30,29 @@ export function pageFitScale(view: Box, page: Box, extent: number, mode: 'page' 
 export const fitStage = (view: number, display: number, margin: number): number =>
     Math.max(view, Math.floor(display + margin * 2));
 
+/** Pasteboard (Q2 amended 2026-12-02): grey area to scroll to past every page edge, × the page's longer side. */
+export const PASTEBOARD = 0.5;
+
+/** The stage's margin around the page (CSS px): the pasteboard, and never less than the gap + print frames. */
+export const stageMargin = (view: Box, display: Box, extentCss: number): number =>
+    Math.max(fitGap(view) + extentCss, Math.max(display.w, display.h) * PASTEBOARD);
+
+type Spot = {
+    scroll: { x: number; y: number };
+    view: Box;
+    art: { x: number; y: number };
+    scale: number;
+};
+
+/** The scroll position that keeps the page point in the middle of the view there after a zoom or resize. */
+export function keepCentre(was: Spot, now: Omit<Spot, 'scroll'>): { x: number; y: number } {
+    const k = now.scale / was.scale;
+    return {
+        x: (was.scroll.x + was.view.w / 2 - was.art.x) * k + now.art.x - now.view.w / 2,
+        y: (was.scroll.y + was.view.h / 2 - was.art.y) * k + now.art.y - now.view.h / 2,
+    };
+}
+
 /** Portrait pages open this much past the fit, so the page looks long and scrolls a little (owner 2026-11-17). */
 export const PORTRAIT_OPEN_ZOOM = 1.3;
 

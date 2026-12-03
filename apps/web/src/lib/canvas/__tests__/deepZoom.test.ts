@@ -5,14 +5,13 @@ import {
     baseTransform,
     canvasClientRect,
     canvasPxPerCss,
-    clearWindow,
     clientToScene,
     sceneToClient,
-    needsWindow,
     visibleWindow,
+    windowCovers,
     windowOf,
+    type BoardView,
 } from '../deepZoom';
-import { MAX_BACKSTORE_PX } from '../renderRatio';
 import { cacheTooBig, installCrispCache } from '../crispCache';
 
 /** A page-sized canvas double with the DOM bits deepZoom touches. */
@@ -44,43 +43,47 @@ function fakeCanvas(pageW = 1000, pageH = 800) {
     return canvas as unknown as fabric.Canvas & typeof canvas;
 }
 
-describe('deep zoom window', () => {
-    it('is needed only past the full-page buffer limit', () => {
-        expect(needsWindow(1000, 800, MAX_BACKSTORE_PX / 1000)).toBe(false);
-        expect(needsWindow(1000, 800, MAX_BACKSTORE_PX / 1000 + 0.01)).toBe(true);
+/** A 1000 × 800 page at 1000 %, 100 CSS px from the stage's corner. */
+const board = (o: Partial<BoardView> = {}): BoardView => ({
+    scroll: { x: 5000, y: 3000 },
+    view: { w: 800, h: 600 },
+    art: { x: 100, y: 100 },
+    stage: { w: 10200, h: 8200 },
+    page: { w: 1000, h: 800 },
+    scale: 10,
+    dpr: 2,
+    ...o,
+});
+
+describe('board window', () => {
+    it('covers the part of the board in view (plus a margin)', () => {
+        expect(visibleWindow(board({ margin: 0 }))).toEqual({
+            ox: 490,
+            oy: 290,
+            ww: 80,
+            wh: 60,
+            scale: 10,
+            ratio: 20,
+        });
+        expect(visibleWindow(board({ page: { w: 0, h: 10 } }))).toBeNull();
+        expect(visibleWindow(board({ view: { w: 0, h: 0 } }))).toBeNull(); // not measured yet
     });
 
-    it('covers the visible part of the page (plus a margin), clamped to the page', () => {
-        const w = visibleWindow({
-            scroll: { x: 5000, y: 3000 },
-            view: { w: 800, h: 600 },
-            art: { x: 100, y: 100 },
-            page: { w: 1000, h: 800 },
-            scale: 10, // 1000 % of the page
-            dpr: 2,
-            margin: 0,
-        })!;
-        expect(w).toEqual({ ox: 490, oy: 290, ww: 80, wh: 60, scale: 10, ratio: 20 });
-        const edge = visibleWindow({
-            scroll: { x: 0, y: 0 },
-            view: { w: 800, h: 600 },
-            art: { x: 100, y: 100 },
-            page: { w: 1000, h: 800 },
-            scale: 10,
-            dpr: 1,
-        })!;
-        expect(edge.ox).toBe(0);
-        expect(edge.oy).toBe(0);
-        expect(
-            visibleWindow({
-                scroll: { x: 0, y: 0 },
-                view: { w: 10, h: 10 },
-                art: { x: 0, y: 0 },
-                page: { w: 0, h: 10 },
-                scale: 1,
-                dpr: 1,
-            }),
-        ).toBeNull();
+    it('reaches past the page into the pasteboard, never past the stage (BUG-234)', () => {
+        const w = visibleWindow(board({ scroll: { x: 0, y: 0 } }))!;
+        expect([w.ox, w.oy]).toEqual([-10, -10]); // the stage starts 100 CSS px before the page
+        const end = visibleWindow(board({ scroll: { x: 9400, y: 7600 } }))!;
+        expect(end.ox + end.ww).toBeCloseTo(1010);
+        expect(end.oy + end.wh).toBeCloseTo(810);
+    });
+
+    it('a short scroll stays inside the drawn window; a long one or a zoom does not', () => {
+        const w = visibleWindow(board())!;
+        expect(windowCovers(w, board())).toBe(true);
+        expect(windowCovers(w, board({ scroll: { x: 5090, y: 3000 } }))).toBe(true);
+        expect(windowCovers(w, board({ scroll: { x: 5110, y: 3000 } }))).toBe(false);
+        expect(windowCovers(w, board({ scale: 11 }))).toBe(false);
+        expect(windowCovers(w, board({ dpr: 1 }))).toBe(false); // moved to another screen
     });
 
     it('sizes the buffer to the window, translates the contexts and offsets pointer events', () => {
@@ -97,9 +100,6 @@ describe('deep zoom window', () => {
         // Fabric maps a pointer into the window; the patch adds the window origin back
         const p = (c as unknown as { _getPointerImpl: () => fabric.Point })._getPointerImpl();
         expect({ x: p.x, y: p.y }).toEqual({ x: 500, y: 310 });
-        clearWindow(c);
-        expect(windowOf(c)).toBeNull();
-        expect(c.wrapperEl.style.position).toBe('relative');
     });
 
     it('reports the whole page rectangle on screen, also while a window is drawn', () => {
@@ -114,8 +114,9 @@ describe('deep zoom window', () => {
             height: 8000,
         });
         expect(canvasPxPerCss(c)).toBeCloseTo(0.1);
-        clearWindow(c);
-        expect(canvasClientRect(c)).toEqual({ left: 300, top: 200, width: 800, height: 600 });
+        const plain = fakeCanvas(); // the whiteboard: no window
+        plain.upperCanvasEl.getBoundingClientRect = c.upperCanvasEl.getBoundingClientRect;
+        expect(canvasClientRect(plain)).toEqual({ left: 300, top: 200, width: 800, height: 600 });
     });
 });
 
@@ -146,10 +147,83 @@ describe('deep zoom: exports and selection handles (reviewer P1s)', () => {
         }) as unknown as CanvasRenderingContext2D;
         rect.drawControls(ctx);
         expect(calls[0]).toEqual([20, 0, 0, 20, -200, -400]); // retina reset + the window's translation
-        clearWindow(c);
+        (rect as unknown as { canvas: unknown }).canvas = fakeCanvas(); // no window: Fabric's own reset
         calls.length = 0;
         rect.drawControls(ctx);
         expect(calls[0]?.slice(4)).toEqual([0, 0]);
+    });
+});
+
+describe('pasteboard: what Fabric clears and culls (BUG-234)', () => {
+    const withBounds = () => {
+        const c = fakeCanvas();
+        const stock = { clear: vi.fn(), bounds: vi.fn(() => 'page') };
+        Object.assign(c, { clearContext: stock.clear, calcViewportBoundaries: stock.bounds });
+        applyWindow(c, { ox: -50, oy: -20, ww: 200, wh: 100, scale: 1, ratio: 1 });
+        return { c, stock };
+    };
+
+    it('clears the whole window on its own canvases, and only the page on any other', () => {
+        const { c, stock } = withBounds();
+        const clearRect = vi.fn();
+        (c.contextTop as unknown as { clearRect: unknown }).clearRect = clearRect;
+        c.clearContext(c.contextTop);
+        expect(clearRect).toHaveBeenCalledWith(-51, -21, 202, 102);
+        const other = {} as CanvasRenderingContext2D;
+        c.clearContext(other); // an export or Fabric's pixel test
+        expect(stock.clear).toHaveBeenCalledWith(other);
+    });
+
+    it('a shape past the page edge is on screen; an export culls by the page', () => {
+        const { c } = withBounds();
+        const { tl, br } = c.calcViewportBoundaries();
+        expect(tl.x).toBeLessThanOrEqual(-50);
+        expect(br.x).toBeGreaterThanOrEqual(150);
+        c.enableRetinaScaling = false; // what toCanvasElement does
+        expect(c.calcViewportBoundaries()).toBe('page');
+    });
+});
+
+describe('text editing in a window', () => {
+    const text = (c: ReturnType<typeof fakeCanvas>) => {
+        const t = new fabric.IText('abc', { left: 0, top: 0, originX: 'left', originY: 'top' });
+        (t as unknown as { canvas: unknown }).canvas = c;
+        return t;
+    };
+
+    it('the cursor of a text in a clipped group gets the window offset (BUG-227)', () => {
+        const c = fakeCanvas();
+        applyWindow(c, { ox: 10, oy: 20, ww: 80, wh: 60, scale: 1, ratio: 2 });
+        const t = text(c);
+        t.isEditing = true;
+        t.clipPath = new fabric.Rect({ width: 5, height: 5 });
+        let seen: number[] = [];
+        const top = {
+            canvas: document.createElement('canvas'),
+            get restore() {
+                return () => undefined;
+            },
+        };
+        vi.spyOn(t, 'clearContextTop').mockImplementation(() => top as never);
+        const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+            () =>
+                new Proxy({} as Record<string, unknown>, {
+                    get:
+                        (_, k) =>
+                        (...m: number[]) => {
+                            if (k === 'transform' && !seen.length) seen = m;
+                        },
+                    set: () => true,
+                }) as never,
+        );
+        try {
+            t.renderCursorOrSelection();
+        } catch {
+            // the stub contexts end the drawing early; only the first transform matters
+        }
+        spy.mockRestore();
+        expect(seen).toEqual([1, 0, 0, 1, -10, -20]); // the viewport, shifted by the window
+        expect(c.viewportTransform).toEqual([1, 0, 0, 1, 0, 0]); // and put back
     });
 });
 
@@ -199,7 +273,6 @@ describe('scene <-> client px (floats and note pins)', () => {
         const back = clientToScene(c, at)!;
         expect(back.x).toBeCloseTo(500);
         expect(back.y).toBeCloseTo(300);
-        clearWindow(c);
     });
 
     it('null without an element on screen', () => {

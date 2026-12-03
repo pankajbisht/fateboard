@@ -32,7 +32,7 @@ export function rgbaOverWhite(rgba: Uint8ClampedArray | Uint8Array): Uint8Array 
     return out;
 }
 
-async function deflate(data: Uint8Array): Promise<Uint8Array> {
+export async function deflate(data: Uint8Array): Promise<Uint8Array> {
     if (typeof CompressionStream === 'undefined')
         throw new Error('This browser cannot make a PDF.');
     const source = new ReadableStream<BufferSource>({
@@ -46,7 +46,8 @@ async function deflate(data: Uint8Array): Promise<Uint8Array> {
 }
 
 /** A PDF string literal: only ASCII is kept, parentheses and backslashes are escaped. */
-const literal = (s: string) => `(${s.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1')})`;
+export const literal = (s: string) =>
+    `(${s.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1')})`;
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
 /** One page: its picture and its size in points (1/72 inch); boxes are [x, y, w, h] from the bottom left. */

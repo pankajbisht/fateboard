@@ -159,3 +159,71 @@ describe('position', () => {
         expect(bounds()[1]).toBe(80);
     });
 });
+
+describe('several nodes at once', () => {
+    const at = (type: string, x: number, y: number, keys: object = {}) =>
+        canvas.fire(type, { e: { button: 0, ...keys }, scenePoint: new fabric.Point(x, y) });
+    const shiftPick = (x: number, y: number) => {
+        at('mouse:down', x, y, { shiftKey: true });
+        at('mouse:up', x, y, { shiftKey: true });
+    };
+    const box = (from: [number, number], to: [number, number]) => {
+        at('mouse:down', ...from);
+        at('mouse:move', ...to);
+        at('mouse:up', ...to);
+    };
+
+    it('Shift + click adds and removes; dragging one moves them all', () => {
+        editRect();
+        pick(200, 100);
+        shiftPick(200, 150);
+        expect(node()).toMatchObject({ count: 2, canBreak: false });
+        shiftPick(200, 150);
+        expect(node().count).toBe(1);
+        shiftPick(200, 150);
+
+        at('mouse:down', 200, 100);
+        at('mouse:move', 260, 100);
+        at('mouse:up', 260, 100);
+        expect(node().count).toBe(2); // a drag keeps the selection
+        expect(bounds()).toEqual([100, 100, 160, 50]); // both right corners moved
+        pick(260, 100); // a click picks only that one
+        expect(node().count).toBe(1);
+    });
+
+    it('a box from an empty spot or inside the shape selects nodes; a click there still ends the edit', () => {
+        editRect();
+        box([50, 80], [120, 170]);
+        expect(node().count).toBe(2); // the left corners
+        box([150, 125], [220, 160]);
+        expect(node()).toMatchObject({ count: 1, x: 200, y: 150 });
+        expect(state().nodeMode).toBe(true);
+        pick(400, 400);
+        expect(state().nodeMode).toBe(false);
+    });
+
+    it('Ctrl + A selects all; X / Y and arrows move them together; a whole closed path is never deleted', () => {
+        editRect();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+        expect(node().count).toBe(4);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        expect(bounds()).toEqual([101, 100, 100, 50]);
+        state().moveSelectedNode(node().x + 9, node().y);
+        expect(bounds()).toEqual([110, 100, 100, 50]);
+        expect(state().deleteSelectedNode()).toBe(false);
+        expect(bounds()).toEqual([110, 100, 100, 50]);
+    });
+
+    it('joins the ends of two open paths into one', () => {
+        edit(new fabric.Path('M 0 0 L 50 0 M 100 0 L 150 40', { fill: null, strokeWidth: 0 }));
+        const p = (state().activePath as fabric.Path).getBoundingRect();
+        pick(p.left + 50, p.top);
+        expect(state().joinSelectedNodes()).toBe(false); // one node
+        shiftPick(p.left + 100, p.top);
+        expect(node().canJoin).toBe(true);
+        expect(state().joinSelectedNodes()).toBe(true);
+        expect(node()).toMatchObject({ nodeCount: 4, count: 1 });
+        const commands = (state().activePath as fabric.Path).path.map((c) => c[0]);
+        expect(commands.filter((c) => c === 'M')).toHaveLength(1);
+    });
+});

@@ -39,6 +39,12 @@ trustPolicy: no-downgrade
 trustPolicyExclude:
     - paper@0.17.0
 
+# Optional packages nobody here uses:
+# - @napi-rs/canvas (pdfjs-dist, for PDFs in Node): the browser has a canvas. Installed, jsdom picks it up and every unit
+#   test gets a real 2D context instead of none.
+ignoredOptionalDependencies:
+    - '@napi-rs/canvas'
+
 # Install scripts are denied unless listed: true runs it, false silences the warning.
 allowBuilds:
     canvas: true # node-canvas for Fabric in web's unit tests (prebuilt binary)

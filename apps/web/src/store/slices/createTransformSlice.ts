@@ -264,7 +264,7 @@ export const createTransformSlice: SliceCreator<TransformSlice> = (set, get) => 
         if (!canvas || !active || active.excludeFromExport) return false;
         if (active.lockMovementX || active.lockMovementY) return false;
 
-        active.set({ left: active.left + dx, top: active.top + dy });
+        active.setXY(active.getXY().add(new fabric.Point(dx, dy))); // page px, also inside a group
         active.setCoords();
         canvas.requestRenderAll();
         // only `modified`: `moving` listeners (snap) expect a live pointer drag

@@ -30,8 +30,12 @@ const tabIds = [...configSource('config/tabs.config.tsx').matchAll(/^\s*id: '([^
     (m) => m[1]!,
 );
 const allText = HELP_TOPICS.map(topicText).join('\n');
-/** The scene export is the one place with a PDF (Frame tab, `lib/export/pdf.ts`); no other topic may promise one. */
-const textWithoutSceneExport = HELP_TOPICS.filter((t) => t.id !== 'characters')
+/**
+ * Where a PDF really exists (2026-12-03): the scene export (Frame tab), Export › PDF (`PdfExportSection`) and opening one
+ * (`feature/import/pdf`). No other topic may promise one (BUG-151).
+ */
+const WITH_PDF = ['characters', 'export', 'basics'];
+const textWithoutPdf = HELP_TOPICS.filter((t) => !WITH_PDF.includes(t.id))
     .map(topicText)
     .join('\n');
 
@@ -51,6 +55,8 @@ describe('help topics', () => {
             'pages',
             'layers',
             'appearance',
+            'styles',
+            'components',
             'templates',
             'fonttemplates',
             'tiling',
@@ -108,20 +114,24 @@ describe('help topics', () => {
     });
 
     it.each([
-        ['PDF export', /\bpdf\b/i],
+        ['a PDF where there is none', /\bpdf\b/i],
         ['an S key for Shapes', /`S`/],
-        ['a T key for Text', /`T`/],
         ['a C key for colors', /`C`/],
         ['the wrong Ungroup key', /mod\+shift\+G/i],
         ['Shift to keep proportions', /shift[^.]*(keep|maintain)[^.]*(proportion|aspect)/i],
     ])('does not promise %s', (_name, claim) => {
-        expect(claim.source === '\\bpdf\\b' ? textWithoutSceneExport : allText).not.toMatch(claim);
+        expect(claim.source === '\\bpdf\\b' ? textWithoutPdf : allText).not.toMatch(claim);
     });
 
-    it('promises a PDF only where it exists: the scene export in the Characters topic', () => {
-        const text = topicText(HELP_TOPICS.find((t) => t.id === 'characters')!);
-        expect(text).toMatch(/\bpdf\b/i);
-        expect(text).toMatch(/Frame tab/);
+    it('explains the PDF where it exists', () => {
+        const text = (id: string) => topicText(HELP_TOPICS.find((t) => t.id === id)!);
+        expect(text('characters')).toMatch(/\bpdf\b/i);
+        expect(text('characters')).toMatch(/Frame tab/);
+        // the code behind the two other promises
+        expect(text('export')).toMatch(/PDF \(print\).*Vector/);
+        expect(configSource('config/tabs.config.tsx')).toContain('<PdfExportSection />');
+        expect(text('basics')).toMatch(/opens a PDF/);
+        expect(configSource('config/toolbars/fileActions.ts')).toMatch(/OPEN_ACCEPT = '.*\.pdf/);
     });
 
     it('documents the real keys of the Pen, Pencil and Laser pointer', () => {

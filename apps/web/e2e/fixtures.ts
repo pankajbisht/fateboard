@@ -133,12 +133,21 @@ export class Editor {
         await expect.poll(async () => (await this.objects()).length).toBe(before + 1);
     }
 
-    /** The canvas box once it has stopped moving (side panels animate open / closed). */
+    /**
+     * The page on screen (whiteboard: the canvas). Not the canvas element's box: on the design board that covers
+     * the part of the board in view, pasteboard included (BUG-234).
+     */
+    async canvasBox() {
+        const r = await this.page.evaluate(() => window.__fateboard?.pageRect() ?? null);
+        return r && { x: r.left, y: r.top, width: r.width, height: r.height };
+    }
+
+    /** `canvasBox` once it has stopped moving (side panels animate open / closed). */
     async settledCanvasBox() {
-        let prev = await this.canvas.boundingBox();
+        let prev = await this.canvasBox();
         for (let i = 0; i < 40; i++) {
             await this.page.waitForTimeout(50);
-            const next = await this.canvas.boundingBox();
+            const next = await this.canvasBox();
             if (
                 prev &&
                 next &&

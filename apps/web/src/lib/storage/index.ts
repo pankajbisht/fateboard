@@ -24,6 +24,8 @@ import { createSceneStorage } from './sceneStorage';
 import type { KeyValueBackend } from './types';
 import { createErrorLogStorage } from './errorLogStorage';
 import { createClipStorage } from './clipStorage';
+import { createPageTemplateStorage } from './pageTemplateStorage';
+import { createUserFontStorage } from './userFontStorage';
 
 /** IndexedDB database of the opendb store (projects). */
 export const PROJECT_DATABASE = 'fateboard-data';
@@ -67,6 +69,10 @@ export const propStorage = createPropStorage(projectBackend);
 export const clipStorage = createClipStorage(projectBackend);
 /** Fight combos: the user's own sequences of exchanges, in the same project database. */
 export const comboStorage = createComboStorage(projectBackend);
+/** My templates: saved pages, in the same project database. */
+export const pageTemplateStorage = createPageTemplateStorage(projectBackend);
+/** Fonts the user added, in the same project database. */
+export const userFontStorage = createUserFontStorage(projectBackend);
 
 export type { KeyValueBackend, LegacySource, SyncKeyValue } from './types';
 export { createMemoryBackend, createMemorySyncStore } from './adapters/memory';

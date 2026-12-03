@@ -6,7 +6,7 @@ test('a new board is a clean white 1920 × 1080 page; grid and snap start off an
 }) => {
     await expect(editor.footerView.getByText('1920 × 1080 px')).toBeVisible();
 
-    const artboard = editor.canvas.locator('xpath=ancestor::div[contains(@class,"border")][1]');
+    const artboard = page.locator('[data-artboard]');
     await expect(artboard).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 
     expect(await page.evaluate(() => window.__fateboard!.state('gridEnabled'))).toBe(false);

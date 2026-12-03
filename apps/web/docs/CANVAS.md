@@ -65,7 +65,9 @@ connector behaviour + shape text toolbar); Layers (`object:added/removed/modifie
 badges); Notebook (`object:moving/scaling` run first, `mouse:down/up`, `selection:cleared`, `after:render` guides;
 patches `_renderBackground` for the grid); Animation (`selection:created/updated`, `object:modified` for auto-key);
 PagePanel (`object:added/removed/modified`, `path:created` → 500 ms `saveCurrentPage`); CanvasBoard (`contextmenu`,
-`after:render` grid/toolbar, text float or node float); NodeEditor (`mouse:dblclick` for the canvas' lifetime: Select →
+`after:render` grid/toolbar, text float or node float); Text tool (`mouse:down/move/up` + window `keydown` Escape, only while
+`activeTool==='text'`, `slices/text/textTool`); Text lists (`text:editing:entered`, `mouse:up` checklist clicks); Table
+(`mouse:down:before/up/dblclick`, `selection:*`, `object:scaling/modified/added`, `after:render` cell frame); NodeEditor (`mouse:dblclick` for the canvas' lifetime: Select →
 node editing; while the Node tool is active `mouse:down/move` + window `keydown` Escape; while editing, the
 `PathNodeEditor` own `mouse:down/move/up/dblclick`, `after:render` overlay and capture-phase `keydown`).
 
@@ -93,7 +95,8 @@ back):
 
 Custom props in use: `id`, `name` (layers), `_locked` (lock), `customId`, `customType` (`'shape'`,
 `'connector-handle'`…), `shapeId`, `isTextShape`, `textInset` (text-in-shape), `connectorData` (connectors), `animId`
-(animation), `isFreehand` (brush), `layerBlur` (layer blur radius, BUG-220), `excludeFromExport`/`excludeFromLayers`/`excludeFromSnap`/`isHelper`/`_isHelper`
+(animation), `isFreehand` (brush), `layerBlur` (layer blur radius, BUG-220), `paintStack` (extra fills and strokes, inner shadow;
+plain data, replaced and never changed in place), `excludeFromExport`/`excludeFromLayers`/`excludeFromSnap`/`isHelper`/`_isHelper`
 (helpers), `linkId` (linked clones, saved), `__thumbRev`, `__text`, `__box`, `__group` (runtime-only refs). The old
 `__master` / `__instances` clone refs are gone (2026-11-07): links are the saved `linkId`.
 
@@ -108,6 +111,14 @@ a JS box blur where `ctx.filter` is missing) and `_createBaseSVGMarkup` in an `f
 `installCrispCache()` (`lib/canvas/crispCache.ts`) makes `shouldCache()` false for an object whose cache would pass
 Fabric's `maxCacheSideLimit` / `perfLimitSizeTotal` (it would be stretched, so it draws as vectors instead), unless it
 `needsItsOwnCache()`.
+
+`installPaintStack()` (`lib/canvas/paintStackRender.ts`, 2026-12-03; SVG in `paintStackSvg.ts`) draws `paintStack`: each extra
+paint is one more pass of the object's own fill / stroke routine with another paint swapped in; such an object always has its
+own cache (shadow and opacity apply to the whole), made larger for strokes wider than its own (`strokeOverflow`, also in the
+export box). Fabric's bounding box does not grow: selection and snapping use the object itself. The inner shadow is made
+offscreen from the silhouette with canvas shadows and turns with the object. Percentage **stroke gradients** are turned into
+pixels (`pixelGradient`) instead of Fabric's bitmap pattern. `installConicGradient()` (`conicGradient.ts`) adds the gradient
+type `conic` to `fabric.Gradient`: center (x1, y1), start direction (x2, y2); in SVG a pattern of 180 wedges.
 
 Runtime-only refs (`__*`, including `__animRest`) are never serialized and must be rebuilt after every load (`rehydrateTextShape` does this for text shapes; linked clones have no
 rebuild).
@@ -155,7 +166,7 @@ One geometry owner per board (decision Q2, BUG-007 fixed 2026-11-07); `src/store
 
 | Board                     | Canvas size                                                                       | Viewport                                                                                              | Zoom                                                                                                                        | Pan                                                                              |
 | ------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| **Design** (fixed page)   | `CanvasBoard` only: backstore = page px (`selectedPreset`), CSS size = fit × zoom | always identity                                                                                       | Page `setZoom` changes `zoom` state only; CanvasBoard redraws (footer, toolbar, Ctrl / ⌘ + wheel or pinch, UI `actualSize`) | the wheel scrolls the board natively (`[data-board-scroll]`); Hand tool drags it |
+| **Design** (fixed page)   | `CanvasBoard` only: logical size = page px (`selectedPreset`); the pixel buffer = the part of the board in view | always identity                                                                                       | Page `setZoom` changes `zoom` state only; CanvasBoard redraws (footer, toolbar, Ctrl / ⌘ + wheel or pinch, UI `actualSize`) | the wheel scrolls the board natively (`[data-board-scroll]`); Hand tool drags it |
 | **Whiteboard** (infinite) | `CanvasBoard` only: canvas = host size                                            | Page slice only: `setZoom(z, point)` (`zoomToPoint`), `zoomToRect(rect)`, `applyPageSize` (reset 1:1) | same actions; `zoom` always equals the viewport zoom (BUG-025); Ctrl / ⌘ + wheel or pinch zooms at the pointer              | wheel / trackpad `relativePan` (Shift + wheel sideways), Hand tool drag          |
 
 **Fit (2026-11-17, `lib/canvas/pageFit.ts`):** CanvasBoard's fit scale = the page plus `extent` page px on every side
@@ -168,19 +179,37 @@ stage leaves the same room so the frames scroll into view; it is floored
 (`fitStage`: a rounded page + frames never passes the view by a fraction of a px) and the board keeps a stable
 scrollbar gutter, so a scrollbar appearing (classic scrollbars, Windows / Linux) cannot change the width the fit used
 and start a fit ↔ scrollbar loop (found by the fate-reviewer; not reproducible with overlay scrollbars). `PageFrame` (SVG in the
-stage, `pointer-events: none`) draws the frames and marks OUTSIDE the page; the canvas stays exactly the page (Q2), so
-art past the trim is not drawn there (BUG-234) but is exported with the bleed.
+stage, `pointer-events: none`) draws the frames and marks OUTSIDE the page.
 
-**Deep zoom (BUG-221, Q2 amended 2026-11-16):** zoom is 2 % … 6400 % on both boards. Design: the canvas stays the page
-(logical W × H, identity viewport), but once the full-page buffer at screen density would pass `MAX_BACKSTORE_PX`,
-`useDesignCanvasSize` (hooks/board) switches to a **window**: the buffer covers only the visible part of the page (+ 96
-CSS px margin) at full density (`lib/canvas/deepZoom.ts` `applyWindow`), the Fabric wrapper sits at the window's
-offset inside the artboard, both contexts draw under a translated base transform, and `_getPointerImpl` adds the
-window origin back to pointer events. Scrolling re-places the window (one redraw per scroll frame, only in deep zoom).
-Export, thumbnails and `toCanvasElement` are unaffected (they render their own canvas). Code that maps the canvas to
-the screen asks `canvasClientRect(canvas)` (the whole page on screen) or `canvasPxPerCss(canvas)`, never the element's
-box; painters that reset the transform use `baseTransform(canvas)`. Fabric's own resets: `drawControls` is patched to keep the window offset; while windowed, `getRetinaScaling()` returns 1 when Fabric turns retina off for an export (`toCanvasElement`), so shadows are not drawn at screen density in files; the IText cursor in clip-path groups is not patched yet (BUG-227). Objects too big for Fabric's cache at the current
-zoom draw directly (`crispCache`), on both boards.
+**First paint after a refresh (BUG-291, 2026-12-02):** the page is painted once, at its own size. The rulers have their
+CSS size in the markup (an unsized `<canvas>` is 300 px wide and narrowed the board while it was measured), the board is
+measured in a layout effect, and the stage stays at `opacity-0` with blank rulers until Page `pageOpened`
+(`hooks/board/usePageShown`): the saved page size arrives after an async read, and until then `selectedPreset` is the
+default. The hidden page still takes input (BUG-187). It shows after 3 s at the latest, also when the read hangs.
+
+**Board window: pasteboard + deep zoom (BUG-221, BUG-234; Q2 amended 2026-11-16 and 2026-12-02):** zoom is 2 % … 6400 %
+on both boards. Design: the canvas stays the page (logical W × H, identity viewport), but its pixel buffer is always a
+**window**: the part of the board in view, page and grey pasteboard, + 96 CSS px, at screen density
+(`lib/canvas/deepZoom.ts` `visibleWindow` / `applyWindow`, called by `hooks/board/useDesignCanvasSize`). The window's
+origin is in page px and can be negative; the Fabric wrapper sits at it inside the artboard (which must not clip), both
+contexts draw under a translated base transform, and `_getPointerImpl` adds the origin back to pointer events. So
+shapes past the page edge are drawn in full colour, selected, dragged and drawn like any other; the page edge is a line
+above the canvas. A scroll that stays inside the drawn window (`windowCovers`) needs no redraw; a longer one re-places
+it. The canvas background fills only the page.
+
+- **Stage:** the pasteboard is 0.5 × the page's longer side on every side (`stageMargin`, `lib/canvas/pageFit.ts`), so
+  the board scrolls past the page at any zoom. `useKeepBoardView` keeps the middle of the view on a zoom or a resize;
+  Page `showPage` scrolls to the page (opening, Fit to screen, Fit width sideways). Never assume scroll 0 = the page.
+- **Fabric patches** (same file): `clearContext` and `calcViewportBoundaries` use the window on the board's own
+  contexts (exports and Fabric's pixel test keep the page); `drawControls` keeps the offset when Fabric resets the
+  transform; the hidden textarea and the cursor of a text in a clipped group get it too (BUG-227); while Fabric turns
+  retina off for an export (`toCanvasElement`), `getRetinaScaling()` returns 1 and culling is by the page.
+- **Rules for code:** map the canvas to the screen with `canvasClientRect(canvas)` (the whole page on screen),
+  `sceneToClient` / `clientToScene` or `canvasPxPerCss(canvas)`, never the element's box; painters that reset the
+  transform use `baseTransform(canvas)`; clear with `canvas.clearContext(ctx)`, never `clearRect(0, 0, width, height)`.
+
+Export, thumbnails and `toCanvasElement` render their own canvas: only the page. Objects too big for Fabric's cache at
+the current zoom draw directly (`crispCache`), on both boards.
 
 The page size has **one source**, `selectedPreset` (Canvas slice). `setSelectedPreset` is a document change: one undo
 step (snapshots carry the page size under `fateboardPage`), autosaved, and stored per page (`Page.preset`, BUG-109).
@@ -209,7 +238,7 @@ a synthetic `contextmenu` on the canvas (same handler as right-click); two taps 
 `dblclick`. Hand tool: one finger pans. A pen (`pointerType` / iOS `touchType: 'stylus'`) goes to Fabric at once, also over a resting palm (the palm was never
 forwarded); with the Hand tool it pans;
 fingers are ignored while it is down, and after a pen was used one finger pans with the drawing tools. One finger on the
-grey design board is native scroll (`touch-pan-x touch-pan-y`). `usePreventPageZoom` (Editor page) stops iOS
+pasteboard behaves like one on the page (the canvas covers it, BUG-234); two fingers scroll. `usePreventPageZoom` (Editor page) stops iOS
 `gesture*` events and overscroll; the editor root is `touch-pan-x touch-pan-y` so a pinch never zooms the page.
 
 **Size of new objects (2026-11-11):** `lib/canvas/creationScale.ts`. Base sizes (shape catalog, Text panel presets,
@@ -249,8 +278,8 @@ One plain layer (every old document) takes Fabric's own path. Exports, thumbnail
   ≥ 20 objects outside them, `CACHE_MIN_OBJECTS`). Connector layers stay live. Each isolated layer costs one
   backstore-size buffer while drawing (pool of 6), see BUG-232 / BUG-233.
 
-- Deep zoom (2026-11-16): past the buffer limit the design board redraws on every scroll frame (the window moves); below
-  it scrolling stays free (the browser moves a full-page buffer). Objects that skip the cache at high zoom redraw their
+- Board window (2026-12-02): the design board redraws when a scroll leaves the drawn window (every ~96 CSS px), at any
+  zoom; shorter scrolls are free. The buffer is about the size of the view, whatever the page size or zoom. Objects that skip the cache at high zoom redraw their
   vectors each frame. Stamp strokes cache their dabs per object and render into Fabric's object cache (or an offscreen
   layer clipped to the target canvas); thousands of dabs per stroke are fine, but very long FX strokes with glow cost
   more (`UNKNOWN - verify` at 1,500 stamp strokes).
@@ -278,11 +307,22 @@ One plain layer (every old document) takes Fabric's own path. Exports, thumbnail
   unit / theme change. The marker sits at the pointer's viewport x / y because the rulers line up with the viewport.
 - Transform row (BUG-106): each X / Y / W / H / R field subscribes to its own `transform[key]`, so a drag re-renders
   only X and Y. Keep it that way: never select the whole `transform` object in a mounted component.
-- Design backstore = page × `designRenderRatio` (`lib/canvas/renderRatio.ts`): devicePixelRatio × on-screen scale, at
-  least 1 (Fabric's pointer maths breaks below 1), at most 8192 px a side; set by overriding the canvas's
-  `getRetinaScaling` in CanvasBoard (BUG-108). Export is unaffected (own multiplier).
+- Design buffer = the board in view + 96 CSS px a side, at `boardDensity` (`lib/canvas/renderRatio.ts`):
+  devicePixelRatio, at least 1, at most 8192 px a side; `applyWindow` overrides the canvas's `getRetinaScaling` with
+  density × on-screen scale (BUG-108). Export is unaffected (own multiplier).
 - Export: `toCanvasElement(scale)` per frame. WebCodecs path applies back-pressure (`encodeQueueSize > 6`).
 - Image export / preview (`ExportCanvas`) render the region with `canvas.toCanvasElement(multiplier, region)` and
   draw it into the output canvas; never encode to a data URL in between. Before rendering, `whenImagesReady`
   (`lib/imageReady`) waits only for source `<img>` elements still downloading: a filtered image draws from a
   `<canvas>` (no `complete` / `load`), which hung export (BUG-119).
+
+## Vector PDF (`lib/export/vectorPdf`, 2026-12-03)
+
+Export > PDF, quality "Vector". Each object's own `render` runs against `PdfContext`, the part of a 2D context Fabric's shapes and
+texts use, which writes PDF operators; `shouldCache` is switched off for that time, and `render` is redirected for what PDF cannot
+show the same way (`drawsAsVector`: shadow, layer blur, clip path, inner shadow, conic / see-through gradients, gradient text,
+patterns, brush marks): just that object, or part of a group, becomes a picture at the chosen dpi. Opacity is applied as the board
+does it: as a whole where Fabric caches the object, paint by paint where it does not. Letters are drawn large by the browser and
+traced once per file (`glyphs.ts`, `isoContour.ts`), so any font works without reading font files; Latin text is written again
+invisibly, so it can be searched. Pages whose layers have opacity, blending, clipping or masks become one picture, as in the normal PDF.
+New Fabric drawing code must only use what `PdfContext` has, or be refused by `drawsAsVector`.

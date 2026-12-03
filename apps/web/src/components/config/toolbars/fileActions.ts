@@ -4,7 +4,7 @@ import { platform } from '@/platform';
 import { saveProjectFile } from '@/lib/fileFormat/fateboardFile';
 
 /** File types the "Open Board" picker accepts (same list as the FileBar input). */
-export const OPEN_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,.fateboard,.json';
+export const OPEN_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,.pdf,.psd,.fateboard,.json';
 
 /**
  * "New board": starts a new project (one empty page) and deletes the autosaved copy.

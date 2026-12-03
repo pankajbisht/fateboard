@@ -134,6 +134,11 @@ export default defineConfig(({ command, mode }) => {
         build: {
             rolldownOptions: {
                 output: {
+                    // the PDF worker is an .mjs file: as .js every host sends the type a worker needs
+                    assetFileNames: ({ names }) =>
+                        names[0]?.endsWith('.mjs')
+                            ? 'assets/[name]-[hash].js'
+                            : 'assets/[name]-[hash][extname]',
                     // Big libraries in their own long-cached chunks (pages are split by lazy routes).
                     codeSplitting: {
                         groups: [
@@ -143,6 +148,17 @@ export default defineConfig(({ command, mode }) => {
                                 name: 'react',
                                 test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
                                 priority: 20,
+                            },
+                            // only for opening such a file: not stored up front (app/pwa/precache.ts)
+                            {
+                                name: 'import-pdf',
+                                test: /node_modules[\\/]pdfjs-dist[\\/]/,
+                                priority: 30,
+                            },
+                            {
+                                name: 'import-psd',
+                                test: /node_modules[\\/](ag-psd|pako|base64-js)[\\/]/,
+                                priority: 30,
                             },
                             {
                                 name: 'icons',

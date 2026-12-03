@@ -1,7 +1,15 @@
 import { type TMat2D } from 'fabric';
 import { whenImagesReady } from '@/lib/imageReady';
 import { serializeCanvas } from '@/lib/serialization';
-import { cropMarksSvg, exportSceneBounds, paintCropMarks } from '@/lib/export/exportBounds';
+import { downloadBlob } from '@/lib/export/downloadBlob';
+import { sanitizeFileName } from '@/lib/export/fileName';
+import {
+    cropMarksSvg,
+    exportSceneBounds,
+    paintCropMarks,
+    withOnlyExported,
+} from '@/lib/export/exportBounds';
+import { useExportSelection } from './useExportSelection';
 import { useStore } from '@/store';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Input from '@/components/atoms/Input';
@@ -97,6 +105,7 @@ const SCALING_OPTIONS = [
 const FORMAT_OPTIONS = [
     { label: 'PNG', value: 'png' },
     { label: 'JPEG', value: 'jpeg' },
+    { label: 'WebP', value: 'webp' },
     { label: 'SVG', value: 'svg' },
     { label: 'JSON', value: 'json' },
 ];
@@ -144,19 +153,6 @@ const CHECKERBOARD_STYLE = {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-const sanitizeFileName = (name) => {
-    const cleaned = String(name || '')
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/^\.+/, '')
-        .replace(/\.+$/, '')
-        .slice(0, 100);
-
-    return cleaned || 'drawing';
-};
-
 const canvasToBlob = (canvasEl: HTMLCanvasElement, type: string, quality?: number) =>
     new Promise<Blob>((resolve, reject) => {
         canvasEl.toBlob(
@@ -165,20 +161,6 @@ const canvasToBlob = (canvasEl: HTMLCanvasElement, type: string, quality?: numbe
             quality,
         );
     });
-
-const downloadBlob = (blob, filename) => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = filename;
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
 
 const friendlyError = (error) => {
     if (error && error.name === 'SecurityError') {
@@ -205,6 +187,7 @@ const ExportCanvas = () => {
     const [sizePreset, setSizePreset] = useState('youtube-thumbnail');
 
     const [cropToContent, setCropToContent] = useState(true);
+    const { selectionOnly, setSelectionOnly, selectionKey } = useExportSelection();
     const [cropMarks, setCropMarks] = useState(false); // printer's marks: page export only
 
     const [quality, setQuality] = useState(2);
@@ -226,7 +209,7 @@ const ExportCanvas = () => {
     const previewUrlRef = useRef('');
     const stageRef = useRef(null);
 
-    const isRaster = format === 'png' || format === 'jpeg';
+    const isRaster = format === 'png' || format === 'jpeg' || format === 'webp';
 
     /* -------------------------------------------------------
      * PRESET
@@ -266,7 +249,13 @@ const ExportCanvas = () => {
     /* Returns null when there is nothing to export (lib/export/exportBounds). */
     const marks = cropMarks && !cropToContent;
     const getSceneBounds = () =>
-        canvas ? exportSceneBounds(canvas, { cropToContent, cropMarks: marks }) : null;
+        canvas
+            ? exportSceneBounds(canvas, {
+                  cropToContent,
+                  cropMarks: marks,
+                  selection: selectionOnly,
+              })
+            : null;
 
     /* -------------------------------------------------------
      * IMAGE LOADING
@@ -287,28 +276,16 @@ const ExportCanvas = () => {
      * another export or preview.
      * ------------------------------------------------------- */
 
-    const withCleanCanvas = (fn) => {
+    const withCleanCanvas = <T,>(fn: () => T): T => {
         const vpt = canvas.viewportTransform ? ([...canvas.viewportTransform] as TMat2D) : null;
         const previousBackground = canvas.backgroundColor;
-        const hidden = [];
-
-        canvas.getObjects().forEach((object) => {
-            if (object.excludeFromExport && object.visible) {
-                object.visible = false;
-                hidden.push(object);
-            }
-        });
 
         try {
             canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
             canvas.backgroundColor = '';
 
-            return fn();
+            return withOnlyExported(canvas, selectionOnly, fn);
         } finally {
-            hidden.forEach((object) => {
-                object.visible = true;
-            });
-
             canvas.backgroundColor = previousBackground;
 
             if (vpt) canvas.setViewportTransform(vpt);
@@ -585,6 +562,7 @@ const ExportCanvas = () => {
         scaling,
         cropToContent,
         cropMarks,
+        selectionKey,
         quality,
         background,
         previewZoom,
@@ -630,7 +608,7 @@ const ExportCanvas = () => {
         setError('');
 
         try {
-            canvas.discardActiveObject();
+            if (!selectionOnly) canvas.discardActiveObject();
             canvas.requestRenderAll();
 
             await waitForImages();
@@ -646,12 +624,13 @@ const ExportCanvas = () => {
                     return;
                 }
 
-                blob =
-                    format === 'jpeg'
-                        ? await canvasToBlob(output, 'image/jpeg', jpegQuality)
-                        : await canvasToBlob(output, 'image/png');
-
-                if (format === 'jpeg') extension = 'jpg';
+                blob = await canvasToBlob(
+                    output,
+                    `image/${format}`,
+                    format === 'png' ? undefined : jpegQuality,
+                );
+                // a browser that cannot write WebP gives a PNG: name the file what it is
+                extension = { 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] ?? 'png';
             } else if (format === 'svg') {
                 const svg = buildSvg();
 
@@ -807,11 +786,11 @@ const ExportCanvas = () => {
                     </Field>
                 )}
 
-                {/* JPEG COMPRESSION */}
+                {/* JPEG / WEBP COMPRESSION */}
 
-                {format === 'jpeg' && (
+                {(format === 'jpeg' || format === 'webp') && (
                     <SliderField
-                        label="JPEG compression"
+                        label={format === 'jpeg' ? 'JPEG compression' : 'WebP compression'}
                         min={50}
                         max={100}
                         step={1}
@@ -879,6 +858,14 @@ const ExportCanvas = () => {
 
                 {/* CROP */}
 
+                {format !== 'json' && (
+                    <LabeledToggle
+                        label="Only the selection"
+                        hint="Leaves everything else out of the file"
+                        checked={selectionOnly}
+                        onChange={setSelectionOnly}
+                    />
+                )}
                 {format !== 'json' && (
                     <LabeledToggle
                         label="Crop to content"

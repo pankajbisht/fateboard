@@ -14,6 +14,7 @@
  */
 import { BRAND } from '@/lib/theme';
 import * as fabric from 'fabric';
+import { isConnectorLabel, placeConnectorLabel, setConnectorLabel } from './connectorLabels';
 
 import type {
     ArrowMode,
@@ -87,6 +88,7 @@ const connectable = (o: Obj | null | undefined): o is Obj =>
     o.visible !== false &&
     !o.excludeFromExport &&
     !isConnector(o) &&
+    !isConnectorLabel(o) &&
     !isHandle(o) &&
     String(o.type).toLowerCase() !== 'activeselection';
 
@@ -368,6 +370,7 @@ export function updateConnector(conn: Connector, skipHandle?: Handle) {
     conn._setPath(d, true);
     conn.setCoords();
     conn.dirty = true;
+    placeConnectorLabel(conn);
 
     syncHandles(canvas, conn, skipHandle);
     canvas.requestRenderAll();
@@ -482,6 +485,7 @@ export function applyConnectorStyle(conn: Connector, patch: ConnectorStylePatch)
     if (patch.dashed !== undefined) conn.set('strokeDashArray', patch.dashed ? [8, 6] : null);
     if (patch.stroke) conn.set('stroke', patch.stroke);
     if (patch.strokeWidth) conn.set('strokeWidth', patch.strokeWidth);
+    if (patch.label !== undefined) setConnectorLabel(conn, patch.label);
 
     updateConnector(conn);
     if (reshow) showHandles(canvas, conn);

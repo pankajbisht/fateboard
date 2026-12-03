@@ -1,4 +1,5 @@
 import { timed, timedAsync } from '@/lib/perf/perfMarks';
+import { loadProjectExtras, projectExtras } from './pages/projectExtras';
 import { makeThumbnail } from '../pageThumbnail';
 import type { SliceCreator } from '../types';
 import type { Orientation, PageFormat } from '@lib/types/page';
@@ -50,6 +51,9 @@ type PageSnapshot = Pick<
     | 'updatedAt'
 >;
 
+/** Content a new page starts with (a saved template); anything absent comes from the page before it. */
+export type PageSeed = Partial<PageSnapshot & Pick<Page, 'name'>>;
+
 export type PagesSlice = {
     pages: Page[];
     currentPageId: string | null;
@@ -57,7 +61,8 @@ export type PagesSlice = {
     isPageSwitching: boolean;
 
     initPages: () => void;
-    addPage: (afterId?: string) => Promise<string | null>;
+    /** A page after `afterId` (default: the open one), blank or with a template's content. */
+    addPage: (afterId?: string, seed?: PageSeed) => Promise<string | null>;
     duplicatePage: (id: string) => Promise<string | null>;
     deletePage: (id: string) => Promise<boolean>;
     renamePage: (id: string, name: string) => void;
@@ -299,7 +304,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
 
         // FIX: used to copy the current canvas into the new page (so "add page" duplicated
         // content), never saved the page you left, and never loaded the new page.
-        addPage: (afterId) =>
+        addPage: (afterId, seed) =>
             runExclusive(async () => {
                 if (!get().canvas) return null;
                 if (!get().pages.length) get().initPages();
@@ -310,7 +315,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 const refIndex = saved.findIndex((p) => p.id === (afterId ?? get().currentPageId));
                 const ref = saved[refIndex] ?? saved[saved.length - 1];
                 const now = Date.now();
-                const page: Page = {
+                const blank: Page = {
                     id: newId(),
                     name: nextPageName(saved),
                     canvasJSON: null,
@@ -322,6 +327,10 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                     createdAt: now,
                     updatedAt: now,
                 };
+                // a seed comes from storage: every field is checked like a page from a file
+                const page = seed
+                    ? normalizePage({ ...blank, ...seed, updatedAt: now }, saved.length, new Set())
+                    : blank;
 
                 const shown = await showPage(insertAfter(saved, refIndex, page), page.id);
                 return shown ? page.id : null;
@@ -476,6 +485,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 exportedAt: new Date().toISOString(),
                 currentPageId: get().currentPageId,
                 pages: withCurrentSaved(),
+                ...projectExtras(get()),
             }),
 
         captureProject: ({ thumbnail = true } = {}) => {
@@ -487,6 +497,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 savedAt: new Date().toISOString(),
                 currentPageId,
                 pages: timed('project:capture', () => withCurrentSaved(thumbnail)),
+                ...projectExtras(get()),
             };
         },
 
@@ -507,7 +518,9 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                     // be read stays in the project untouched (BUG-154)
                     const wanted = pages.find((p) => p.id === data?.currentPageId) ?? pages[0];
                     for (const page of [wanted, ...pages.filter((p) => p !== wanted)]) {
-                        if (await showPage(pages, page.id)) return true;
+                        if (!(await showPage(pages, page.id))) continue;
+                        loadProjectExtras(get(), data);
+                        return true;
                     }
                     return false;
                 } catch (err) {

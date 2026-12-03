@@ -42,6 +42,18 @@ import { createClipboardSlice } from './slices/createClipboardSlice.ts';
 import { createAudioSlice } from './slices/createAudioSlice.ts';
 import { createCameraSlice } from './slices/createCameraSlice.ts';
 import { createDiagramSlice } from './slices/createDiagramSlice.ts';
+import { createTableSlice } from './slices/createTableSlice.ts';
+import { createSharedStylesSlice } from './slices/createSharedStylesSlice.ts';
+import { createUserFontsSlice } from './slices/createUserFontsSlice.ts';
+import { createFindTextSlice } from './slices/createFindTextSlice.ts';
+import { createTextPathSlice } from './slices/createTextPathSlice.ts';
+import { createGroupEditSlice } from './slices/createGroupEditSlice.ts';
+import { createRulerGuidesSlice } from './slices/createRulerGuidesSlice.ts';
+import { createObjectStyleSlice } from './slices/createObjectStyleSlice.ts';
+import { createCropSlice } from './slices/createCropSlice.ts';
+import { createPageTemplatesSlice } from './slices/createPageTemplatesSlice.ts';
+import { createPaintStackSlice } from './slices/createPaintStackSlice.ts';
+import { createComponentsSlice } from './slices/createComponentsSlice.ts';
 import { createAnimationSlice } from './slices/createAnimationSlice.ts';
 
 export const combinedSlice = (set, get, store) => ({
@@ -86,6 +98,18 @@ export const combinedSlice = (set, get, store) => ({
     ...createAudioSlice(set, get, store),
     ...createCameraSlice(set, get, store),
     ...createDiagramSlice(set, get, store),
+    ...createTableSlice(set, get, store),
+    ...createPageTemplatesSlice(set, get, store),
+    ...createCropSlice(set, get, store),
+    ...createObjectStyleSlice(set, get, store),
+    ...createRulerGuidesSlice(set, get, store),
+    ...createGroupEditSlice(set, get, store),
+    ...createUserFontsSlice(set, get, store),
+    ...createFindTextSlice(set, get, store),
+    ...createTextPathSlice(set, get, store),
+    ...createSharedStylesSlice(set, get, store),
+    ...createPaintStackSlice(set, get, store),
+    ...createComponentsSlice(set, get, store),
     ...createAnimationSlice(set, get, store),
 });
 

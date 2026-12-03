@@ -31,15 +31,22 @@ export const CUSTOM_PROPS = [
     'connectorData',
     // features
     'linkId', // linked clones (lib/linkedClones)
+    'styleLinks', // the shared styles an object uses (lib/sharedStyles)
+    'componentId', // a copy of a component of the project …
+    'componentPart', // … and which part of it an object inside is (lib/components)
+    'autoLayout', // a group that keeps its parts in a row or column …
+    'layoutFrame', // … and its background part (lib/canvas/autoLayout)
     'symmetryLink', // linked symmetry copies (store/slices/symmetry/symmetryLinks)
     'filterState', // image filters panel
     'animId', // animation tracks
     'isFreehand', // brush strokes
     'layerBlur', // layer blur radius (lib/canvas/layerBlur)
+    'paintStack', // extra fills and strokes, inner shadow (lib/paintStack)
     'layerId', // the page layer an object sits on (lib/canvas/docLayers)
     'layerMask', // a stroke of its layer's mask: hides the layer where painted (lib/canvas/layerIsolate)
     'docLayers', // canvas-level: the page's layers + folders (Fabric's toObject picks canvas props too)
     'pageSetup', // canvas-level: margins, columns, bleed, facing pages, guides (lib/document/pageSetup)
+    'rulerGuides', // canvas-level: lines dragged out of the rulers (lib/document/rulerGuides)
     'cameraMove', // canvas-level: the page's camera move for video exports (animation/camera)
     'pageRole', // canvas-level: 'master' on a master page
     'masterId', // canvas-level: the master page drawn under this page
@@ -57,6 +64,7 @@ export const CUSTOM_PROPS = [
     'characterData', // a Character Studio character on the page: { character, camera } (src/character)
     'sceneData', // a Character Studio scene on the page: { scene } (src/scene)
     'propData', // a Scene Object (props library) on the page: { propId, variant, colors, outline } (src/props)
+    'tableData', // a table: column widths, row heights, header (lib/table/tableGroup)
     'fightClip', // a fight clip on the page: timing + recipe, saved as a poster (scene/board.ts, animation/clips.ts)
     'backgroundColor',
 ] as const;

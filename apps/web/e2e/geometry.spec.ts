@@ -100,6 +100,13 @@ test.describe('retina, zoomed in (BUG-108)', () => {
         // zoomed in, the page is bigger than the view: show its top-left corner and click empty page there
         const scroller = page.locator('[data-board-scroll]');
         await scroller.evaluate((el) => el.scrollTo(0, 0));
+        // past the pasteboard: the page's corner near the view's corner
+        const off = (await page.evaluate(() => window.__fateboard!.pageRect()))!;
+        const view = (await scroller.boundingBox())!;
+        await scroller.evaluate(
+            (el, d) => el.scrollTo(d.x, d.y),
+            { x: off.left - view.x - 20, y: off.top - view.y - 20 },
+        );
         await page.waitForTimeout(100); // deep zoom re-places its window on the next frame
         const corner = (await page.evaluate(() => window.__fateboard!.pageRect()))!;
         await page.mouse.click(corner.left + 20, corner.top + 20);
@@ -116,3 +123,47 @@ test.describe('retina, zoomed in (BUG-108)', () => {
         await expect.poll(async () => (await editor.selection()).length).toBe(1);
     });
 });
+
+/** Records every size the page is PAINTED at (one sample per frame; a hidden page does not count). */
+const recordPageSizes = () => {
+    const sizes: string[] = [];
+    (window as unknown as { __sizes: string[] }).__sizes = sizes;
+    const sample = () => {
+        const el = document.querySelector('[data-board-scroll] canvas.lower-canvas');
+        const rect = window.__fateboard?.pageRect();
+        if (rect && el?.checkVisibility({ opacityProperty: true })) {
+            // size and place: the page must not jump either (the board scrolls to it, BUG-234)
+            const { left, top, width, height } = rect;
+            const size = [left, top, width, height].map(Math.round).join();
+            if (sizes.at(-1) !== size) sizes.push(size);
+        }
+        requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+};
+
+for (const size of ['default', 'Instagram Post'] as const) {
+    test(`a refresh paints the page at one size, no flicker: ${size} (BUG-291)`, async ({
+        editor,
+        page,
+    }) => {
+        if (size !== 'default') {
+            await page.goto('/setting');
+            await page.getByRole('combobox', { name: 'Canvas size' }).click();
+            await page.getByRole('option', { name: new RegExp(size) }).click();
+            await editor.open();
+            await expect.poll(async () => (await geometry(editor)).page).toEqual([1080, 1080]);
+        }
+        await editor.addShape('Rectangle');
+        await page.waitForTimeout(1500); // autosave
+        await page.addInitScript(recordPageSizes);
+        await page.reload();
+        await page.waitForFunction(() => !!window.__fateboard?.ready());
+        await expect.poll(async () => (await editor.objects()).length).toBe(1);
+        await page.waitForTimeout(500); // proves that no later resize happens
+        const sizes = await page.evaluate(
+            () => (window as unknown as { __sizes: string[] }).__sizes,
+        );
+        expect(sizes).toHaveLength(1);
+    });
+}

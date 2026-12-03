@@ -11,6 +11,7 @@ import { useUnit } from '@hooks/useUnit';
 import { fromUnit, toUnit, unitPrecision } from '@/lib/units';
 import type { IconName } from '../atoms/Icon.tsx';
 import { Bar } from './toolbars/ui/bars/drawToolParts.tsx';
+import { Button } from '../atoms/Button.tsx';
 
 /** Property bar label + icon for the selected object's type (Fabric 7 `type`, lower case). */
 const SELECTION_LABELS: Record<string, [string, IconName]> = {
@@ -115,16 +116,32 @@ const RadiusFields = memo(function RadiusFields() {
     );
 });
 
+/** One picture selected: crop it (a double-click does the same). */
+const CropButton = () => {
+    const start = useStore((s) => s.startImageCrop);
+    return (
+        <div className="flex items-center gap-2">
+            <GlowDivider />
+            <Button size="sm" variant="ghost" icon="crop" onClick={start}>
+                Crop
+            </Button>
+        </div>
+    );
+};
+
 export const ShapeToolsHeader = () => {
     const originId = useStore((s) => s.transform.id);
     const setOrigin = useStore((s) => s.setOrigin);
     // booleans, re-evaluated on every store change (selection changes always write the store)
     const active = useStore((s) => !!s.canvas?.getActiveObject());
     const type: string = useStore((s) => s.canvas?.getActiveObject()?.type ?? '');
+    const isTable = useStore((s) => !!s.tableInfo);
     const isRect = type === 'square' || type === 'rect';
 
     const [label, icon] = active
-        ? (SELECTION_LABELS[type.toLowerCase()] ?? ['Object', 'arrow-pointer'])
+        ? isTable
+            ? (['Table', 'table'] as const)
+            : (SELECTION_LABELS[type.toLowerCase()] ?? ['Object', 'arrow-pointer'])
         : (['Selection', 'arrow-pointer'] as const);
 
     return (
@@ -151,6 +168,7 @@ export const ShapeToolsHeader = () => {
                 </div>
 
                 {isRect && <RadiusFields />}
+                {type.toLowerCase() === 'image' && <CropButton />}
             </div>
         </Bar>
     );

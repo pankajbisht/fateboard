@@ -10,9 +10,20 @@ import {
     syncSelectionLock,
     ungroupable,
     ungroupInto,
+    rectOf,
+    unionRect,
     viewRect,
-    type Rect,
 } from '@/lib/canvas/arrange';
+import { trackConnectorCopies } from '@/lib/utils/connectorCopies';
+import { drawLockBadges } from '@/lib/canvas/lockBadges';
+import {
+    cloneToPage,
+    duplicatePart,
+    groupOf,
+    orderPart,
+    refitParts,
+    type Order,
+} from '@/lib/canvas/groupEdit';
 import type { FGroup, FObj, LayerCanvas } from './layers/types';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -153,31 +164,6 @@ const LABELS: Record<string, string> = {
 };
 const labelOf = (o: FObj) => LABELS[typeOf(o)] ?? 'Layer';
 
-/** Padlock badge drawn on the canvas (replaces the old text-object icon, which leaked into
- *  exports, undo history and the z-order). Called from the after:render listener. */
-function drawLockBadges(canvas: fabric.Canvas, ctx: CanvasRenderingContext2D) {
-    const vpt = canvas.viewportTransform;
-    canvas.getObjects().forEach((o: FObj) => {
-        if (!o._locked || o.visible === false || !o.aCoords) return;
-        const p = fabric.util.transformPoint(o.aCoords.tr, vpt);
-        const x = p.x - 14;
-        const y = p.y + 14;
-        ctx.save();
-        ctx.fillStyle = 'rgba(24,24,27,0.88)';
-        ctx.beginPath();
-        ctx.arc(x, y, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.fillStyle = '#fff';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x, y - 2, 3, Math.PI, 0);
-        ctx.stroke();
-        ctx.fillRect(x - 4, y - 1.5, 8, 6);
-        ctx.restore();
-    });
-}
-
 function buildLayers(canvas: fabric.Canvas): LayerItem[] {
     const counters = new Map<string, number>();
     const learn = (list: FObj[]) =>
@@ -284,14 +270,20 @@ const COPY_PROPS = [...new Set([...LAYER_PROPS, ...CUSTOM_PROPS])];
  * `linked` keeps them in the original's link. The copies end up selected.
  */
 async function copyInPlace(canvas: fabric.Canvas, linked: boolean): Promise<FObj[]> {
+    const inGroup = await duplicatePart(canvas, COPY_PROPS, (o) => freshMeta(o as FObj));
+    if (inGroup) return inGroup as FObj[];
     const sources = sortByStack(canvas, canvas.getActiveObjects()) as FObj[];
     if (!sources.length) return [];
     canvas.discardActiveObject(); // absolute coordinates for objects of a multi-selection
     const copies: FObj[] = [];
+    const clones = new Map<FObj, FObj>();
+    for (const src of sources) clones.set(src, await src.clone(COPY_PROPS));
+    const relink = trackConnectorCopies([...clones.values()]);
+    clones.forEach((copy) => freshMeta(copy));
+    relink(); // copied connectors join the copied shapes (BUG-294)
     // top-most first, so the indexes of the ones below do not move
     for (const src of [...sources].reverse()) {
-        const copy = await src.clone(COPY_PROPS);
-        freshMeta(copy);
+        const copy = clones.get(src)!;
         if (linked) {
             src[LINK_PROP] ??= newLinkId();
             copy[LINK_PROP] = src[LINK_PROP];
@@ -307,7 +299,9 @@ async function copyInPlace(canvas: fabric.Canvas, linked: boolean): Promise<FObj
 
 function placeClone(canvas: fabric.Canvas, clone: FObj, left: number, top: number) {
     canvas.discardActiveObject();
+    const relink = trackConnectorCopies([clone]);
     freshMeta(clone);
+    relink({ x: left - (clone.left ?? 0), y: top - (clone.top ?? 0) });
     clone.set({ left, top, evented: true });
     if (isSelection(clone)) {
         clone.canvas = canvas;
@@ -319,30 +313,18 @@ function placeClone(canvas: fabric.Canvas, clone: FObj, left: number, top: numbe
     canvas.setActiveObject(clone);
 }
 
-function rectOf(o: FObj): Rect {
-    o.setCoords();
-    const c = o.aCoords;
-    const xs = [c.tl.x, c.tr.x, c.bl.x, c.br.x];
-    const ys = [c.tl.y, c.tr.y, c.bl.y, c.br.y];
-    const l = Math.min(...xs);
-    const r = Math.max(...xs);
-    const t = Math.min(...ys);
-    const b = Math.max(...ys);
-    return { l, t, r, b, w: r - l, h: b - t };
-}
-
-const unionRect = (rs: Rect[]): Rect => {
-    const l = Math.min(...rs.map((r) => r.l));
-    const t = Math.min(...rs.map((r) => r.t));
-    const r = Math.max(...rs.map((r) => r.r));
-    const b = Math.max(...rs.map((r) => r.b));
-    return { l, t, r, b, w: r - l, h: b - t };
-};
-
 /* ───────────────────────────── slice ───────────────────────────── */
 
 export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) => {
     const cv = () => get().canvas as LayerCanvas | null;
+    /** A part picked inside a group moves in its group; true when that was the case. */
+    const partMoved = (order: Order) => {
+        const canvas = cv();
+        if (!canvas || !orderPart(canvas, order)) return false;
+        refresh(canvas);
+        commit();
+        return true;
+    };
     /** Calls your undo slice if it exists. Delete the body if undo already listens to canvas events. */
     const commit = () => get().saveState?.();
     const touch = (o: FObj) => {
@@ -543,14 +525,23 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
                     ? ([locate(canvas, id)].filter(Boolean) as Located[])
                     : canvas
                           .getActiveObjects()
-                          .map((o: FObj) => ({ obj: o, top: o, parent: null }));
+                          // a part picked inside a group is removed from that group
+                          .map((o: FObj) => ({
+                              obj: o,
+                              top: o,
+                              parent: groupOf(o) as FObj | null,
+                          }));
             // locked layers are protected from deletion
             const removable = targets.filter((t) => !t.obj._locked && !t.top._locked);
             if (!removable.length) return;
             canvas.discardActiveObject();
-            removable.forEach(({ obj, parent }) =>
-                parent ? (parent as FGroup).remove(obj) : canvas.remove(obj),
-            );
+            removable.forEach(({ obj, parent }) => {
+                if (!parent) return void canvas.remove(obj);
+                (parent as FGroup).remove(obj);
+                // an empty group is nothing to see or select
+                if ((parent as FGroup).isEmpty()) (groupOf(parent) ?? canvas).remove(parent);
+                else refitParts(parent as FGroup);
+            });
             refresh(canvas);
             commit();
         },
@@ -683,7 +674,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
         bringForward: () => {
             const canvas = cv();
-            if (!canvas) return;
+            if (!canvas || partMoved('forward')) return;
             const objs = sortByStack(canvas, canvas.getActiveObjects()).reverse(); // top first
             let limit = canvas.getObjects().length - 1;
             objs.forEach((o) => {
@@ -697,7 +688,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
         sendBackward: () => {
             const canvas = cv();
-            if (!canvas) return;
+            if (!canvas || partMoved('backward')) return;
             const objs = sortByStack(canvas, canvas.getActiveObjects()); // bottom first
             let limit = 0;
             objs.forEach((o) => {
@@ -711,7 +702,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
         bringToFront: () => {
             const canvas = cv();
-            if (!canvas) return;
+            if (!canvas || partMoved('front')) return;
             sortByStack(canvas, canvas.getActiveObjects()).forEach((o) =>
                 canvas.moveObjectTo(o, canvas.getObjects().length - 1),
             );
@@ -721,7 +712,7 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
 
         sendToBack: () => {
             const canvas = cv();
-            if (!canvas) return;
+            if (!canvas || partMoved('back')) return;
             sortByStack(canvas, canvas.getActiveObjects())
                 .reverse()
                 .forEach((o) => canvas.moveObjectTo(o, 0));
@@ -836,7 +827,8 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
             const src = cv()?.getActiveObject();
             if (!src) return;
             pasteCount = 0;
-            set({ clipboard: await src.clone(COPY_PROPS) }); // all saved custom data (text shapes...)
+            // all saved custom data (text shapes...); a part of a group is copied as it stands on the page
+            set({ clipboard: cloneToPage(src, await src.clone(COPY_PROPS)) as FObj });
         },
 
         cut: async () => {
@@ -945,7 +937,9 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
         alignObjects: (key, to) => {
             const canvas = cv();
             if (!canvas) return;
-            const targets: FObj[] = canvas.getActiveObjects().filter((o: FObj) => !o._locked);
+            const targets: FObj[] = canvas
+                .getActiveObjects()
+                .filter((o: FObj) => !o._locked && !groupOf(o)); // a part has its group's coordinates
             if (!targets.length) return;
             const distribute = key.startsWith('distribute');
             if (distribute && targets.length < 3) return;

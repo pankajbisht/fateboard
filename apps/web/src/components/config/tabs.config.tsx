@@ -6,7 +6,7 @@ const named = <K extends string>(load: () => Promise<Record<K, React.ComponentTy
 const ExportCanvas = lazy(() => import('../organisms/effects/ui/ExportCanvas'));
 const PdfExportSection = lazy(() => import('../organisms/effects/ui/PdfExportSection'));
 const Filters = lazy(() => import('../organisms/filter/ui/Filters'));
-const TemplateGallery = lazy(() => import('../organisms/effects/ui/TemplateGallery'));
+const TemplatesPanel = lazy(() => import('../organisms/effects/ui/TemplatesPanel'));
 const FontTemplatePanel = lazy(() => import('../organisms/fonts'));
 const PathEffects = named(() => import('../organisms/effects/ui/PathEffects'), 'PathEffects');
 const RepeatAlongPath = named(
@@ -20,6 +20,14 @@ const RepeatRadially = named(
 const SymmetryPanel = named(() => import('../organisms/SymmetryPanel'), 'SymmetryPanel');
 const AutomataPanel = named(() => import('../organisms/generators/AutomataPanel'), 'AutomataPanel');
 const FractalPanel = named(() => import('../organisms/generators/FractalPanel'), 'FractalPanel');
+const SharedStylesPanel = named(
+    () => import('../organisms/styles/SharedStylesPanel'),
+    'SharedStylesPanel',
+);
+const ComponentsPanel = named(
+    () => import('../organisms/components/ComponentsPanel'),
+    'ComponentsPanel',
+);
 const MacroPanel = named(() => import('../organisms/generators/MacroPanel'), 'MacroPanel');
 import { FillShadowPanel } from '../organisms/FillShadowPanel';
 import LayersTab from '../organisms/layer/LayersTab';
@@ -51,12 +59,26 @@ export const TABS_CONFIG = [
         content: () => <FillShadowPanel />,
     },
     {
+        id: 'styles',
+        label: 'Styles',
+        icon: 'droplets',
+        closable: false,
+        content: () => <SharedStylesPanel />,
+    },
+    {
+        id: 'components',
+        label: 'Components',
+        icon: 'component',
+        closable: false,
+        content: () => <ComponentsPanel />,
+    },
+    {
         id: 'templates',
         label: 'Templates',
         icon: 'templates',
         closable: false,
         fullSize: true,
-        content: () => <TemplateGallery />,
+        content: () => <TemplatesPanel />,
     },
     {
         id: 'fonttemplates',

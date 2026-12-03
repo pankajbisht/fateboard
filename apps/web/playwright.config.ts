@@ -44,8 +44,8 @@ export default defineConfig({
                           ...devices['Desktop Firefox'],
                           viewport: { width: 1440, height: 900 },
                       },
-                      // drives a pen through the Chrome DevTools Protocol, which Firefox lacks
-                      testIgnore: /pen-pressure\.spec\.ts/,
+                      // a pen through the Chrome DevTools Protocol, a filled system clipboard: Firefox lacks both
+                      testIgnore: /(pen-pressure|system-clipboard)\.spec\.ts/,
                   },
               ]
             : []),

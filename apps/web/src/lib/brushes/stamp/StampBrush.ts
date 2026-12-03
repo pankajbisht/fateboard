@@ -57,6 +57,8 @@ export class StampBrush extends BaseBrush {
     private pressure = 1;
     private orient: { a?: number; l?: number } = {};
     private layer: HTMLCanvasElement | null = null;
+    /** Size and transform `layer` was drawn with. */
+    private layerAt = '';
 
     constructor(canvas: Canvas, options: StampBrushOptions) {
         super(canvas);
@@ -90,6 +92,18 @@ export class StampBrush extends BaseBrush {
         // the top context's own transform (retina, and the deep zoom window on the design board) × viewport
         const m = sceneToDevice(top, this.canvas.viewportTransform);
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        // the board scrolled or zoomed under the stroke (its window moved): the dabs so far, at their new place
+        const at = [w, h, m.a, m.b, m.c, m.d, m.e, m.f].join();
+        if (this.layerAt !== at && this.points.length) {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            ctx.restore();
+            const { points, params, width, color, seed } = this;
+            const k = this.canvas.getRetinaScaling() * this.canvas.getZoom();
+            renderDabs(ctx, strokeDabs(points, params, width, color, seed), params, k);
+        }
+        this.layerAt = at;
         return ctx;
     }
 
@@ -183,9 +197,9 @@ export class StampBrush extends BaseBrush {
 
     /** Store a sample and paint its dabs into the layer; true when there were dabs. */
     private push(pt: StrokePoint): boolean {
+        const ctx = this.layerContext(); // before the new point: it may redraw the ones so far
         this.points.push(pt);
         const dabs = this.walker?.push(pt) ?? [];
-        const ctx = this.layerContext();
         if (!ctx || !dabs.length) return false;
         renderDabs(ctx, dabs, this.params, this.canvas.getRetinaScaling() * this.canvas.getZoom());
         return true;
@@ -195,6 +209,7 @@ export class StampBrush extends BaseBrush {
     _render(): void {
         const top = this.canvas.contextTop;
         if (!top || !this.layer) return;
+        this.layerContext();
         this.canvas.clearContext(top);
         top.save();
         top.setTransform(1, 0, 0, 1, 0, 0);

@@ -23,6 +23,7 @@ export function NodeToolbar() {
     const setSelectedSegments = useStore((s) => s.setSelectedSegments);
     const setPathClosed = useStore((s) => s.setPathClosed);
     const breakPathAtSelectedNode = useStore((s) => s.breakPathAtSelectedNode);
+    const joinSelectedNodes = useStore((s) => s.joinSelectedNodes);
     const moveSelectedNode = useStore((s) => s.moveSelectedNode);
     const exitNodeMode = useStore((s) => s.exitNodeMode);
     const cancelNodeMode = useStore((s) => s.cancelNodeMode);
@@ -111,13 +112,21 @@ export function NodeToolbar() {
                 disabled={none || !node.canBreak}
                 onClick={() => breakPathAtSelectedNode()}
             />
+            {node?.canJoin && (
+                <IconButton
+                    icon={<Icon name="link" />}
+                    aria-label="Join ends"
+                    title="Join the two selected ends into one path"
+                    onClick={() => joinSelectedNodes()}
+                />
+            )}
 
             <span className={FLOAT_SEP_CLASS} />
 
             <NumberField
                 label="X"
                 aria-label="Node X"
-                title="Node X (px)"
+                title="Node X (px); selected nodes move together"
                 value={node?.x ?? 0}
                 disabled={none}
                 stepper={false}

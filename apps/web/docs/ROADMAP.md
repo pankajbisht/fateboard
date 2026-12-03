@@ -111,7 +111,7 @@ Work: one export pipeline that uses page geometry; decide Share (Q6).
 **Done 2026-12-01:** Export > PDF (print): all pages or this one, 96 / 150 / 300 dpi, JPEG or lossless, bleed
 (TrimBox / BleedBox) and crop marks, written in-house (`lib/export/pdf.ts` multi-page, `lib/export/printPage.ts`,
 `PdfExportSection`); pages are shown one by one while it renders, then the open page returns. Raster pages
-(vector PDF would need the SVG export per page: later). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
+(vector PDF: done 2026-12-03, `lib/export/vectorPdf`). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
 
 ### F7. Brush quality (exists: 102 brushes in 17 categories, eraser, symmetry, paint tools; lightning `jag` 2026-11-17)
 
@@ -145,7 +145,7 @@ typed horizontally, `lib/text/verticalText.ts`), gradient tones (Screentones > G
 frames around the page (`PageFrame`), thin page edge, neutral grey pasteboard, guides on by default, tighter fit
 (16 px gap) + Fit width. **(3):** one entry per page format (A4 orientation bug), manga / comic (with bleed + safe
 area), webtoon, digital art and paper sizes; portrait pages open 1.3 × taller than the board. Next: BUG-242.
-**Next:** linked (threaded) text frames, baseline grid, spreads on the board, BUG-234 / BUG-235 / BUG-237. Adds store
+**Next:** linked (threaded) text frames, baseline grid, spreads on the board, BUG-235 / BUG-237. Adds store
 state; plan first.
 
 ### F11. Layer system _(owner request 2026-11-17, phase 4)_
@@ -214,3 +214,20 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (with unit + E2E test
 
 Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),
 browser extension, mobile apps, analytics (remote service), smudge / paint mixing (needs a raster layer type).
+
+## Feature gaps vs professional tools (owner, 2026-12-03: "pick one by one and fix, do it all")
+
+| #   | Gap | Status |
+| --- | --- | ------ |
+| 1   | Paste outside pictures, drop files on the board | ✅ |
+| 2   | Save a page as a template (My templates) | ✅ |
+| 3   | Saved macros | ✅ |
+| 4   | Arrange diagram, connector labels | ✅ |
+| 5   | Image crop | ✅ |
+| 6   | Copy / paste style, select similar, export the selection, WebP | ✅ |
+| 7   | Core editing: multi-node selection, ruler guides, equal-spacing snap, edit inside a group | ✅ |
+| 8   | Text: font upload, text on a path, find and replace, text styles (Styles tab) | ✅ |
+| 9   | Several fills / strokes, inner shadow, conic gradient, stroke gradient | ✅ |
+| 10  | Shared styles, components with overrides, auto layout | ✅ |
+| 11  | Vector PDF, PDF / PSD import (pdfjs-dist + ag-psd, owner yes 2026-12-03) | ✅ |
+| 12  | Sharing, live collaboration, SSO, roles, audit log (needs the backend: BACKEND.md; owner 2026-12-03: later) | ⬜ |

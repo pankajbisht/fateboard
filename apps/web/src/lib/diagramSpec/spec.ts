@@ -3,6 +3,8 @@
  * (Claude drawing into a board) and, later, in-app AI and template generation. Nodes are labelled shapes, edges are
  * connectors; nodes without a position are laid out (a tree / layered graph, or a grid). Pure: no Fabric, no store.
  */
+import { layerNodes } from './layers';
+
 export const NODE_SHAPES = [
     'box',
     'rounded',
@@ -113,7 +115,7 @@ export function parseDiagramSpec(raw: unknown): { spec: DiagramSpec; errors: str
 }
 
 /**
- * Positions for nodes without one: layers by the longest path from the roots (a flowchart / tree reads top-down
+ * Positions for nodes without one: layers (`layerNodes`) from the roots (a flowchart / tree reads top-down
  * or left-right), nodes of a layer side by side, everything centred on `center`. Nodes with x / y keep them.
  */
 export function layoutDiagram(
@@ -127,27 +129,12 @@ export function layoutDiagram(
     if (free.length === 0) return out;
 
     const freeIds = new Set(free.map((n) => n.id));
-    const layer = new Map<string, number>(free.map((n) => [n.id, 0]));
-    // longest-path layering (cycles are cut after |nodes| rounds)
-    for (let round = 0; round < free.length; round++) {
-        let moved = false;
-        for (const e of spec.edges) {
-            if (!freeIds.has(e.from) || !freeIds.has(e.to)) continue;
-            const want = (layer.get(e.from) ?? 0) + 1;
-            if (want > (layer.get(e.to) ?? 0) && want < free.length) {
-                layer.set(e.to, want);
-                moved = true;
-            }
-        }
-        if (!moved) break;
-    }
-    const layers: string[][] = [];
-    for (const n of free) (layers[layer.get(n.id) ?? 0] ??= []).push(n.id);
+    const layers = layerNodes([...freeIds], spec.edges);
     const size = new Map(spec.nodes.map((n) => [n.id, n]));
     const gapAlong = 80;
     const gapAcross = 50;
     const down = spec.direction === 'down';
-    const rows = layers.filter(Boolean);
+    const rows = layers;
     const depth = (row: string[]) =>
         Math.max(...row.map((id) => (down ? size.get(id)!.height : size.get(id)!.width)));
     const totalAlong = rows.reduce((t, row) => t + depth(row), 0) + gapAlong * (rows.length - 1);

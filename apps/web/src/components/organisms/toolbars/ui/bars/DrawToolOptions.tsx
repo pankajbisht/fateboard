@@ -9,6 +9,7 @@ import { CopySprayOptions } from './CopySprayOptions';
 import { LassoOptions } from './LassoOptions';
 import { GeometryOptions } from './GeometryOptions';
 import { BrushOptions } from './BrushOptions';
+import { CropOptions } from './CropOptions';
 
 /**
  * The property bar under the command bar (Illustrator's control bar): the active tool's options while Pen
@@ -19,6 +20,8 @@ import { BrushOptions } from './BrushOptions';
 export function ToolContextBar() {
     const tool = useStore((s) => s.activeTool);
     const brush = useStore((s) => s.brush);
+    const cropping = useStore((s) => s.croppingImage);
+    if (cropping) return <CropOptions />;
     if (tool === 'pen') return <PenOptions />;
     if (tool === 'pencil' || tool === 'laser') return <PencilOptions />; // Laser = Pencil › Mode › Laser
     if (tool === 'bucket') return <BucketOptions />;

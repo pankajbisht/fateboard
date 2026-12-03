@@ -7,7 +7,6 @@ type FCanvas = {
     getObjects: () => O[];
     getActiveObject: () => O;
     viewportTransform: number[];
-    getRetinaScaling: () => number;
     renderAll: () => void;
     getContext: () => CanvasRenderingContext2D;
 };
@@ -18,9 +17,9 @@ const pixelAt = (page: Page, x: number, y: number) =>
             const c = window.__fateboard!.state('canvas') as FCanvas;
             c.renderAll();
             const v = c.viewportTransform;
-            const r = c.getRetinaScaling();
-            const px = Math.round((sx * v[0] + v[4]) * r);
-            const py = Math.round((sy * v[3] + v[5]) * r);
+            const t = c.getContext().getTransform(); // the board window (BUG-234)
+            const px = Math.round((sx * v[0] + v[4]) * t.a + t.e);
+            const py = Math.round((sy * v[3] + v[5]) * t.d + t.f);
             return Array.from(c.getContext().getImageData(px, py, 1, 1).data).slice(0, 3);
         },
         [x, y],

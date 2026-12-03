@@ -119,7 +119,6 @@ describe('help examples', () => {
     it.each([
         ['PDF export', /\bpdf\b/i],
         ['an S key for Shapes', /`S`/],
-        ['a T key for Text', /`T`/],
         ['a C key for colors', /`C`/],
         ['the wrong Ungroup key', /mod\+shift\+G/i],
         ['Shift to keep proportions', /shift[^.]*(keep|maintain)[^.]*(proportion|aspect)/i],

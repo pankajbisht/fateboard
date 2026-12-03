@@ -29,6 +29,8 @@ export type ProjectDoc = {
     version: number;
     currentPageId: string | null;
     pages: unknown[];
+    /** Shared styles of the project (lib/sharedStyles); absent in older files. */
+    styles?: unknown[];
     savedAt?: string;
     exportedAt?: string;
 };

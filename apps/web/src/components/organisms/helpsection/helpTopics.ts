@@ -83,6 +83,8 @@ export const HELP_TOPICS: HelpTopic[] = [
                 items: [
                     '`mod+S` downloads the whole project (every page) as a .fateboard file',
                     '`mod+O` opens a .fateboard or .json board, or brings a PNG, JPEG, WebP or SVG onto the page',
+                    'It also opens a PDF (every page becomes a page with a picture to draw on, up to 50) and a Photoshop .psd (layers stay layers)',
+                    '`mod+V` pastes a picture copied outside (a screenshot, a picture from a web page); files can also be dropped on the board',
                     '`mod+N` starts a new board',
                 ],
             },
@@ -147,6 +149,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                     'On a shape: edit its nodes',
                     'On a text shape or sticky note: type inside it',
                     'On a text box: edit its text',
+                    'On a group: work on one of its parts. Move, recolor, duplicate or delete it, then press Escape or click outside',
                 ],
             },
             {
@@ -155,6 +158,8 @@ export const HELP_TOPICS: HelpTopic[] = [
                     '`Delete` or `Backspace` removes the selection',
                     '`mod+D` duplicates it on top of the original',
                     '`mod+C`, `mod+X` and `mod+V` copy, cut and paste',
+                    '`mod+alt+C` copies the look of an object (fill, stroke, effects, text settings) and `mod+alt+V` gives it to the selection',
+                    'Right-click > Select same fill, stroke or font picks every object like this one',
                 ],
             },
         ],
@@ -224,6 +229,8 @@ export const HELP_TOPICS: HelpTopic[] = [
                     '`alt` + click a node to switch between a sharp corner and a smooth curve',
                     '`alt` + drag a handle to bend one side only; `shift` keeps a drag straight or at 45°',
                     'Arrow keys nudge the selected node (`shift` = 10 px)',
+                    'Several nodes: `shift` + click, drag a box from an empty spot, or `mod+A`. They move, change type and are deleted together',
+                    'Select the ends of two open paths and press Join ends to make them one path',
                 ],
             },
             {
@@ -636,6 +643,8 @@ export const HELP_TOPICS: HelpTopic[] = [
                     'Attached connectors follow the shape when it moves',
                     'Select one to set its arrowheads (none, end or both), color, dashes and width',
                     'Drag the bend handle to curve it, double-click that handle to straighten it again',
+                    'Double-click a connector to write a label on it, or type one under Selected connector; it follows the line',
+                    'Arrange diagram lines up the shapes your connectors join, top to bottom or left to right',
                 ],
             },
             {
@@ -655,14 +664,18 @@ export const HELP_TOPICS: HelpTopic[] = [
         group: 'Tools',
         title: 'Text',
         icon: 'font',
-        summary: 'Headings, body text, and styling down to letter spacing and outlines.',
-        keywords: 'font typography label heading bold italic underline align highlight outline',
+        summary:
+            'Headings, body text, lists, tables, and styling down to letter spacing and outlines.',
+        keywords:
+            'font typography label heading bold italic underline align highlight outline list bullet numbered checklist todo table rows columns cells superscript subscript clear formatting',
         open: { panel: 'text', label: 'Open Text' },
         sections: [
             {
                 title: 'Add text',
                 items: [
-                    'Clicking Text in the left rail adds a text box to the page',
+                    'Pick Text in the left rail (or press `T`), then click the page where the text goes and type',
+                    'Drag instead of clicking to set the width of the text box',
+                    'With the Text tool, click a text that is already there to edit it',
                     'The panel also adds a ready-made heading, subheading or body text',
                     'Click outside the box to finish typing',
                 ],
@@ -675,6 +688,35 @@ export const HELP_TOPICS: HelpTopic[] = [
                     'The panel adds strikethrough, UPPERCASE, lowercase and Title Case',
                     'Letter spacing and line height',
                     'Color, highlight, outline, shadow and opacity',
+                    'Highlight characters while typing to make them superscript or subscript',
+                    'Clear formatting puts bold, italic, lines and highlight back to plain',
+                ],
+            },
+            {
+                title: 'Lists',
+                items: [
+                    'List in the panel makes a bulleted list, a numbered list or a checklist, also in sticky notes and table cells',
+                    'Or type `-`, `1.` or `[]` and a space at the start of a line',
+                    'Enter starts the next item; Enter on an empty item ends the list',
+                    'Tab moves an item one level in, `shift+Tab` one level out',
+                    'Click a checklist box to tick it',
+                ],
+            },
+            {
+                title: 'Tables',
+                items: [
+                    'Add a table in the panel, then set its rows, columns, header row and colors there',
+                    'Double-click a cell to type; Tab goes to the next cell and adds a row after the last one',
+                    'Click a cell of a selected table to choose it: insert or delete rows and columns around it, or style only that cell',
+                    'Drag the handles to resize the table: the text keeps its size and rows grow with it',
+                ],
+            },
+            {
+                title: 'Your fonts, paths, find and replace',
+                items: [
+                    'The + next to the font list adds your own font file (TTF, OTF, WOFF). It stays in this browser, so another computer shows a standard font',
+                    'Text on a path: select a text and a shape or drawn line together, then Put text on the path. Choose the side and where it starts, or make it straight again',
+                    'Find and replace changes the words on the open page, also inside shapes and tables; pages with more matches are listed below',
                 ],
             },
             {
@@ -741,7 +783,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                 title: 'Page setup (bottom of the panel)',
                 items: [
                     'Margins, columns, bleed and slug. Show guides (on by default) draws margins magenta, columns violet, the bleed red and the slug blue; guides are never exported',
-                    'The bleed and slug frames sit outside the page edge; art that runs past the edge is not shown there on the board, but it is exported with the bleed',
+                    'The bleed and slug frames sit outside the page edge, on the grey pasteboard. Shapes there stay visible and can be edited; an export has only the page, plus the bleed when you set one',
                     'Show crop marks draws the trim lines at the page corners. In Export, turn off Crop to content and turn on Crop marks to add the bleed, slug and marks to the file',
                     'Facing pages: book spreads, inside margins at the spine, page 1 on the right',
                     'Fit width (`mod+alt+0`, the footer button next to Fit) fills the board with the page width: handy for tall portrait pages',
@@ -794,6 +836,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                     'In the hands: a katana, sword, knife, bamboo staff, torch, bat, rifle or boxing gloves, in either hand. They follow the arms in every pose and from every side',
                     'Hands have real fingers and a thumb that bend with the hand shape; joints (shoulders, elbows, knees, ankles), chest or bust and hips show their shape from every side',
                     'Click a part of the character to select it, then change its colour on the right',
+                    'Describe your character (Cast tab, desktop app): write who you want and a local AI on your computer makes an editable character. It needs Ollama and its model (`ollama pull qwen3.5:4b`)',
                     'Surprise me makes a new random person; `mod+Z` undoes studio changes',
                     'Art style: 19 looks, from Cartoon, Anime, Webtoon, Manga B/W (black, white and screentone) and Realistic to Chibi, Noir, Cyberpunk, Watercolor, Flat vector, Pencil sketch, Stick figure and more. Only the look changes; switch back any time',
                 ],
@@ -1055,6 +1098,14 @@ export const HELP_TOPICS: HelpTopic[] = [
         open: { tab: 'templates', label: 'Open Templates' },
         sections: [
             {
+                title: 'My templates',
+                items: [
+                    'Save this page keeps the whole page (every object, layer and animation) in this browser',
+                    'Click a saved template to add it as a new page; the open page is never touched',
+                    'Rename and Remove are under each card; Remove offers Undo',
+                ],
+            },
+            {
                 title: 'Use a template',
                 items: [
                     'Search by name, or filter by category and size',
@@ -1086,6 +1137,68 @@ export const HELP_TOPICS: HelpTopic[] = [
             },
         ],
         related: ['text', 'templates'],
+    },
+    {
+        id: 'styles',
+        group: 'Organize',
+        title: 'Styles',
+        icon: 'droplets',
+        summary:
+            'Named colors and text styles of the project: change one and everything that uses it follows.',
+        keywords: 'shared style swatch brand color paragraph style heading body variable token',
+        open: { tab: 'styles', label: 'Open Styles' },
+        sections: [
+            {
+                title: 'Make and use a style',
+                items: [
+                    'Select an object or a text and press From selection',
+                    'Click the name of a style to use it on the selection; double-click to rename it',
+                    'Styles are saved with the project, also in the .fateboard file',
+                ],
+            },
+            {
+                title: 'Change it everywhere',
+                items: [
+                    'Click the swatch of a color and pick another one: objects on every page follow',
+                    'Or change one object and press Update from the selection',
+                    'An object you recolored by hand since keeps its own look',
+                    'Remove keeps the look of the objects, and offers Undo',
+                ],
+            },
+        ],
+        related: ['color', 'text'],
+    },
+    {
+        id: 'components',
+        group: 'Organize',
+        title: 'Components and auto layout',
+        icon: 'component',
+        summary:
+            'Reusable objects of the project: change one and its copies follow. Auto layout keeps parts evenly spaced.',
+        keywords:
+            'component instance symbol override reusable main copy button card auto layout stack row column gap padding',
+        open: { tab: 'components', label: 'Open Components' },
+        sections: [
+            {
+                title: 'Components',
+                items: [
+                    'Select an object or a group and press From selection, or right-click and choose Create component',
+                    'Click a component to add a copy of it to the page',
+                    'Texts, colors and pictures you change on a copy stay when the component changes',
+                    'Update component makes the component look like the selected copy; copies on all pages follow',
+                    'Reset copy takes your changes back; Detach makes it a plain object',
+                ],
+            },
+            {
+                title: 'Auto layout',
+                items: [
+                    'Select a group or several objects and switch Auto layout on: row or column, gap, alignment',
+                    'A longer text pushes the parts after it; Background adds a rectangle that always fits',
+                    'Double-click the group and drag a part past another one to change the order',
+                ],
+            },
+        ],
+        related: ['styles', 'arrange'],
     },
     {
         id: 'arrange',
@@ -1127,6 +1240,8 @@ export const HELP_TOPICS: HelpTopic[] = [
                     "`mod+'` shows the grid and `mod+;` turns snapping on or off",
                     'The arrow next to the grid button picks the grid style (graph, squares, dashed, dots, crosses, isometric, ruled) and its size; each mode remembers its own',
                     'Hold `alt` while dragging to ignore snapping for a moment',
+                    'With snapping on, objects also stop at equal gaps in a row or column, and at ruler guides',
+                    'Drag out of a ruler to place a guide, drag it to move it, drop it on the ruler to remove it. Pages > Ruler guides lists them with exact positions; they are never exported',
                 ],
             },
         ],
@@ -1415,6 +1530,14 @@ export const HELP_TOPICS: HelpTopic[] = [
                 ],
             },
             {
+                title: 'Crop',
+                items: [
+                    'Double-click an image, or select it and press Crop in its bar',
+                    'Drag an edge to crop, drag the picture to move it inside, or pick a shape such as 1:1 or 16:9',
+                    '`Enter` or Done keeps it, `Escape` or Cancel puts it back. Nothing is cut away: crop again any time',
+                ],
+            },
+            {
                 title: 'Filtering a shape',
                 text: 'Filters work on images. Convert shape to image turns a selected shape into one first.',
             },
@@ -1499,7 +1622,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             },
             {
                 title: 'Play',
-                text: 'Set Repeat and press Play macro: every step runs in order on the current selection. Steps that are not possible right now are skipped. Each step can be undone. Macros last for this session.',
+                text: 'Set Repeat and press Play macro: every step runs in order on the current selection. Steps that are not possible right now are skipped. Each step can be undone. Name the steps under My macros to keep them in this browser; Load brings them back.',
             },
         ],
         related: ['shortcuts'],
@@ -1589,7 +1712,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         title: 'Export',
         icon: 'file-export',
         summary: 'Images sized for wherever they are going.',
-        keywords: 'download png jpeg jpg svg json image save youtube instagram transparent',
+        keywords:
+            'download png jpeg jpg svg pdf print json image save youtube instagram transparent',
         open: { tab: 'export', label: 'Open Export' },
         demo: 'export',
         sections: [
@@ -1598,7 +1722,9 @@ export const HELP_TOPICS: HelpTopic[] = [
                 items: [
                     'PNG for crisp images and transparency',
                     'JPEG for smaller files, with a compression setting',
+                    'WebP for small files with transparency (a browser that cannot write it gives a PNG)',
                     'SVG stays sharp at any size',
+                    'PDF (print) has its own section: all pages or this one, with bleed and trim marks. Quality Vector keeps shapes and letters sharp; photos, shadows and other effects are pictures',
                     'JSON exports the canvas data',
                 ],
             },
@@ -1615,6 +1741,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                 items: [
                     'Background: transparent, white, black or green',
                     'Crop to content removes unused canvas space',
+                    'Only the selection leaves everything else out of the file',
                     'Preview before you download, and name the file',
                 ],
             },

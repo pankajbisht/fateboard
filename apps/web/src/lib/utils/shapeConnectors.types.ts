@@ -32,6 +32,8 @@ export interface ConnectorStylePatch {
     dashed?: boolean;
     stroke?: string;
     strokeWidth?: number;
+    /** words on the middle of the line; empty removes them (connectorLabels.ts) */
+    label?: string;
 }
 
 export interface ConnectorHooks {

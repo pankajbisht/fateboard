@@ -105,4 +105,31 @@ describe('EditorSidebar tool state', () => {
         expect(pressed('Brush')).toBe('false');
         expect(pressed('Draw')).toBe('false');
     });
+
+    it('Text: the panel stays open when a placed text hands over to Select, and closes for another tool', () => {
+        const textItems: SidebarItem[] = [
+            ...items,
+            {
+                id: 'text',
+                label: 'Text',
+                icon: 'font',
+                kind: 'panel',
+                activateTool: 'text',
+                panel: <p>text panel</p>,
+            },
+        ];
+        const onToolChange = vi.fn();
+        const ui = (tool: string) => (
+            <EditorSidebar items={textItems} activeTool={tool} onToolChange={onToolChange} />
+        );
+        const { rerender } = render(ui('select'));
+        fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+        expect(onToolChange).toHaveBeenLastCalledWith('text');
+        rerender(ui('text'));
+        rerender(ui('select')); // a text was placed
+        expect(pressed('Text')).toBe('true');
+        rerender(ui('node'));
+        expect(pressed('Text')).toBe('false');
+        expect(pressed('Node Tool')).toBe('true');
+    });
 });

@@ -163,15 +163,26 @@ describe('design board zoom (CanvasBoard owns geometry, ADR Q2)', () => {
 
     it('a portrait page opens a bit taller than the board, at its top; landscape at the fit', () => {
         const { h } = designSetup();
-        const scroller = { clientWidth: 1280, clientHeight: 758, scrollTop: 400 };
-        (h.get().canvas as Record<string, unknown>).wrapperEl = { closest: () => scroller };
+        const scrollBy = vi.fn();
+        const box = (left: number, top: number, width: number, height: number) => () =>
+            ({ left, top, width, height }) as DOMRect;
+        const scroller = {
+            clientWidth: 1280,
+            clientHeight: 758,
+            getBoundingClientRect: box(0, 50, 1280, 758),
+            scrollBy,
+        };
+        const canvas = h.get().canvas as Record<string, unknown>;
+        canvas.wrapperEl = { closest: () => scroller };
+        // as the board left it: the page centred, its top above the view
+        canvas.upperCanvasEl = { getBoundingClientRect: box(370, -50, 540, 958) };
         const frames: FrameRequestCallback[] = [];
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
         h.set({ selectedPreset: { width: 1080, height: 1920 }, zoom: 3 });
         h.get().applyPageSize();
         expect(h.get().zoom).toBe(1.3);
         frames.forEach((cb) => cb(0)); // after the board re-centred the new size
-        expect(scroller.scrollTop).toBe(0);
+        expect(scrollBy).toHaveBeenCalledWith(0, -116); // page top 16 px (the fit gap) under the view's top
         h.set({ selectedPreset: { width: 1920, height: 1080 } });
         h.get().applyPageSize();
         expect(h.get().zoom).toBe(1);

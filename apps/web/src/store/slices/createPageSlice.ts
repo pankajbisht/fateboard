@@ -1,7 +1,7 @@
 import * as fabric from 'fabric';
 import type { SliceCreator } from '../types';
 import { canvasClientRect, sceneToClient } from '@/lib/canvas/deepZoom';
-import { openZoom, pageFitScale } from '@/lib/canvas/pageFit';
+import { fitGap, openZoom, pageFitScale } from '@/lib/canvas/pageFit';
 import { normalizePageSetup } from '@/lib/document/pageSetup';
 import { pageFrameExtent } from '@/lib/document/printMarks';
 import { PAGE_SIZES } from '@lib/const/editor';
@@ -81,6 +81,9 @@ export interface PageSlice {
      */
     boardMode: 'design' | 'whiteboard' | null;
     setBoardMode: (mode: 'design' | 'whiteboard' | null) => void;
+    /** The saved board was read once since the app loaded: `selectedPreset` is the real page size (BUG-291). */
+    pageOpened: boolean;
+    markPageOpened: () => void;
     setZoom: (zoom: number, point?: { x: number; y: number }) => void;
     zoomIn: () => void;
     zoomOut: () => void;
@@ -135,6 +138,27 @@ const canvasFrame = (canvas: fabric.Canvas) => {
 const nextFrame = (fn: () => void) =>
     typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : fn();
 
+/**
+ * Design: scroll the board (pasteboard and all) to the page, after CanvasBoard drew the new zoom: its middle, or the
+ * top first when it is taller than the board (with its frames and the fit gap). `x`: sideways only.
+ */
+const showPage = (canvas: fabric.Canvas, extent: number, axis: 'x' | 'both' = 'both') =>
+    nextFrame(() => {
+        const el = boardScroller(canvas);
+        const page = canvasClientRect(canvas);
+        if (!el || !page || !(page.width > 0)) return;
+        const board = el.getBoundingClientRect();
+        const gap =
+            fitGap({ w: el.clientWidth, h: el.clientHeight }) +
+            (extent * page.width) / canvas.getWidth();
+        const dx = page.left + page.width / 2 - (board.left + el.clientWidth / 2);
+        const tall = page.height + 2 * gap > el.clientHeight + 1;
+        const dy = tall
+            ? page.top - gap - board.top
+            : page.top + page.height / 2 - (board.top + el.clientHeight / 2);
+        el.scrollBy(dx, axis === 'x' ? 0 : dy);
+    });
+
 export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     pageFormat: 'Freehand',
     orientation: 'landscape',
@@ -144,6 +168,8 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     scale: 1,
     boardMode: null,
     setBoardMode: (boardMode) => set({ boardMode }, false, 'page/boardMode'),
+    pageOpened: false,
+    markPageOpened: () => set({ pageOpened: true }, false, 'page/opened'),
     pageWidth: 0,
     pageHeight: 0,
 
@@ -291,6 +317,8 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     fitToScreen: () => {
         if (isDesignBoard(get() as never)) {
             set({ zoom: 1 }, false, 'page/fit');
+            const canvas = get().canvas;
+            if (canvas) showPage(canvas, frameExtentOf(get() as { pageSetup?: unknown }));
             return;
         }
         get().applyPageSize();
@@ -307,6 +335,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
         const page = { w: s.pageWidth, h: s.pageHeight };
         const fit = pageFitScale(view, page, extent, 'page');
         get().setZoom(pageFitScale(view, page, extent, 'width') / fit);
+        showPage(s.canvas!, extent, 'x');
     },
 
     // Design: CanvasBoard owns the canvas size and viewport (Q2, BUG-007); this only resets the
@@ -322,7 +351,8 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
             const el = boardScroller(canvas);
             const view = el ? { w: el.clientWidth, h: el.clientHeight } : { w: 0, h: 0 };
             const page = preset ? { w: preset.width, h: preset.height } : { w: 0, h: 0 };
-            const zoom = openZoom(view, page, frameExtentOf(get() as { pageSetup?: unknown }));
+            const extent = frameExtentOf(get() as { pageSetup?: unknown });
+            const zoom = openZoom(view, page, extent);
             set(
                 {
                     zoom,
@@ -331,11 +361,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
                 false,
                 'page/applySize',
             );
-            // after CanvasBoard re-sized the page and re-centred the scroll (its layout effect)
-            if (zoom > 1 && el && typeof requestAnimationFrame === 'function')
-                requestAnimationFrame(() => {
-                    el.scrollTop = 0;
-                });
+            showPage(canvas, extent);
             return;
         }
 

@@ -11,6 +11,7 @@
  *  crop       shapes below are trimmed to the top shape  style: each own (top shape dropped)
  */
 import * as fabric from 'fabric';
+import { stackOf } from '@/lib/paintStack';
 // paper.js loads on first use (≈120 KB gzip kept out of the startup bundle); types are global.
 
 /** The look a result keeps from its source shape. */
@@ -23,6 +24,7 @@ export function extractStyle(obj: fabric.FabricObject): Record<string, unknown> 
         strokeLineCap: obj.strokeLineCap,
         strokeLineJoin: obj.strokeLineJoin,
         opacity: obj.opacity,
+        paintStack: stackOf(obj),
     };
 }
 

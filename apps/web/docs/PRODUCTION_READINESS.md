@@ -55,8 +55,6 @@ Should fix soon (not blocking): **BUG-174** (ask the browser to keep saved board
 
 - **Share** is removed until there is a backend (decision Q6); Save Board (`.fateboard`) hands a board over.
 - **Phones / tablets**: the full editor with touch gestures (2026-11-14); tested in Chromium emulation, not on devices.
-- **Bleed / slug content**: the board draws the bleed / slug frames around the page, but art past the trim is only
-  visible in exports (decision Q2 kept, BUG-234).
 - **TypeScript `any`**: 246 remain (decision Q10); the lint ratchet stops new ones.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
 - **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.

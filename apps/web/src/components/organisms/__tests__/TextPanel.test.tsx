@@ -38,6 +38,30 @@ describe('TextPanel', () => {
         expect(canvas.getObjects().at(-1).fontSize).toBe(64);
     });
 
+    it('lists: the buttons show and change the kind; scripts wait for highlighted characters', () => {
+        render(<TextPanel />);
+        select();
+        const button = (name: string) => screen.getByRole('button', { name });
+        fireEvent.click(button('Numbered list'));
+        expect(tb.text).toBe('1. Hello world');
+        expect(button('Numbered list').getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(button('Checklist'));
+        expect(tb.text).toBe('☐ Hello world');
+        expect((button('Superscript') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('Add a table shows its rows and columns; changing them changes the table', () => {
+        render(<TextPanel />);
+        expect(screen.queryByLabelText('Rows')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Add a table' }));
+        const rows = screen.getByLabelText('Rows') as HTMLInputElement;
+        expect(rows.value).toBe('3');
+        fireEvent.focus(rows);
+        fireEvent.change(rows, { target: { value: '5' } });
+        fireEvent.keyDown(rows, { key: 'Enter' });
+        expect(canvas.getObjects().at(-1).tableData.rows).toHaveLength(5);
+    });
+
     it('hides the style controls until a text box is selected', () => {
         render(<TextPanel />);
         expect(screen.queryByLabelText('Font size')).toBeNull();

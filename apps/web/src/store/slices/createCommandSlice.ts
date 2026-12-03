@@ -12,6 +12,8 @@ export interface CommandEntry {
     enabled?: () => boolean;
     /** Also runs while typing on the canvas (Fabric's hidden textarea), e.g. ⌘B (BUG-096). */
     allowWhileTyping?: boolean;
+    /** The browser's own event runs it, not the keydown (Ctrl+V = `paste` event, `useBoardFiles`). */
+    browserEvent?: boolean;
     /** May return a promise (duplicate, paste, undo…): Macro playback waits for it. */
     handler: () => unknown;
     /** false = never part of a Macro (file new / open / save would replay downloads and dialogs). */

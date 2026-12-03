@@ -30,6 +30,7 @@ export interface UndoRedoSlice {
 /** Object events: the target, plus the app's helper flags the history ignores. */
 type HistoryEvent = {
     target?: fabric.FabricObject & { _isHelper?: boolean };
+    transform?: { action?: string };
 };
 
 type HistoryCanvas = Parameters<typeof serializeCanvas>[0] & {
@@ -49,8 +50,9 @@ type Peers = {
     clearToolbar?: () => void;
     rebuildLinks?: (canvas: HistoryCanvas) => void;
     persist?: () => void;
-    /** Layers: linked clones follow the object that changed (lib/linkedClones). */
+    /** Layers and Components: linked clones and auto layout follow the object that changed. */
     syncLinkedClones?: (sources?: unknown[]) => void;
+    syncAutoLayout?: (sources?: unknown[], dragged?: boolean) => void;
     /** Canvas: THE page size (BUG-007); part of every snapshot so undo restores it too. */
     selectedPreset?: { id: string; width: number; height: number } | null;
     setSelectedPreset?: (preset: never) => void;
@@ -77,10 +79,9 @@ type PageState = {
  * Every content change is recorded: the canvas slice calls `registerHistoryEvents` (object
  * added / removed / modified, text edits), store actions may also call `saveState()`.
  *
- * Per page (owner decision Q7): `undoStack` / `redoStack` always belong to the CURRENT page. When
- * `currentPageId` changes, the old page's stacks are parked in a closure map and the new page's
- * come back (a page seen for the first time starts with a fresh base snapshot once it has
- * loaded). Undo can therefore never load another page's content.
+ * Per page (owner decision Q7): `undoStack` / `redoStack` always belong to the CURRENT page. When `currentPageId`
+ * changes, the old page's stacks are parked in a closure map and the new page's come back (a page seen for the first
+ * time starts with a fresh base snapshot once it has loaded). Undo can therefore never load another page's content.
  */
 export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -90,6 +91,11 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
     const peers = () => get() as unknown as UndoRedoSlice & Peers;
     /** Embedded photos are kept once for every snapshot of every page (BUG-155). */
     const assets = createSnapshotAssets();
+
+    const followChange = (sources?: unknown[], dragged?: boolean) => {
+        peers().syncAutoLayout?.(sources, dragged);
+        peers().syncLinkedClones?.(sources);
+    };
 
     /** Canvas content + page size, as one string (equal strings = nothing changed). */
     const snapshot = (canvas: HistoryCanvas): string => {
@@ -325,11 +331,9 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
         saveState: (immediate = false) => {
             const { canvas, _isRestoring, _historyPaused, isPageSwitching } = peers();
             if (!canvas || _isRestoring || _historyPaused > 0) return;
-            // every recorded change: linked clones of the selection follow first, so the edit and
-            // its copies are ONE undo step
-            if (!isPageSwitching) peers().syncLinkedClones?.();
-            // a recorded change is a document change: autosave it too. Object events save the objects, but many
-            // changes fire none (opacity, a layer rename, page setup…) and were lost on reload (BUG-243).
+            // every recorded change: auto layout and linked clones follow first, so it is ONE undo step
+            if (!isPageSwitching) followChange();
+            // autosave too: many changes fire no object event (opacity, a layer rename…) and were lost (BUG-243).
             // `persist` is debounced and merges with the object-event saves; it holds itself during page loads.
             peers().persist?.();
             if (immediate) return commit();
@@ -361,17 +365,15 @@ export const createUndoRedoSlice: SliceCreator<UndoRedoSlice> = (set, get, store
             if (handlers) peers().unregisterHistoryEvents(canvas);
             const onChange = (e?: HistoryEvent) => {
                 const o = e?.target;
-                // ignore UI helpers (node anchors, connector lines, guides...)
-                if (!o || o.excludeFromExport || o._isHelper) return;
+                if (!o || o.excludeFromExport || o._isHelper) return; // UI helpers (node anchors, guides…)
                 get().saveState();
             };
-            // a modified object may not be the selection (node tool commit, programmatic changes):
-            // its linked clones follow it before the step is recorded
+            // a modified object may not be the selection (node tool commit): what follows it is in the step too
             const onModified = (e?: HistoryEvent) => {
                 const o = e?.target;
                 const { _isRestoring, isPageSwitching } = peers();
                 if (o && !o.excludeFromExport && !_isRestoring && !isPageSwitching)
-                    peers().syncLinkedClones?.([o]);
+                    followChange([o], e?.transform?.action === 'drag');
                 onChange(e);
             };
             handlers = {

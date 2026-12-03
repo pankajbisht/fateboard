@@ -100,6 +100,7 @@ const editorsidebarconfig = [
     },
     {
         id: 'text',
+        shortcut: 'T',
         label: 'Text',
         icon: 'font',
         kind: 'panel',

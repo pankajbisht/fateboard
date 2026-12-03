@@ -8,6 +8,7 @@
 import { BRAND } from '@/lib/theme';
 import { canvasPxPerCss, windowOf } from '@/lib/canvas/deepZoom';
 import { verticalLayout } from '@/lib/text/verticalText';
+import { applyChange, listKey, moveCaret } from '@/lib/text/textList';
 import * as fabric from 'fabric';
 
 import type { TextShapeGroup, TextShapeText } from './textShape.types';
@@ -19,6 +20,12 @@ export interface ShapeTextEditorOptions {
     fit: (group: TextShapeGroup) => void;
     /** editing finished */
     onEnd?: (changed: boolean, reselect: boolean) => void;
+    /** where the text's centre is (scene px); default: the group's centre */
+    center?: () => fabric.Point;
+    /** Tab (`back` = Shift + Tab) outside a list: a table goes to the next cell */
+    onTab?: (back: boolean) => void;
+    /** accessible name of the text field */
+    label?: string;
 }
 
 interface Active {
@@ -75,7 +82,7 @@ export function openShapeTextEditor(
     ta.value = startText;
     ta.rows = 1;
     ta.spellcheck = false;
-    ta.setAttribute('aria-label', 'Shape text');
+    ta.setAttribute('aria-label', opts.label ?? 'Shape text');
 
     Object.assign(ta.style, {
         position: 'absolute',
@@ -110,7 +117,10 @@ export function openShapeTextEditor(
         // scene units -> css px
         const s = (zoom * (group.scaleX || 1) * (text.scaleX || 1)) / k;
 
-        const center = fabric.util.transformPoint(group.getCenterPoint(), canvas.viewportTransform);
+        const center = fabric.util.transformPoint(
+            opts.center?.() ?? group.getCenterPoint(),
+            canvas.viewportTransform,
+        );
         const w = Math.max(text.width * s, 20);
 
         // mirror the current text style (the formatting bar changes it while editing)
@@ -184,6 +194,21 @@ export function openShapeTextEditor(
         if (e.key === 'Escape') {
             e.preventDefault();
             finish(true, true);
+            return;
+        }
+        const list = vertical.verticalText
+            ? null
+            : listKey(e, ta.value, ta.selectionStart, ta.selectionEnd);
+        if (list) {
+            e.preventDefault();
+            const move = (i: number) => list.caret ?? list.passes.reduce(moveCaret, i);
+            const [from, to] = [move(ta.selectionStart), move(ta.selectionEnd)];
+            ta.value = applyChange(ta.value, list);
+            ta.setSelectionRange(from, to);
+            onInput();
+        } else if (e.key === 'Tab' && opts.onTab) {
+            e.preventDefault();
+            opts.onTab(e.shiftKey);
         }
     };
 

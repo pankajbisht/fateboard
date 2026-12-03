@@ -1,10 +1,13 @@
 import type { SliceCreator } from '../types';
 import type { CommandEntry } from './createCommandSlice';
+import type { ToastOptions } from './createDialogSlice';
+import { readSavedMacros, withMacro, writeSavedMacros, type SavedMacro } from './macro/savedMacros';
 
 /**
  * Macros: a list of command ids (the same commands as keyboard shortcuts, `commandRegistry`) that can be
  * replayed on the current selection. Steps are recorded from `runCommand` while recording, or added by hand
- * from the Macro panel. Session only (not saved with the document).
+ * from the Macro panel. The steps being edited last for the session; `saveMacro` keeps them in this browser
+ * (`savedMacros`), not in the document.
  */
 export interface MacroSlice {
     macroSteps: string[];
@@ -19,6 +22,13 @@ export interface MacroSlice {
     clearMacro: () => void;
     /** runs every step `times` times, in order; resolves to the number of steps that ran */
     playMacro: (times?: number) => Promise<number>;
+    savedMacros: SavedMacro[];
+    /** Keeps the steps under this name (the same name replaces it); false when there is nothing to save. */
+    saveMacro: (name: string) => boolean;
+    /** Puts a saved macro's steps in the list, ready to play. */
+    loadMacro: (id: string) => boolean;
+    /** Removes it; a toast offers Undo. */
+    removeSavedMacro: (id: string) => boolean;
 }
 
 export const MACRO_MAX_TIMES = 50;
@@ -30,7 +40,46 @@ export const createMacroSlice: SliceCreator<MacroSlice> = (set, get) => {
             (c) => c.id === id && c.macro !== false,
         );
 
+    const toast = (o: ToastOptions) =>
+        (get() as unknown as { showToast?: (o: ToastOptions) => void }).showToast?.(o);
+    /** Storage first: the panel never lists a macro the browser did not keep. */
+    const keep = (list: SavedMacro[]) => {
+        if (!writeSavedMacros(list)) {
+            toast({ message: 'Could not save the macros. The browser storage may be full.' });
+            return false;
+        }
+        set({ savedMacros: list }, false, 'macro/saved');
+        return true;
+    };
+
     return {
+        savedMacros: readSavedMacros(),
+
+        saveMacro: (name) => {
+            const steps: string[] = get().macroSteps;
+            if (!name.trim() || !steps.length) return false;
+            return keep(withMacro(get().savedMacros, name, [...steps]));
+        },
+
+        loadMacro: (id) => {
+            const macro = get().savedMacros.find((m: SavedMacro) => m.id === id);
+            if (!macro || get().macroPlaying) return false;
+            set({ macroSteps: [...macro.steps], macroRecording: false }, false, 'macro/load');
+            return true;
+        },
+
+        removeSavedMacro: (id) => {
+            const before: SavedMacro[] = get().savedMacros;
+            const macro = before.find((m) => m.id === id);
+            if (!macro || !keep(before.filter((m) => m.id !== id))) return false;
+            toast({
+                message: `Removed the macro "${macro.name}"`,
+                actionLabel: 'Undo',
+                onAction: () => keep([macro, ...get().savedMacros.filter((m) => m.id !== id)]),
+            });
+            return true;
+        },
+
         macroSteps: [],
         macroRecording: false,
         macroPlaying: false,

@@ -11,7 +11,8 @@ const reportUnreadable = (file: File) => {
     });
 };
 
-export async function importSVG(canvas: fabric.Canvas, file: File) {
+/** `at`: the drawing's centre (a drop); else the middle of the view. */
+export async function importSVG(canvas: fabric.Canvas, file: File, at?: { x: number; y: number }) {
     if (!canvas || !file) return;
 
     try {
@@ -48,7 +49,7 @@ export async function importSVG(canvas: fabric.Canvas, file: File) {
         const svgObject = objects.length === 1 ? objects[0] : new fabric.Group(objects);
 
         // the middle of what is shown (page centre on a design page, view centre on a whiteboard)
-        const center = canvas.getVpCenter();
+        const center = at ?? canvas.getVpCenter();
 
         svgObject.set({
             left: center.x,

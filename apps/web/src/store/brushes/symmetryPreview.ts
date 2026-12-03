@@ -1,12 +1,13 @@
 /**
  * Live symmetry ghosts while drawing: every brush draws its stroke-in-progress on the top context through
  * `_render`; after it, the top context's pixels are blitted once per copy with the copy's matrix (in device
- * space: D · m · D⁻¹, D = retina · viewport), at reduced opacity. Works for every brush engine (Fabric brushes,
+ * space: D · m · D⁻¹, D = board window · viewport), at reduced opacity. Works for every brush engine (Fabric brushes,
  * stamp brushes) without knowing how they draw. Brushes that draw only the newest segment are switched to full
  * renders while ghosts are on. Fabric clears the top context when the stroke ends, so no ghost is ever left.
  * Cost: one scratch copy + one blit per ghost per move; ghosts are capped (PREVIEW_MAX).
  */
 import type * as fabric from 'fabric';
+import { baseTransform } from '@/lib/canvas/deepZoom';
 import { multiply, type Matrix } from '@/lib/canvas/symmetryMath';
 
 export const PREVIEW_MAX = 64;
@@ -46,9 +47,8 @@ export function drawGhosts(
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, scratch.width, scratch.height);
     sctx.drawImage(el, 0, 0);
-    const r = canvas.getRetinaScaling();
-    const v = canvas.viewportTransform;
-    const d: Matrix = [v[0] * r, v[1] * r, v[2] * r, v[3] * r, v[4] * r, v[5] * r];
+    // scene → device: the board's window (pasteboard, deep zoom) × viewport
+    const d = multiply(baseTransform(canvas), canvas.viewportTransform as Matrix);
     const dInv = invert(d);
     ctx.save();
     ctx.globalAlpha = 0.6;

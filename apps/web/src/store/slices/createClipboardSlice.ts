@@ -1,6 +1,7 @@
 import type { Canvas, FabricObject } from 'fabric';
 import { clipStorage } from '@/lib/storage';
 import { CUSTOM_PROPS } from '@/lib/serialization';
+import { markBoardCopy } from '@/lib/clipboard/systemClip';
 import {
     addClip,
     CLIP_DRAG_TYPE,
@@ -130,11 +131,13 @@ export const createClipboardSlice: SliceCreator<ClipboardSlice> = (set, get, sto
         const now = state.clipboard ?? null;
         if (now !== copied) {
             copied = now;
-            if (now && !ownWrite)
+            if (now && !ownWrite) {
+                void markBoardCopy(); // Ctrl+V then knows this copy is the newest
                 setTimeout(() => {
                     const clip = objectsClip(now, COPY_PROPS);
                     if (clip) void get().pushClip(clip);
                 }, 0);
+            }
         }
         const canvas = state.canvas ?? null;
         if (canvas === bound) return;

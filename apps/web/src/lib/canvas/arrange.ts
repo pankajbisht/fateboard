@@ -73,6 +73,27 @@ export interface Rect {
     h: number;
 }
 
+/** An object's box on the page, rotation included. */
+export function rectOf(o: fabric.FabricObject): Rect {
+    o.setCoords();
+    const c = o.aCoords;
+    const xs = [c.tl.x, c.tr.x, c.bl.x, c.br.x];
+    const ys = [c.tl.y, c.tr.y, c.bl.y, c.br.y];
+    const l = Math.min(...xs);
+    const r = Math.max(...xs);
+    const t = Math.min(...ys);
+    const b = Math.max(...ys);
+    return { l, t, r, b, w: r - l, h: b - t };
+}
+
+export const unionRect = (rs: Rect[]): Rect => {
+    const l = Math.min(...rs.map((r) => r.l));
+    const t = Math.min(...rs.map((r) => r.t));
+    const r = Math.max(...rs.map((r) => r.r));
+    const b = Math.max(...rs.map((r) => r.b));
+    return { l, t, r, b, w: r - l, h: b - t };
+};
+
 /**
  * Frame a single object aligns to: the part of the scene the canvas shows. Design: the viewport is the
  * identity and the canvas is the page, so this is the page. Whiteboard: the visible area, whatever the

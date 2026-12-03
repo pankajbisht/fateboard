@@ -151,6 +151,7 @@ import {
     Cloud,
     Sparkles,
     Leaf,
+    Component as ComponentIcon,
     Droplets,
     Waves,
     Wind,
@@ -170,6 +171,12 @@ import {
     ListChecks,
     CircleCheck,
     SquareCheck,
+    List,
+    ListOrdered,
+    Superscript,
+    Subscript,
+    RemoveFormatting,
+    Table,
 } from 'lucide-react';
 import {
     AlongPathIcon,
@@ -449,6 +456,7 @@ export const ICONS = {
     cloud: Cloud,
     sparkles: Sparkles,
     leaf: Leaf,
+    component: ComponentIcon,
     droplets: Droplets,
     waves: Waves,
     wind: Wind,
@@ -466,6 +474,13 @@ export const ICONS = {
     'circle-check': CircleCheck,
     'check-empty': Square,
     'check-done': SquareCheck,
+    // text: lists, scripts, tables (2026-12-02)
+    list: List,
+    'list-ordered': ListOrdered,
+    superscript: Superscript,
+    subscript: Subscript,
+    'remove-formatting': RemoveFormatting,
+    table: Table,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

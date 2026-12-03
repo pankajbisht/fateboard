@@ -8,6 +8,7 @@
  * starts a stroke or a selection. Moves are throttled to animation frames.
  */
 import type * as fabric from 'fabric';
+import { clientToScene as boardPoint } from '@/lib/canvas/deepZoom';
 import { boxTargets, snapAngle, snapPoint } from '@/lib/canvas/symmetryFrame';
 import type { Pt } from '@/lib/canvas/symmetryMath';
 import { screenScale } from '@/lib/canvas/screenScale';
@@ -24,15 +25,7 @@ export type PointerActions = {
 
 /** Scene point of a client point on the board. */
 export function clientToScene(canvas: fabric.Canvas, clientX: number, clientY: number): Pt {
-    const el = canvas.upperCanvasEl;
-    const rect = el.getBoundingClientRect();
-    const sx = (clientX - rect.left) * (canvas.getWidth() / (rect.width || 1));
-    const sy = (clientY - rect.top) * (canvas.getHeight() / (rect.height || 1));
-    const v = canvas.viewportTransform;
-    const det = v[0] * v[3] - v[1] * v[2] || 1;
-    const dx = sx - v[4];
-    const dy = sy - v[5];
-    return { x: (v[3] * dx - v[2] * dy) / det, y: (-v[1] * dx + v[0] * dy) / det };
+    return boardPoint(canvas, { x: clientX, y: clientY }) ?? { x: 0, y: 0 };
 }
 
 /** What is under `p` (scene), nearest first: knob, pins, centre. */

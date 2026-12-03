@@ -1,5 +1,6 @@
 import { BRAND } from '@/lib/theme';
 import * as fabric from 'fabric';
+import { isConic } from '@/lib/canvas/conicGradient';
 import { canvasKeysBlocked } from '@/lib/keyboard/modalOpen';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -455,10 +456,9 @@ export class MultiStopGradientTool {
             return false;
         }
 
-        if (object.type === 'activeselection' || object.type === 'image') {
+        // a conic fill has no handles here: dragging them would turn it linear
+        if (['activeselection', 'image'].includes(object.type) || isConic(object.fill))
             return false;
-        }
-
         return true;
     }
 

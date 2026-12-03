@@ -32,11 +32,11 @@ test('portrait page opens taller than the board (top first); frames, crop marks;
     await expect
         .poll(async () => Math.round((await pageRect(editor)).height))
         .toBeGreaterThan(v.h * 1.2);
-    const scrollTop = () =>
-        page.evaluate(
-            () => (document.querySelector('[data-board-scroll]') as HTMLElement).scrollTop,
-        );
-    await expect.poll(scrollTop).toBe(0);
+    // (the pasteboard is above it, so not scrollTop 0: the page's top edge is just under the board's)
+    const pageTop = async () =>
+        (await pageRect(editor)).top - (await page.locator('[data-board-scroll]').boundingBox())!.y;
+    await expect.poll(pageTop).toBeLessThan(40);
+    expect(await pageTop()).toBeGreaterThanOrEqual(8);
     // Fit to screen: the whole page, as tall as the board minus a 16 px gap (was 48 px)
     await page.getByRole('button', { name: 'Fit to screen' }).click();
     await expect

@@ -7,8 +7,10 @@ import {
     addConnectorSmart,
     applyConnectorStyle,
     installConnectorBehavior,
+    isConnector,
     type ConnectorHooks,
 } from '@/lib/utils/shapeConnectors';
+import { installConnectorLabels } from '@/lib/utils/connectorLabels';
 import type { TextShapeGroup, TextShapeParts, TextShapeText } from '@/lib/utils/textShape.types';
 import {
     openShapeTextEditor,
@@ -303,6 +305,7 @@ function installBehavior(canvas: fabric.Canvas, hooks: ConnectorHooks) {
     canvas.on('selection:updated', bakeDeselected);
 
     installConnectorBehavior(canvas, hooks);
+    installConnectorLabels(canvas, isConnector, () => hooks.onCommit?.());
     // fonts only: formatting goes through the app's one text float (FloatingTextToolbar)
     installShapeTextFonts(canvas, { getParts, fit: fitTextShape });
 }

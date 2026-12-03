@@ -20,6 +20,7 @@ export function SegmentedControl<T extends string>({
     onChange,
     size: sizeProp,
     block = true,
+    wrap = false,
     className,
     'aria-label': ariaLabel,
 }: {
@@ -29,6 +30,8 @@ export function SegmentedControl<T extends string>({
     onChange: (value: NoInfer<T>) => void;
     size?: ControlSize;
     block?: boolean;
+    /** Many options in a narrow column: they go on to a second row instead of being cut. */
+    wrap?: boolean;
     className?: string;
     'aria-label': string;
 }) {
@@ -63,7 +66,7 @@ export function SegmentedControl<T extends string>({
             className={clsx(
                 'inline-flex gap-0.5 rounded-md bg-surface-strong p-0.5',
                 block && 'flex w-full',
-                CONTROL_SIZE[size],
+                wrap ? 'flex-wrap text-xs' : CONTROL_SIZE[size],
                 className,
             )}
         >
@@ -85,8 +88,11 @@ export function SegmentedControl<T extends string>({
                         onClick={() => onChange(o.value)}
                         onKeyDown={(e) => move(e, i)}
                         className={clsx(
-                            'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded px-2 font-medium whitespace-nowrap transition-colors',
+                            // its label's width first, then a share of the room left: equal shares cut the long
+                            // labels ("Sys…") although the row had room (BUG-168)
+                            'inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 rounded px-2 font-medium whitespace-nowrap transition-colors',
                             'disabled:cursor-not-allowed disabled:opacity-40',
+                            wrap && 'py-1',
                             FOCUS_RING,
                             checked
                                 ? 'bg-surface text-ink shadow-sm'

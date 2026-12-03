@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '@store';
 import { textTargets } from '@/lib/textTargets';
+import type { ListKind } from '@/lib/text/textList';
+import { listKindOf, scriptOf, type TextScript } from '@/store/slices/text/textFormat';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -26,6 +28,10 @@ export type ActiveTextSnapshot = {
     textBackgroundColor: string;
     shadow: TextShadowSnapshot | null;
     opacity: number;
+    /** The kind of list it is (while typing: the selected lines). */
+    list: ListKind | null;
+    /** The highlighted characters are raised / lowered. */
+    script: TextScript | null;
 };
 
 /** Canvas events after which the selected text (or its look) may have changed. */
@@ -84,6 +90,8 @@ export function readActiveText(canvas: any): ActiveTextSnapshot | null {
         textBackgroundColor: asColor(ch.textBackgroundColor, ''),
         shadow,
         opacity: o.opacity ?? 1,
+        list: listKindOf(o),
+        script: scriptOf(o),
     };
 }
 

@@ -8,6 +8,7 @@ import { ErrorBoundary } from '@/components/organisms/ErrorBoundary';
 import { ToastHost } from '@/components/organisms/ToastHost';
 import { applyFabricChrome } from '@/lib/fabricChrome';
 import { installLayerBlur } from '@/lib/canvas/layerBlur';
+import { installPaintStack } from '@/lib/canvas/paintStackRender';
 import { installCrispCache } from '@/lib/canvas/crispCache';
 import '@/lib/fonts/textToolFonts';
 import { registerServiceWorker } from '@/lib/pwa/serviceWorker';
@@ -29,6 +30,7 @@ import {
  */
 installErrorLog(); // local error log, first: Settings > App and storage downloads it
 applyFabricChrome(); // selection handles readable in light and dark mode
+installPaintStack(); // extra fills / strokes, inner shadow, conic and stroke gradients
 installLayerBlur(); // objects' `layerBlur` renders and exports (before any canvas draws)
 installCrispCache(); // zoomed-in objects draw as vectors instead of a stretched cache (BUG-221)
 

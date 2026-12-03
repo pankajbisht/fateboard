@@ -11,7 +11,7 @@ import { PanelSection } from '@/components/molecules/PanelSection';
 import { SegmentedControl } from '@/components/molecules/SegmentedControl';
 
 type Scope = 'all' | 'current';
-type Quality = 'high' | 'small' | 'lossless';
+type Quality = 'vector' | 'high' | 'small' | 'lossless';
 
 const DPI_OPTIONS = [
     { value: 96, label: 'Screen (96 dpi)' },
@@ -19,11 +19,13 @@ const DPI_OPTIONS = [
     { value: 300, label: 'Print (300 dpi)' },
 ];
 const QUALITY_OPTIONS: { value: Quality; label: string }[] = [
+    { value: 'vector', label: 'Vector (sharp at any size)' },
     { value: 'high', label: 'High (JPEG)' },
     { value: 'small', label: 'Smaller file (JPEG)' },
     { value: 'lossless', label: 'Lossless (bigger, crisp line art)' },
 ];
 const QUALITY: Record<Quality, number | 'lossless'> = {
+    vector: 0.92, // the pictures in it
     high: 0.92,
     small: 0.8,
     lossless: 'lossless',
@@ -62,11 +64,8 @@ export function PdfExportSection() {
         setError(null);
         setProgress(0);
         try {
-            const [{ printCurrentPage }, { pdfFromPages }] = await Promise.all([
-                import('@/lib/export/printPage'),
-                import('@/lib/export/pdf'),
-            ]);
-            const pages = [];
+            const { createPdfExport } = await import('@/lib/export/pdfExport');
+            const pdf = createPdfExport(quality === 'vector');
             for (const [i, id] of ids.entries()) {
                 if (useStore.getState().currentPageId !== id)
                     await useStore.getState().switchPage(id);
@@ -74,23 +73,20 @@ export function PdfExportSection() {
                 const canvas = useStore.getState().canvas;
                 if (!canvas) throw new Error('The board closed while exporting.');
                 canvas.discardActiveObject();
-                pages.push(
-                    await printCurrentPage(canvas, {
-                        dpi,
-                        bleed,
-                        cropMarks: marks,
-                        quality: QUALITY[quality],
-                    }),
+                await pdf.add(
+                    canvas,
+                    { dpi, bleed, cropMarks: marks, quality: QUALITY[quality] },
+                    useStore.getState().pageUnderlay(),
                 );
                 setProgress((i + 1) / ids.length);
             }
             const file = `${name.trim() || 'fateboard'}.pdf`;
-            const bytes = await pdfFromPages(pages, name.trim() || 'fateboard');
+            const bytes = await pdf.finish(name.trim() || 'fateboard');
             downloadBlob(
                 new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
                 file,
             );
-            useStore.getState().showToast?.({ message: `Saved ${file} (${pages.length} pages)` });
+            useStore.getState().showToast?.({ message: `Saved ${file} (${ids.length} pages)` });
         } catch (err) {
             console.error('[export] PDF failed', err);
             setError(err instanceof Error ? err.message : 'The PDF could not be made.');
@@ -141,6 +137,12 @@ export function PdfExportSection() {
                                 options={QUALITY_OPTIONS}
                             />
                         </Field>
+                        {quality === 'vector' && (
+                            <p className="text-caption text-ink-muted">
+                                Shapes and letters stay sharp, text can be searched. Photos, shadows
+                                and other effects are pictures at the resolution above.
+                            </p>
+                        )}
                         <LabeledToggle
                             label="Include bleed"
                             hint="Art past the trim, from Pages > Page setup (the PDF keeps the trim box)"

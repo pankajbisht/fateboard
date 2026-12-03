@@ -1,5 +1,7 @@
 import type { Canvas, FabricObject } from 'fabric';
-import { ActiveSelection } from 'fabric';
+import { ActiveSelection, Point } from 'fabric';
+import { arrangeNodes, type Direction } from '@/lib/diagramSpec/arrange';
+import { isConnector, updateConnector, type PortName } from '@/lib/utils/shapeConnectors';
 import { CATALOG_SHAPE, layoutDiagram, parseDiagramSpec } from '@/lib/diagramSpec/spec';
 import type { SliceCreator } from '../types';
 
@@ -10,6 +12,11 @@ import type { SliceCreator } from '../types';
  */
 export interface DiagramSlice {
     addDiagram: (spec: unknown) => Promise<{ nodes: number; edges: number; errors: string[] }>;
+    /**
+     * Lays out the shapes that connectors join (the selected ones when two or more are, else all), one undo step.
+     * Locked shapes stay. False when no connector joins two shapes.
+     */
+    arrangeDiagram: (direction: Direction) => boolean;
     boardSummary: () => { page: string; width: number; height: number; objects: BoardItem[] };
 }
 export interface BoardItem {
@@ -25,6 +32,7 @@ type Shape = FabricObject & {
     __text?: { set: (o: object) => void; text?: string };
     isTextShape?: boolean;
     text?: string;
+    shapeId?: string;
 };
 type Peers = DiagramSlice & {
     canvas?: Canvas | null;
@@ -36,6 +44,13 @@ type Peers = DiagramSlice & {
     pauseHistory?: () => void;
     resumeHistory?: () => void;
     saveState?: (immediate?: boolean) => void;
+    persist?: () => void;
+};
+
+/** Sides an arrow leaves and enters by; one that leads back goes round the side, clear of the others. */
+const PORTS: Record<Direction, { on: [PortName, PortName]; back: [PortName, PortName] }> = {
+    down: { on: ['bottom', 'top'], back: ['right', 'right'] },
+    right: { on: ['right', 'left'], back: ['bottom', 'bottom'] },
 };
 
 const EDGE_MODE = { straight: 'simple', elbow: 'elbow', curved: 'smooth' } as const;
@@ -86,6 +101,59 @@ export const createDiagramSlice: SliceCreator<DiagramSlice> = (_set, get) => {
                 p.resumeHistory?.();
                 p.saveState?.(true); // the whole diagram is one undo step
             }
+        },
+
+        arrangeDiagram: (direction) => {
+            const p = peers();
+            const canvas = p.canvas;
+            if (!canvas) return false;
+            const all = canvas.getObjects();
+            const shapes = new Map(
+                (all as Shape[]).flatMap((o) =>
+                    o.shapeId && !isConnector(o) ? [[o.shapeId, o] as const] : [],
+                ),
+            );
+            const picked = (canvas.getActiveObjects() as Shape[]).flatMap((o) =>
+                o.shapeId && shapes.has(o.shapeId) ? [o.shapeId] : [],
+            );
+            const inScope = picked.length > 1 ? new Set(picked) : new Set(shapes.keys());
+            const joins = all.filter(isConnector).flatMap((conn) => {
+                const { from, to } = conn.connectorData ?? {};
+                return from && to && inScope.has(from.id) && inScope.has(to.id)
+                    ? [{ conn, from, to }]
+                    : [];
+            });
+            if (!joins.length) return false;
+
+            p.saveState?.(true); // an edit still waiting is its own undo step
+            canvas.discardActiveObject(); // positions inside a multi-selection are relative to it
+            const nodes = [...inScope].map((id) => {
+                const b = shapes.get(id)!.getBoundingRect();
+                const { width, height } = b;
+                return { id, width, height, x: b.left + width / 2, y: b.top + height / 2 };
+            });
+            const at = arrangeNodes(
+                nodes,
+                joins.map((j) => ({ from: j.from.id, to: j.to.id })),
+                direction,
+            );
+            for (const [id, pos] of at) {
+                const shape = shapes.get(id)!;
+                if (shape.lockMovementX || shape.lockMovementY) continue;
+                shape.setPositionByOrigin(new Point(pos.x, pos.y), 'center', 'center');
+                shape.setCoords();
+            }
+            const axis = direction === 'down' ? 'y' : 'x';
+            for (const { conn, from, to } of joins) {
+                const back = at.get(to.id)![axis] <= at.get(from.id)![axis];
+                [from.port, to.port] = PORTS[direction][back ? 'back' : 'on'];
+                if (conn.connectorData) conn.connectorData.bend = null;
+                updateConnector(conn);
+            }
+            canvas.requestRenderAll();
+            p.persist?.();
+            p.saveState?.(true);
+            return true;
         },
 
         boardSummary: () => {

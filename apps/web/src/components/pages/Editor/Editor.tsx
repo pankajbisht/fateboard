@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useStore } from '@store';
 import { useBoardMode } from '@hooks/useBoardMode';
 import { usePreventPageZoom } from '@hooks/useTouchGestures';
+import { useBoardFiles } from '@hooks/board/useBoardFiles';
 import { Header } from '@/components/organisms/header/index.ts';
 import EditorTemplate from '@/components/templates/Editor.template.tsx';
 import { DockRoot } from '@/components/organisms/DockRoot.tsx';
@@ -41,10 +42,10 @@ export type EditorPageProps = {
 export default function EditorPage({ onToolChange }: EditorPageProps = {}) {
     const canvas = useStore((state) => state.canvas);
     usePreventPageZoom(); // a pinch zooms the board (useTouchGestures), never the page
+    useBoardFiles(); // Ctrl+V of an outside picture, files dropped on the editor
     const distractionFree = useStore((state) => state.distractionFree);
     const activeTool = useStore((state) => state.activeTool);
     const setActiveTool = useStore((state) => state.setActiveTool);
-    const addText = useStore((state) => state.addText);
     const characterStudioOpen = useStore((state) => state.characterStudioOpen);
 
     // The store is the single source of truth for the canvas size
@@ -98,28 +99,22 @@ export default function EditorPage({ onToolChange }: EditorPageProps = {}) {
         setActiveTool(activeTool);
     }, [canvas, activeTool, setActiveTool]);
 
-    // /draw?panel=brush (or the old ?panel=draw) arrives ready to draw. Text is left out on purpose: clicking Text adds a text
-    // box, and following a link must not change the document.
+    // /draw?panel=brush (or the old ?panel=draw) arrives ready to draw, ?panel=text ready to click and type.
     useEffect(() => {
-        if (!canvas || linkedPanel !== 'brush' || linkedDrawDone.current) return;
+        if (!canvas || linkedDrawDone.current) return;
+        if (linkedPanel !== 'brush' && linkedPanel !== 'text') return;
         linkedDrawDone.current = true;
-        setActiveTool('draw');
+        setActiveTool(linkedPanel === 'text' ? 'text' : 'draw');
     }, [canvas, linkedPanel, setActiveTool]);
 
     // The brush slice owns canvas.freeDrawingBrush and re-applies it on every setting change (BUG-021).
 
     const handleToolChange = useCallback(
         (tool: EditorTool) => {
-            // 'text' is a sidebar action, not a canvas pointer mode: keep the select tool active.
-            setActiveTool(tool === 'text' ? 'select' : tool);
+            setActiveTool(tool);
             onToolChange?.(tool);
-
-            // Text creation stays tied to the toolbar click, not to a canvas mouse-down listener.
-            if (tool === 'text') {
-                addText({});
-            }
         },
-        [setActiveTool, addText, onToolChange],
+        [setActiveTool, onToolChange],
     );
 
     return (

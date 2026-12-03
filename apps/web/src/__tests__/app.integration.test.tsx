@@ -60,6 +60,10 @@ vi.mock('fabric', () => {
             return '';
         }
     }
+    // … and so do the extra paints (installPaintStack)
+    class Gradient {}
+    class FabricText extends FabricObject {}
+    class Line extends FabricObject {}
     class BaseBrush {}
 
     return {
@@ -73,6 +77,9 @@ vi.mock('fabric', () => {
         Pattern,
         EraserBrush,
         FabricObject,
+        FabricText,
+        Gradient,
+        Line,
         BaseBrush,
         classRegistry: { setClass() {} },
         fabric: { Canvas },
@@ -80,6 +87,7 @@ vi.mock('fabric', () => {
 });
 
 import App from '@/App';
+import { loadRootLayout } from '@/app/routes/appRoutes';
 
 describe('App integration (single test)', () => {
     it('renders marketing site and navigates to editor when CTA clicked', async () => {
@@ -90,6 +98,9 @@ describe('App integration (single test)', () => {
         expect(await screen.findByText(/Draw the Fate/i)).toBeInTheDocument();
         // BUG-132: the hero says what the product is, in words people search for
         expect(screen.getByText(/free online whiteboard/i)).toBeInTheDocument();
+
+        // the click loads the store chunk: cold, that alone can take the second findBy waits (BUG-296)
+        await loadRootLayout();
 
         // Click the primary CTA to navigate to /draw
         const cta = screen.getByRole('button', { name: /Start Now/i });
