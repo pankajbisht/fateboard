@@ -75,11 +75,10 @@ jobs:
             - uses: ./.github/actions/setup-node-deps
               with:
                   filter: fateboard...
-            - name: Build web app (analytics off)
+            - name: Build web app
               working-directory: apps/web
               run: pnpm run build
               env:
-                  VITE_GA_ID: ''
                   VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
             - name: Upload web build
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

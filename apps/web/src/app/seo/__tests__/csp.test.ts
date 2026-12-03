@@ -27,7 +27,7 @@ describe('inlineScripts', () => {
 });
 
 describe('buildCsp', () => {
-    const csp = buildCsp({ scriptHashes: ["'sha256-abc='"], analytics: false });
+    const csp = buildCsp({ scriptHashes: ["'sha256-abc='"] });
 
     it('locks scripts to the site and hashed inline scripts', () => {
         expect(directive(csp, 'script-src')).toBe("script-src 'self' 'sha256-abc='");
@@ -55,17 +55,15 @@ describe('buildCsp', () => {
         expect(csp).not.toMatch(/frame-ancestors|report-uri|sandbox/);
     });
 
-    it('adds the Google Analytics hosts only when analytics is built in', () => {
-        expect(csp).not.toMatch(/googletagmanager|google-analytics/);
-        const ga = buildCsp({ scriptHashes: [], analytics: true });
-        expect(directive(ga, 'script-src')).toContain('https://*.googletagmanager.com');
-        expect(directive(ga, 'connect-src')).toContain('https://*.google-analytics.com');
-        expect(directive(ga, 'img-src')).toContain('https://*.google-analytics.com');
+    it('never allows remote analytics (Google Analytics removed 2026-12-03, BUG-290)', () => {
+        expect(csp).not.toMatch(
+            /googletagmanager|google-analytics|analytics\.google|www\.google\.com/,
+        );
     });
 });
 
 describe('injectCsp', () => {
-    const html = injectCsp(indexHtml, { analytics: false, hash: sha256 });
+    const html = injectCsp(indexHtml, { hash: sha256 });
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const meta = doc.head.querySelector('meta[http-equiv="Content-Security-Policy"]');
 
@@ -88,7 +86,7 @@ describe('injectCsp', () => {
     });
 
     it('is idempotent (a second pass replaces, never duplicates)', () => {
-        const twice = injectCsp(html, { analytics: false, hash: sha256 });
+        const twice = injectCsp(html, { hash: sha256 });
         expect(twice.match(/Content-Security-Policy/g)).toHaveLength(1);
     });
 });

@@ -23,16 +23,16 @@ root; Electron downloads its binary on the first run. pnpm denies install script
 
 From the repo root, Turborepo builds the web app first (its cache skips it when unchanged):
 
-| Task                      | Command (repo root)                                                         |
-| ------------------------- | --------------------------------------------------------------------------- |
-| Run the app               | `VITE_GA_ID= pnpm desktop` (web build → `web:copy` → `start`)               |
-| Package (unsigned folder) | `VITE_GA_ID= pnpm package:desktop` (web build → `web:copy` → `package:dir`) |
+| Task                      | Command (repo root)                                             |
+| ------------------------- | --------------------------------------------------------------- |
+| Run the app               | `pnpm desktop` (web build → `web:copy` → `start`)               |
+| Package (unsigned folder) | `pnpm package:desktop` (web build → `web:copy` → `package:dir`) |
 
 Step by step, in `apps/desktop`:
 
 | Task                    | Command                                                                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build the web app first | in `apps/web`: `VITE_GA_ID= pnpm run build` (analytics off for desktop)                                                                     |
+| Build the web app first | in `apps/web`: `pnpm run build`                                                                                                             |
 | Copy the web build      | `pnpm run web:copy` (or `FATEBOARD_WEB_DIST=/path/to/dist pnpm run web:copy`)                                                               |
 | Run the app             | `pnpm start` (bundles `src/main` with esbuild, then starts Electron)                                                                        |
 | All checks              | `pnpm run check` = `lint` + `type-check` + `format:check` + `test:coverage` (thresholds in `vitest.config.ts`)                              |

@@ -26,9 +26,7 @@ RUN pnpm install --offline --frozen-lockfile --ignore-scripts --filter "fateboar
 
 # Public build-time config (see apps/web/.env.example); VITE_SITE_URL is required, the build fails without it
 ARG VITE_SITE_URL
-ARG VITE_GA_ID=
-ENV VITE_SITE_URL=${VITE_SITE_URL} \
-    VITE_GA_ID=${VITE_GA_ID}
+ENV VITE_SITE_URL=${VITE_SITE_URL}
 RUN pnpm --filter fateboard run build
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine AS serve

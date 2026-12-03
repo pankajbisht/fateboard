@@ -5,7 +5,8 @@
  *
  * What the app loads, and so what the policy allows (docs/ARCHITECTURE.md "Security"):
  * - scripts: our own chunks + the one inline `html.js` script in index.html, by sha256 hash. No
- *   'unsafe-inline' / 'unsafe-eval' (the built JS has no eval / new Function). gtag only when built in.
+ *   'unsafe-inline' / 'unsafe-eval' (the built JS has no eval / new Function). No remote scripts: Google
+ *   Analytics was removed (2026-12-03, BUG-290; `noRemoteAnalytics.test.ts`).
  * - styles: our CSS, Google Fonts CSS (static link + runtime font loader) and inline styles
  *   ('unsafe-inline': React / Fabric style attributes and the landing's <style> element need it).
  * - images / media: same origin + data: / blob: (opened files, exports, video preview). Remote images in
@@ -19,31 +20,18 @@
 export interface CspOptions {
     /** `'sha256-…'` sources for the inline scripts (computed by the caller). */
     scriptHashes: string[];
-    /** Google Analytics built in (production build with VITE_GA_ID). */
-    analytics: boolean;
 }
 
-const GA = {
-    script: ['https://*.googletagmanager.com'],
-    img: ['https://*.google-analytics.com', 'https://*.googletagmanager.com'],
-    connect: [
-        'https://*.google-analytics.com',
-        'https://*.analytics.google.com',
-        'https://*.googletagmanager.com',
-    ],
-};
-
-export function buildCsp({ scriptHashes, analytics }: CspOptions): string {
-    const ga = (list: string[]) => (analytics ? list : []);
+export function buildCsp({ scriptHashes }: CspOptions): string {
     const directives: [string, string[]][] = [
         ['default-src', ["'self'"]],
-        ['script-src', ["'self'", ...scriptHashes, ...ga(GA.script)]],
+        ['script-src', ["'self'", ...scriptHashes]],
         // fonts are self-hosted (lib/fonts); Vite may inline a tiny font file as a data: URL
         ['style-src', ["'self'", "'unsafe-inline'"]],
         ['font-src', ["'self'", 'data:']],
-        ['img-src', ["'self'", 'data:', 'blob:', ...ga(GA.img)]],
+        ['img-src', ["'self'", 'data:', 'blob:']],
         ['media-src', ["'self'", 'blob:']],
-        ['connect-src', ["'self'", ...ga(GA.connect)]],
+        ['connect-src', ["'self'"]],
         ['manifest-src', ["'self'"]],
         ['object-src', ["'none'"]],
         ['base-uri', ["'self'"]],
@@ -72,12 +60,9 @@ const META_RE = /\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i;
  * Write (or replace) the CSP meta right after `<meta charset>`, before any script or stylesheet,
  * allowing exactly the inline scripts in `html`. `hash` returns a `'sha256-…'` source for a script.
  */
-export function injectCsp(
-    html: string,
-    { analytics, hash }: { analytics: boolean; hash: (script: string) => string },
-): string {
+export function injectCsp(html: string, { hash }: { hash: (script: string) => string }): string {
     const clean = html.replace(META_RE, '');
-    const csp = buildCsp({ scriptHashes: inlineScripts(clean).map(hash), analytics });
+    const csp = buildCsp({ scriptHashes: inlineScripts(clean).map(hash) });
     const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}" />`;
     const charset = /<meta charset="[^"]*"\s*\/?>/i.exec(clean);
     if (!charset) throw new Error('[csp] index.html has no <meta charset>: cannot place the CSP');

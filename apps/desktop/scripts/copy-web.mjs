@@ -1,5 +1,5 @@
 // Copies the web app's BUILD OUTPUT (never its source) into renderer/, and its icon into build/.
-// Build the web app first, in apps/web:  VITE_GA_ID= npm run build   (analytics off for desktop).
+// Build the web app first, in apps/web:  pnpm run build
 // Another folder can be passed with FATEBOARD_WEB_DIST (CI uses the downloaded web artifact).
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';

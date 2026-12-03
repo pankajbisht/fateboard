@@ -92,7 +92,7 @@ function prerenderRoutes(siteUrl: string | null): Plugin {
  * Content-Security-Policy <meta> in the built index.html (and so in every prerendered page), BUG-165.
  * Build only: the dev server injects inline HMR scripts. See src/app/seo/csp.ts.
  */
-function contentSecurityPolicy(analytics: boolean): Plugin {
+function contentSecurityPolicy(): Plugin {
     const hash = (script: string) =>
         `'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`;
     return {
@@ -100,7 +100,7 @@ function contentSecurityPolicy(analytics: boolean): Plugin {
         apply: 'build',
         transformIndexHtml: {
             order: 'post',
-            handler: (html) => injectCsp(html, { analytics, hash }),
+            handler: (html) => injectCsp(html, { hash }),
         },
     };
 }
@@ -124,8 +124,7 @@ export default defineConfig(({ command, mode }) => {
         plugins: [
             react(),
             tailwindcss(),
-            // gtag hosts only in the bundle that can load gtag (main.tsx: production + VITE_GA_ID)
-            contentSecurityPolicy(mode === 'production' && !!env.VITE_GA_ID),
+            contentSecurityPolicy(),
             prerenderRoutes(siteUrl),
             woff2Only(),
             serviceWorkerPrecache(),

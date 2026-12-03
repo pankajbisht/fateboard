@@ -48,21 +48,21 @@ workspace + Turborepo** (README "Repository layout"): `apps/web` (package `fateb
 Turborepo runs each task in every package that has it, in dependency order, and replays unchanged results from
 its cache (section 7).
 
-| Command (_root_)       | What it does                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`             | Starts the web app's Vite dev server: <http://localhost:5173/> (editor at `/draw`).                           |
-| `pnpm check`           | The full gate: lint + type-check + format check + unit tests of every package, then the root files' format.   |
-| `pnpm build`           | Builds everything that has a build: the web site (`apps/web/dist`) and the desktop main process.              |
-| `pnpm build:web`       | Builds the web site only.                                                                                     |
-| `pnpm lint`            | ESLint in every package.                                                                                      |
-| `pnpm type-check`      | TypeScript in every package.                                                                                  |
-| `pnpm test`            | Unit tests (Vitest) of every package, once.                                                                   |
-| `pnpm format`          | Prettier writes every package's files and the root files (`*`, `.github/**`).                                 |
-| `pnpm format:check`    | The same, check only.                                                                                         |
-| `pnpm e2e`             | Every E2E suite: web (Playwright) and desktop (Electron); desktop first gets the web build copied in.         |
-| `pnpm desktop`         | Builds the web app, copies it into the desktop app and starts Electron. Prefix `VITE_GA_ID=` (analytics off). |
-| `pnpm package:desktop` | Web build → copy → unpacked desktop app in `apps/desktop/release/`. Prefix `VITE_GA_ID=`.                     |
-| `pnpm graph`           | Prints the build task graph (DOT format) Turborepo will run.                                                  |
+| Command (_root_)       | What it does                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`             | Starts the web app's Vite dev server: <http://localhost:5173/> (editor at `/draw`).                         |
+| `pnpm check`           | The full gate: lint + type-check + format check + unit tests of every package, then the root files' format. |
+| `pnpm build`           | Builds everything that has a build: the web site (`apps/web/dist`) and the desktop main process.            |
+| `pnpm build:web`       | Builds the web site only.                                                                                   |
+| `pnpm lint`            | ESLint in every package.                                                                                    |
+| `pnpm type-check`      | TypeScript in every package.                                                                                |
+| `pnpm test`            | Unit tests (Vitest) of every package, once.                                                                 |
+| `pnpm format`          | Prettier writes every package's files and the root files (`*`, `.github/**`).                               |
+| `pnpm format:check`    | The same, check only.                                                                                       |
+| `pnpm e2e`             | Every E2E suite: web (Playwright) and desktop (Electron); desktop first gets the web build copied in.       |
+| `pnpm desktop`         | Builds the web app, copies it into the desktop app and starts Electron.                                     |
+| `pnpm package:desktop` | Web build → copy → unpacked desktop app in `apps/desktop/release/`.                                         |
+| `pnpm graph`           | Prints the build task graph (DOT format) Turborepo will run.                                                |
 
 ## 3. Web app (`apps/web`)
 

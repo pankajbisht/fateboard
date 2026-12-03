@@ -113,7 +113,6 @@ cp apps/web/.env.example apps/web/.env   # then edit it (see below)
 | Variable        | Required                 | What it does                                                                                                                                                                                                 |
 | --------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `VITE_SITE_URL` | **yes, for every build** | Public origin, e.g. `https://www.fateboard.com`. Canonical links, Open Graph / JSON-LD URLs, `sitemap.xml` and `robots.txt` are built from it. `pnpm run build` stops with a clear error when it is missing. |
-| `VITE_GA_ID`    | no                       | Google Analytics id. Loaded only in production builds and only when set.                                                                                                                                     |
 
 ## 5. Run the application
 
@@ -211,7 +210,7 @@ How the pipelines stay separate:
   name; rename it to `Web CI passed` only together with the branch protection setting.
 
 Deployment target: GitHub Pages serves the static files built by `pnpm run build`. Required repository variable:
-`VITE_SITE_URL` (Settings → Secrets and variables → Actions → Variables); optional `VITE_GA_ID`.
+`VITE_SITE_URL` (Settings → Secrets and variables → Actions → Variables).
 
 ## 9. Git workflow and hooks
 
