@@ -23,15 +23,17 @@ function setup() {
         webContents: { send: (channel: string, value: unknown) => sent.push([channel, value]) },
     };
     const dialog = { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() };
+    const askAi = vi.fn(() => Promise.resolve({ ok: true as const, value: '{}' }));
     const bridge = registerIpc({
         ipcMain: { handle: (c: string, h: Handler) => handlers.set(c, h) } as never,
         dialog: dialog as never,
         window: () => window as never,
         recent: { load: () => recent, save: (l) => (recent = l) },
         addRecentDocument: vi.fn(),
+        askAi,
     });
     const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(APP, ...args);
-    return { handlers, sent, dialog, window, bridge, call, recent: () => recent };
+    return { handlers, sent, dialog, window, bridge, call, askAi, recent: () => recent };
 }
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer;
@@ -47,6 +49,15 @@ describe('desktop bridge handlers', () => {
             await expect(
                 Promise.resolve().then(() => h.handlers.get(channel)!(EVIL, {})),
             ).rejects.toThrow(/refused/);
+    });
+
+    it('hands a local AI request on from the app page only', async () => {
+        await expect(
+            Promise.resolve().then(() => h.handlers.get(CHANNELS.localAi)!(EVIL, {})),
+        ).rejects.toThrow(/refused/);
+        expect(h.askAi).not.toHaveBeenCalled();
+        expect(await h.call(CHANNELS.localAi, { prompt: 'x' })).toEqual({ ok: true, value: '{}' });
+        expect(h.askAi).toHaveBeenCalledWith({ prompt: 'x' });
     });
 
     it('Save asks where when the page names no file it opened, then saves in place', async () => {

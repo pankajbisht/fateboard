@@ -30,7 +30,7 @@ const download = async (req: SaveRequest) => {
 
 export const webPlatform: Platform = {
     target: 'web',
-    can: { saveInPlace: false, recentFiles: false, nativeMenu: false },
+    can: { saveInPlace: false, recentFiles: false, nativeMenu: false, localAi: false },
     files: {
         open: pick,
         save: download,
@@ -43,4 +43,8 @@ export const webPlatform: Platform = {
     onOpenFile: () => () => {},
     onMenuCommand: () => () => {},
     onToolRequest: () => () => {},
+    askLocalAi: async () => ({
+        ok: false,
+        error: { code: 'not-installed', message: 'The local AI needs the desktop app.' },
+    }),
 };

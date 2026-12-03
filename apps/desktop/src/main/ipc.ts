@@ -11,6 +11,7 @@ import {
     writeAtomic,
     type RecentFile,
 } from './files';
+import type { AiAnswer } from './localAi';
 import { isAppUrl } from './policy';
 
 /**
@@ -24,6 +25,8 @@ export interface IpcDeps {
     window: () => BrowserWindow | null;
     recent: { load: () => RecentFile[]; save: (list: RecentFile[]) => void };
     addRecentDocument: (p: string) => void;
+    /** The local AI (localAi.ts): validates the request itself, answers with a typed result. */
+    askAi: (raw: unknown) => Promise<AiAnswer>;
 }
 
 export const CHANNELS = {
@@ -35,6 +38,7 @@ export const CHANNELS = {
     dirty: 'fb:dirty',
     ready: 'fb:ready',
     toolResult: 'fb:tool-result',
+    localAi: 'fb:local-ai',
     /** main → page */
     openFile: 'fb:open-file',
     menu: 'fb:menu',
@@ -148,6 +152,11 @@ export function registerIpc(d: IpcDeps) {
             waiting.reject(
                 new Error(typeof r.error === 'string' ? r.error : 'The board could not do that.'),
             );
+    });
+
+    d.ipcMain.handle(CHANNELS.localAi, (e, raw: unknown) => {
+        fromApp(e);
+        return d.askAi(raw);
     });
 
     // the page listens for opened files: send the ones that arrived before it was ready

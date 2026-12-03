@@ -1,5 +1,10 @@
-import type { DesktopBridge, DesktopFile } from './bridge';
+import type { DesktopBridge, DesktopFile, LocalAiAnswer } from './bridge';
 import type { OpenedFile, Platform, SaveRequest } from './types';
+
+const AI_FAILED: LocalAiAnswer = {
+    ok: false,
+    error: { code: 'failed', message: 'The local AI could not answer. Try again.' },
+};
 
 /**
  * The desktop shell (Electron now, Tauri later) through `window.fateboard` (DesktopBridge). Remembers the path
@@ -28,7 +33,12 @@ export function desktopPlatform(bridge: DesktopBridge): Platform {
     };
     return {
         target: 'desktop',
-        can: { saveInPlace: true, recentFiles: true, nativeMenu: true },
+        can: {
+            saveInPlace: true,
+            recentFiles: true,
+            nativeMenu: true,
+            localAi: typeof bridge.askLocalAi === 'function',
+        },
         files: {
             open: async () => opened(await bridge.openFile()),
             save: (req) => save(req, currentPath),
@@ -43,5 +53,13 @@ export function desktopPlatform(bridge: DesktopBridge): Platform {
         onOpenFile: (handler) => bridge.onOpenFile((f) => handler(opened(f)!)),
         onMenuCommand: (handler) => bridge.onMenuCommand(handler),
         onToolRequest: (handler) => bridge.onToolRequest?.(handler) ?? (() => {}),
+        askLocalAi: async (req) => {
+            try {
+                return (await bridge.askLocalAi?.(req)) ?? AI_FAILED;
+            } catch (error) {
+                console.error('[platform] local AI failed', error);
+                return AI_FAILED;
+            }
+        },
     };
 }

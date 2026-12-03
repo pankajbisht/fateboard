@@ -26,6 +26,13 @@ contextBridge.exposeInMainWorld('fateboard', {
         }),
     recentFiles: () => ipcRenderer.invoke('fb:recent'),
     openRecent: (path: string) => ipcRenderer.invoke('fb:open-recent', String(path)),
+    /** A local model fills in a form from a text (localAi.ts decides where and which model). */
+    askLocalAi: (req: { system: string; prompt: string; schema: unknown }) =>
+        ipcRenderer.invoke('fb:local-ai', {
+            system: String(req?.system ?? ''),
+            prompt: String(req?.prompt ?? ''),
+            schema: req?.schema,
+        }),
     setTitle: (title: string) => void ipcRenderer.invoke('fb:title', String(title)),
     setDirty: (dirty: boolean) => void ipcRenderer.invoke('fb:dirty', dirty === true),
     onOpenFile: (handler: Listener) => {

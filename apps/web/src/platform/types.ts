@@ -1,3 +1,5 @@
+import type { LocalAiAnswer, LocalAiRequest } from './bridge';
+
 /**
  * The platform port (docs/PLATFORMS.md §3.1, DESKTOP.md D0, 2026-12-01): what the editor asks of where it runs.
  * One implementation per shell; the UI reads `can.*` instead of sniffing the environment.
@@ -15,7 +17,7 @@ export interface SaveRequest {
 
 export interface Platform {
     target: 'web' | 'desktop';
-    can: { saveInPlace: boolean; recentFiles: boolean; nativeMenu: boolean };
+    can: { saveInPlace: boolean; recentFiles: boolean; nativeMenu: boolean; localAi: boolean };
     files: {
         /** A file the user picks; null when cancelled. */
         open: (accept: string) => Promise<OpenedFile | null>;
@@ -31,4 +33,6 @@ export interface Platform {
     onOpenFile: (handler: (file: OpenedFile) => void) => () => void;
     onMenuCommand: (handler: (command: string) => void) => () => void;
     onToolRequest: (handler: (req: { tool: string; args: unknown }) => unknown) => () => void;
+    /** Never rejects. Only offered when `can.localAi`. */
+    askLocalAi: (req: LocalAiRequest) => Promise<LocalAiAnswer>;
 }

@@ -17,4 +17,4 @@ export function platform(): Platform {
 }
 
 export type { OpenedFile, Platform, SaveRequest } from './types';
-export type { DesktopBridge, DesktopFile } from './bridge';
+export type { DesktopBridge, DesktopFile, LocalAiAnswer, LocalAiRequest } from './bridge';

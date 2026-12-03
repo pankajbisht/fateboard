@@ -106,6 +106,7 @@ export default function CharacterStudio() {
                             <div className="shrink-0 p-2">
                                 <SegmentedControl<Tab>
                                     aria-label="Studio tabs"
+                                    wrap
                                     value={tab}
                                     onChange={setTab}
                                     options={[...TABS]}

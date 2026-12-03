@@ -11,6 +11,17 @@ export interface DesktopFile {
     bytes: ArrayBuffer;
 }
 
+/** A text and the form (JSON schema) a local model fills in. */
+export interface LocalAiRequest {
+    system: string;
+    prompt: string;
+    schema: Record<string, unknown>;
+}
+
+/** The filled-in form as JSON text, or what went wrong (`message` is for the user). */
+export type LocalAiAnswer =
+    { ok: true; value: string } | { ok: false; error: { code: string; message: string } };
+
 export interface DesktopBridge {
     version: 1;
     /** Shows the OS open dialog. Null when cancelled. */
@@ -32,6 +43,8 @@ export interface DesktopBridge {
     onMenuCommand: (handler: (command: string) => void) => () => void;
     /** MCP tool calls (Claude drawing into the board, PLATFORMS.md §10.2): the page answers each one. */
     onToolRequest?: (handler: (req: { tool: string; args: unknown }) => unknown) => () => void;
+    /** A model on this computer (the shell picks which one and where). Missing in older shells. */
+    askLocalAi?: (req: LocalAiRequest) => Promise<LocalAiAnswer>;
 }
 
 /** The bridge, when the page runs in a desktop shell that provides a known version. */

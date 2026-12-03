@@ -50,6 +50,15 @@ test('the page gets the bridge, never ipcRenderer', async () => {
     expect(seen).toEqual({ version: 1, ipc: 'undefined' });
 });
 
+test('the local AI refuses a bad request with a typed error, before any call', async () => {
+    const answer = await page.evaluate(() =>
+        (
+            window as unknown as { fateboard: { askLocalAi: (r: unknown) => Promise<unknown> } }
+        ).fateboard.askLocalAi({ system: 's', prompt: '', schema: {} }),
+    );
+    expect(answer).toMatchObject({ ok: false, error: { code: 'bad-request' } });
+});
+
 test('Save writes the board where the Save dialog says', async () => {
     const target = path.join(files, 'mine');
     await app.evaluate(({ dialog }, p) => {

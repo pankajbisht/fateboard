@@ -2,8 +2,9 @@
  * Electron main process. Small on purpose: it serves the bundled web build, locks the window down and
  * handles OS-level app behaviour. Editor logic never lives here (apps/web/docs/DESKTOP.md §3).
  */
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
     app,
@@ -20,6 +21,7 @@ import {
 } from 'electron';
 import { fileFromArgv, parseRecent, type RecentFile } from './files';
 import { CHANNELS, registerIpc } from './ipc';
+import { createLocalAi, ollamaPlaces, startOllama } from './localAi';
 import { menuTemplate } from './menu';
 import { startMcpServer } from './mcp';
 import { claudeCodeCommand, parseMcpSettings, type McpSettings } from './mcpPolicy';
@@ -81,6 +83,25 @@ const writeJson = (name: string, value: unknown) => {
     }
 };
 
+// Local AI (Ollama on this computer), used only when the user asks for it in the Character Studio
+const listDir = (dir: string) => {
+    try {
+        return readdirSync(dir);
+    } catch {
+        return [];
+    }
+};
+const localAi = createLocalAi({
+    fetch: (url, init) => fetch(url, init),
+    find: () =>
+        ollamaPlaces(process.platform, app.getPath('home'), process.env.LOCALAPPDATA, listDir).find(
+            (p) => existsSync(p),
+        ) ?? null,
+    start: (program) => startOllama(spawn, program, process.env),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+});
+app.on('will-quit', () => localAi.stop());
+
 const bridge = registerIpc({
     ipcMain,
     dialog,
@@ -90,6 +111,7 @@ const bridge = registerIpc({
         save: (list: RecentFile[]) => writeJson('recent.json', list),
     },
     addRecentDocument: (p) => app.addRecentDocument(p),
+    askAi: (raw) => localAi.ask(raw),
 });
 
 // Local MCP server (Claude drawing into the board), off until the user turns it on (PLATFORMS.md §10.2)

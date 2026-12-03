@@ -31,6 +31,24 @@ describe('platform port (DESKTOP.md D0)', () => {
         delete (globalThis as { fateboard?: unknown }).fateboard;
     });
 
+    it('local AI: only in a desktop shell that has it; a broken bridge gives a typed error', async () => {
+        const ask = { system: 's', prompt: 'p', schema: {} };
+        expect(webPlatform.can.localAi).toBe(false);
+        expect(await webPlatform.askLocalAi(ask)).toMatchObject({ ok: false });
+        expect(desktopPlatform(fakeBridge()).can.localAi).toBe(false); // an older shell
+
+        const askLocalAi = vi.fn(() => Promise.resolve({ ok: true as const, value: '{}' }));
+        const p = desktopPlatform({ ...fakeBridge(), askLocalAi });
+        expect(p.can.localAi).toBe(true);
+        expect(await p.askLocalAi(ask)).toEqual({ ok: true, value: '{}' });
+        expect(askLocalAi).toHaveBeenCalledWith(ask);
+
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        askLocalAi.mockRejectedValueOnce(new Error('refused'));
+        expect(await p.askLocalAi(ask)).toMatchObject({ ok: false, error: { code: 'failed' } });
+        error.mockRestore();
+    });
+
     it('desktop: Save asks where first, then saves in place; Save As always asks', async () => {
         const b = fakeBridge();
         const p = desktopPlatform(b);
@@ -71,6 +89,7 @@ describe('platform port (DESKTOP.md D0)', () => {
             saveInPlace: false,
             recentFiles: false,
             nativeMenu: false,
+            localAi: false,
         });
         expect(await webPlatform.files.recent()).toEqual([]);
         click.mockRestore();
