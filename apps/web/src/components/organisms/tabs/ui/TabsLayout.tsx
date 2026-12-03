@@ -95,7 +95,9 @@ function MoreMenu({
                                     onRemove(tab.id);
                                 }}
                                 className="ml-2 flex h-5 w-5 items-center justify-center rounded text-ink-subtle opacity-0 hover:bg-surface-strong hover:text-ink group-hover/item:opacity-100 [@media(hover:none)]:opacity-100"
-                                aria-label={`Close ${t(`dock.tab.${tab.id}`, tab.label)}`}
+                                aria-label={t('dock.close', 'Close {name}', {
+                                    name: t(`dock.tab.${tab.id}`, tab.label),
+                                })}
                             >
                                 <Icon name="xmark" className="text-[10px]" />
                             </button>
@@ -221,7 +223,9 @@ export function TabsRail({
                                         onRemove(tab.id);
                                     }}
                                     className="absolute left-0 top-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-line-strong text-[7px] text-ink opacity-0 transition-opacity hover:bg-danger hover:text-white group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-                                    aria-label={`Close ${t(`dock.tab.${tab.id}`, tab.label)}`}
+                                    aria-label={t('dock.close', 'Close {name}', {
+                                        name: t(`dock.tab.${tab.id}`, tab.label),
+                                    })}
                                 >
                                     <Icon name="xmark" />
                                 </button>

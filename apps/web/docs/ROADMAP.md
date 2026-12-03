@@ -209,7 +209,7 @@ per feature on `feat/next-plan`, no push. Status: ✅ done (with unit + E2E test
 | 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ✅ |
 | 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ✅     |
 | 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ✅     |
-| 17  | i18n: strings out of components, Japanese first                                        | ✅     |
+| 17  | i18n: strings out of components, Japanese first (**partial**, owner 2026-12-03: Japanese covers the left rail, the dock tab names and close buttons, most of Settings and the "open in another tab" dialog; the rest of the editor is English; guard `i18nCoverage.test.ts`) | ⏳     |
 | 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ✅     |
 
 Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),

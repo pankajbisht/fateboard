@@ -43,6 +43,8 @@ export const JA: Readonly<Record<string, string>> = {
     'dock.tab.automata': 'セル・オートマトン',
     'dock.tab.macro': 'マクロ',
     'dock.tab.export': '書き出し',
+    'dock.tab.styles': 'スタイル',
+    'dock.tab.components': 'コンポーネント',
     // settings page
     'settings.title': '設定',
     'settings.saved': '変更はこの端末に自動で保存されます。',

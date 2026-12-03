@@ -187,6 +187,12 @@ commits pass the hook.
 - Settings > Language (`settings.language`: System, English, 日本語). In-house: `src/lib/i18n/` (no dependency).
 - In a component: `const t = useT();` then `t('area.key', 'English text', { name })`. The English text stays in the code
   (source and fallback); `src/lib/i18n/ja.ts` holds Japanese by key. A key without a translation shows English.
-- Keys follow the screen: `rail.*` (left rail), `dock.*` (right dock), `settings.*`. Move strings a screen at a time;
-  done so far: the rail, the dock tabs and the Settings page. Accessible names change with the language, so E2E specs
-  run in English (the default for an English browser).
+- Keys follow the screen: `rail.*` (left rail), `dock.*` (right dock), `settings.*`, `tabs.*`. Move strings a screen at a
+  time. Accessible names change with the language, so E2E specs run in English (the default for an English browser).
+- **Japanese is partial** (owner, 2026-12-03: mark partial, translate screen by screen later). Translated (67 entries):
+  left-rail tool and panel names, dock tab names and their Close buttons, Settings (title, search, sections,
+  Appearance theme and language, App and storage; some rows such as Icon size are still English) and the "open in
+  another tab" dialog. Everything else is English: toolbars, panel contents, menus, dialogs, toasts, Help, the site.
+- Guard `src/lib/i18n/__tests__/i18nCoverage.test.ts`: every literal `t('key', …)` has Japanese, every left-rail item,
+  dock tab and Settings section has Japanese (a new one fails the test until it gets its entry), and no Japanese
+  entry is left unused. Translating a new screen: add its `t()` calls and `ja.ts` entries in the same change.
