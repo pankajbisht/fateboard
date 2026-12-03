@@ -61,6 +61,10 @@ export interface Skeleton {
         hipW: number;
         hipDepth: number;
         belly: number;
+        /** × the depth (front to back) of everything round the waist; 1 but for a heavy manga body (anatomy.ts) */
+        waistDeep: number;
+        /** 0..1: a big arm's shoulder line runs on into the deltoid (manga body, mangaShoulder.ts) */
+        deltoid: number;
         bust: number;
         upperArm: number;
         foreArm: number;
@@ -174,13 +178,15 @@ export function buildSkeleton(b: Body): Skeleton {
             neck: A ? A.r.neck : limb * 0.95 * lerp(0.9, 1.2, b.muscle),
             shoulderW,
             ...(A ? { chestW: A.chestW } : {}),
-            chestDepth: H * 0.11 * (1 + 0.35 * b.fat + 0.15 * b.muscle),
+            chestDepth: H * 0.11 * (1 + 0.35 * b.fat + 0.15 * b.muscle + (A?.chestDeeper ?? 0)),
             waistW: A
                 ? A.waistW
                 : H * lerp(0.165, 0.135, b.gender) * (1 + 0.6 * b.fat) * (manga?.waist ?? 1),
             hipW,
             hipDepth: H * 0.1 * (1 + 0.4 * b.fat),
-            belly: H * 0.07 * b.fat * b.fat * 1.6,
+            belly: H * 0.07 * b.fat * b.fat * 1.6 * (A?.bellyK ?? 1),
+            waistDeep: A?.waistDeep ?? 1,
+            deltoid: A?.deltoid ?? 0,
             // its own setting, not the frame: any frame takes any bust
             bust: H * 0.03 * b.bust * g,
             upperArm: A ? A.r.upperArm : limb * lerp(1, 1.25, b.muscle),

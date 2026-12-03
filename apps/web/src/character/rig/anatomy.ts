@@ -50,6 +50,14 @@ const WIDTH_HU = {
     chest: [1.2, 0.95] as Pair,
 };
 
+/**
+ * Strong builds (BUG-299). The table is a slim reference and fat / muscle thicken it in a straight line, so `heavy` and
+ * `muscular` were drawn almost as slim as `slim`. From here on they grow faster; below it nothing changes, so the
+ * measured bodies (and the average one) stay as they are. 1 = the presets (fat 0.85, muscle 0.95).
+ */
+const heavyOf = (b: Body) => Math.max(0, b.fat - 0.35) / 0.5;
+const strongOf = (b: Body) => (Math.max(0, b.muscle - 0.55) / 0.4) * (1 - 0.35 * b.gender);
+
 export interface MangaAnatomy {
     upperArm: number;
     foreArm: number;
@@ -70,12 +78,22 @@ export interface MangaAnatomy {
     hipW: number;
     /** the body (arms excluded) at the chest, full width */
     chestW: number;
+    /** how much deeper (front to back) a strong build's chest is: added to its depth factor */
+    chestDeeper: number;
+    /** × the waist's depth; a heavy belly is round in profile, not a flat waist pushed forward */
+    waistDeep: number;
+    /** × the belly's reach forward (the deeper waist already carries a part of it) */
+    bellyK: number;
+    /** 0..1: the arm is big enough that the shoulder line must run on into the deltoid (mangaShoulder.ts) */
+    deltoid: number;
 }
 
 export function mangaAnatomy(b: Body, H: number, headH: number, grown: number): MangaAnatomy {
     const g = b.gender;
     const m = b.muscle;
     const f = b.fat;
+    const heavy = heavyOf(b);
+    const strong = strongOf(b);
     // a child is not a small adult: the limbs are a little thicker against the height
     const child = 1 + (1 - grown) * 0.18;
     const k = (v: number) => v * H * child;
@@ -87,22 +105,41 @@ export function mangaAnatomy(b: Body, H: number, headH: number, grown: number): 
         hand: mix(LEN.hand, g) * H,
         foot: mix(FOOT_HU, g) * headH,
         r: {
-            upperArm: k(mix(RADIUS.upperArm, g)) * (0.92 + 0.3 * m + 0.25 * f),
-            foreArm: k(mix(RADIUS.foreArm, g)) * (0.94 + 0.22 * m + 0.18 * f),
-            wrist: k(mix(RADIUS.wrist, g)) * (0.96 + 0.1 * m + 0.08 * f),
-            thigh: k(mix(RADIUS.thigh, g)) * (0.9 + 0.16 * m + 0.4 * f),
-            knee: k(mix(RADIUS.knee, g)) * (0.95 + 0.1 * m + 0.2 * f),
-            ankle: k(mix(RADIUS.ankle, g)) * (0.97 + 0.06 * m + 0.1 * f),
-            neck: k(mix(RADIUS.neck, g)) * (0.92 + 0.3 * m),
+            upperArm:
+                k(mix(RADIUS.upperArm, g)) *
+                (0.92 + 0.3 * m + 0.25 * f + 0.32 * heavy + 0.38 * strong),
+            foreArm:
+                k(mix(RADIUS.foreArm, g)) *
+                (0.94 + 0.22 * m + 0.18 * f + 0.25 * heavy + 0.22 * strong),
+            wrist:
+                k(mix(RADIUS.wrist, g)) *
+                (0.96 + 0.1 * m + 0.08 * f + 0.14 * heavy + 0.08 * strong),
+            thigh:
+                k(mix(RADIUS.thigh, g)) * (0.9 + 0.16 * m + 0.4 * f + 0.32 * heavy + 0.22 * strong),
+            knee: k(mix(RADIUS.knee, g)) * (0.95 + 0.1 * m + 0.2 * f + 0.22 * heavy + 0.1 * strong),
+            ankle:
+                k(mix(RADIUS.ankle, g)) *
+                (0.97 + 0.06 * m + 0.1 * f + 0.16 * heavy + 0.06 * strong),
+            neck: k(mix(RADIUS.neck, g)) * (0.92 + 0.3 * m + 0.35 * heavy + 0.28 * strong),
         },
         // shoulder joints sit at 0.46 of the shoulderW parameter from the middle
         shoulderW:
             ((mix(WIDTH_HU.shoulder, g) * headH) / 0.46 / 2) *
                 (0.9 + 0.2 * b.shoulderWidth) *
                 breadth +
-            H * 0.012 * m,
-        waistW: ((mix(WIDTH_HU.waist, g) * headH) / 0.8) * (1 + 0.55 * f),
-        chestW: mix(WIDTH_HU.chest, g) * headH * (0.92 + 0.14 * m + 0.1 * f) * breadth,
-        hipW: mix(WIDTH_HU.hip, g) * headH * (0.9 + 0.2 * b.hipWidth) + H * 0.03 * f,
+            H * 0.012 * m +
+            headH * (0.3 * strong + 0.16 * heavy),
+        waistW:
+            ((mix(WIDTH_HU.waist, g) * headH) / 0.8) * (1 + 0.55 * f + mix([0.36, 0.5], g) * heavy),
+        chestW:
+            mix(WIDTH_HU.chest, g) *
+            headH *
+            (0.92 + 0.14 * m + 0.1 * f + 0.34 * heavy + 0.24 * strong) *
+            breadth,
+        hipW: mix(WIDTH_HU.hip, g) * headH * (0.9 + 0.2 * b.hipWidth) + H * 0.03 * (f + heavy),
+        chestDeeper: 0.4 * heavy + 0.28 * strong,
+        waistDeep: 1 + 0.3 * heavy,
+        bellyK: 1 / (1 + 0.12 * heavy),
+        deltoid: Math.min(1, 2.5 * Math.max(heavy, strong)),
     };
 }

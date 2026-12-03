@@ -2,6 +2,7 @@
 /** Body type presets (2026-11-27): six builds, each in a male and a female version. */
 import { describe, expect, it } from 'vitest';
 import { BODY_TYPES, BODY_TYPE_SHAPES, bodyTypeEdit, bodyTypeOf } from '../data/bodyTypes';
+import { buildSkeleton } from '../rig/skeleton';
 import { applyEdit } from '../studio/edit';
 import { defaultCharacter } from '../schema/parse';
 import type { Character } from '../schema/types';
@@ -58,5 +59,35 @@ describe('body types', () => {
         const d = applyEdit(c, bodyTypeEdit(c, 'muscular'));
         expect(bodyTypeOf(d)).toBe('muscular');
         expect(bodyTypeOf(applyEdit(d, { body: { fat: 0.6 } }))).toBeNull();
+    });
+});
+
+describe('body types on the manga body are drawn as named (BUG-299)', () => {
+    const size = (type: (typeof BODY_TYPES)[number], gender: 0 | 1) => {
+        const c = as(gender ? 'female' : 'male', gender);
+        return buildSkeleton(applyEdit(c, { ...bodyTypeEdit(c, type) }).body).size;
+    };
+
+    it.each([0, 1] as const)('heavy is far wider and deeper than slim (gender %s)', (g) => {
+        const [slim, heavy] = [size('slim', g), size('heavy', g)];
+        expect(heavy.waistW / slim.waistW).toBeGreaterThan(1.6);
+        expect(heavy.thigh / slim.thigh).toBeGreaterThan(1.5);
+        expect(heavy.waistDeep).toBeGreaterThan(1.2);
+        // a belly, not a barrel chest
+        expect(heavy.waistW / heavy.chestW!).toBeGreaterThan(slim.waistW / slim.chestW!);
+    });
+
+    it('muscular has big arms, a broad chest and shoulders, and keeps the waist', () => {
+        const [slim, muscular] = [size('slim', 0), size('muscular', 0)];
+        expect(muscular.upperArm / slim.upperArm).toBeGreaterThan(1.5);
+        expect(muscular.chestW! / slim.chestW!).toBeGreaterThan(1.25);
+        expect(muscular.shoulderW / slim.shoulderW).toBeGreaterThan(1.15);
+        expect(muscular.waistW / slim.waistW).toBeLessThan(1.15);
+    });
+
+    it('slim, lean and average stay as measured: no extra growth', () => {
+        for (const t of ['slim', 'lean', 'average'] as const)
+            for (const g of [0, 1] as const)
+                expect(size(t, g)).toMatchObject({ waistDeep: 1, deltoid: 0 });
     });
 });

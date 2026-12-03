@@ -95,6 +95,15 @@ Use `parts` mode to get keys, depths (draw order: higher = nearer), roles and bb
 - **Hairline seams**: two fills meeting exactly on a line leave a sliver at large zoom: overlap by a hair (the crew
   opening's top reaches `t * 0.012` over the shirt's edge).
 
+### Strong builds (heavy, muscular; BUG-299, 2026-12-03)
+- **All builds look the same**: fat and muscle scaled a slim reference in a straight line. `rig/anatomy.ts` `heavyOf`
+  (fat > 0.35) and `strongOf` (muscle > 0.55) add to it; below those nothing may change (compare slim / lean / average).
+- **Step from the shoulder down to the sleeve**: a big arm reaches past the shoulder ring. The sleeve head also takes the
+  end of the slope ring into its hull (`mangaShoulder.ts`, `size.deltoid`), bare shoulders too.
+- **Heavy profile: flat waist pushed forward, then a step**: everything round the waist multiplies its depth by
+  `size.waistDeep` (torso, skirt, coat, belt, gear); use it for any new ring at `spine1`. The pelvis ring carries the belly.
+- **Fingers over a boxing glove** (BUG-300): hand parts have their own depths; a cover goes over the highest of them.
+
 ### Neck, chest, bust
 - **Neck and head look like separate pieces / neck covered by the dress**: neighbouring skin parts (neck, face,
   neckline opening) share one tone. `addJawShadow` removes the neck's own shade layers and adds one `neck-shadow`
@@ -255,7 +264,8 @@ pnpm run e2e --reporter=line --workers=2                              # machine 
 - Tests that pin look details: `mangaLook`, `mangaStrokes`, `genderBody` (`under-bust` keys), `clothDetail`
   (`upperArmL-sleeve-sil*`, `legL-contour-hem`), `render`, `outfits`, `garments`, `cast`, `hair`, the style test.
 - E2E failures outside the character (e.g. `doc-layers.spec.ts` "layers survive a reload" is flaky): rerun the spec
-  alone and with `--repeat-each=3`; if needed compare on a clean `main` worktree (link `node_modules` and the `.env`
+  alone and with `--repeat-each=3`; if needed compare on a clean `main` worktree (never run pnpm there with a linked `node_modules`:
+  it rewrote this repo's links into the worktree, 2026-12-02; link `node_modules` and the `.env`
   files, or the web server fails on `VITE_SITE_URL`). Many unrelated timeouts → check `uptime`.
 - Commit and push with the `fate-ship` skill (branch `feat/character-…`, scope `character`), through the hooks,
   never `--no-verify`. Update `docs/CHARACTER_STUDIO.md` (status row) and `docs/DECISIONS.md` (dated row) for a
