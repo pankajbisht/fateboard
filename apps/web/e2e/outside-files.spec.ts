@@ -40,3 +40,31 @@ test('a file dropped on the board lands under the pointer', async ({ editor, pag
     expect(centre).toBeGreaterThan(0.2);
     expect(centre).toBeLessThan(0.3);
 });
+
+test('a .fateboard dropped on the editor opens after asking (desktop D3: drag a file onto the window)', async ({
+    editor,
+    page,
+}) => {
+    await editor.addShape('Rectangle');
+    const project = await page.evaluate(() =>
+        JSON.stringify(
+            (window.__fateboard!.state('captureProject') as (o: object) => unknown)({
+                thumbnail: false,
+            }),
+        ),
+    );
+    await editor.addShape('Circle');
+
+    await page.evaluate((json) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([json], 'board.fateboard', { type: 'application/octet-stream' }));
+        const init = { bubbles: true, cancelable: true, dataTransfer: dt };
+        document.body.dispatchEvent(new DragEvent('dragover', init));
+        document.body.dispatchEvent(new DragEvent('drop', init));
+    }, project);
+    await page
+        .getByRole('alertdialog', { name: 'Open this project?' })
+        .getByRole('button', { name: 'Open project' })
+        .click();
+    await expect.poll(() => types(editor)).toEqual(['rect']);
+});
