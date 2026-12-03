@@ -1,5 +1,6 @@
 import {
     createLatestWriter,
+    editorTabs,
     keepStoredData,
     projectStorage,
     type ProjectDoc,
@@ -170,6 +171,25 @@ export function createPersistence(get: () => PersistPeers) {
     };
 
     /**
+     * Become the one tab that saves (BUG-163), before the saved board is read. When another tab takes
+     * over later, this one saves its waiting change (when it still may), waits for the write, and
+     * never saves again: the lock is never released, only a reload ("Use here") saves again.
+     */
+    const claimTab = () =>
+        editorTabs.claim(async ({ save }) => {
+            if (save) flush();
+            cancel();
+            state.lock++;
+            await writer.idle();
+        });
+
+    /** The saved board, read once this tab is the one that saves (BUG-163). Rejects like `load()`. */
+    const loadProject = async (): Promise<StoredBoard | null> => {
+        await claimTab();
+        return projectStorage.load();
+    };
+
+    /**
      * The saved board could not be opened (BUG-154). The editor starts empty and the next
      * autosave would replace the only copy, so it is kept under its own key first and the user
      * is offered the file.
@@ -214,6 +234,8 @@ export function createPersistence(get: () => PersistPeers) {
         schedule,
         flush,
         saveOnUnload,
+        claimTab,
+        loadProject,
         keepUnreadableBoard,
         attachUnload,
         detachUnload,

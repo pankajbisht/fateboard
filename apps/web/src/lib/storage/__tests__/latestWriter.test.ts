@@ -56,4 +56,20 @@ describe('createLatestWriter (P2)', () => {
         await flushMicrotasks();
         expect(g.calls.map((c) => c.value)).toEqual([1, 3]);
     });
+
+    it('idle waits for the running and the waiting write (BUG-163: a tab hands over after its last save)', async () => {
+        const g = gate();
+        const w = createLatestWriter(g.write);
+        await expect(w.idle()).resolves.toBeUndefined(); // nothing to wait for
+        w.write(1);
+        w.write(2); // waits for 1
+        let idle = false;
+        void w.idle().then(() => (idle = true));
+        g.calls[0].done();
+        await flushMicrotasks();
+        expect(idle).toBe(false); // 2 is being written now
+        g.calls[1].done();
+        await flushMicrotasks();
+        expect(idle).toBe(true);
+    });
 });

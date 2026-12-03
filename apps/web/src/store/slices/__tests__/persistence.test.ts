@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { projectStorage, type ProjectDoc } from '@/lib/storage';
+import { editorTabs, projectStorage, type ProjectDoc, type YieldHandler } from '@/lib/storage';
 import { PERSIST_DELAY_MS, PERSIST_MAX_WAIT_MS, createPersistence } from '../canvas/persistence';
 
 // P2 (docs/PERFORMANCE_AUDIT.md): 1 s of quiet before a save, never more than 5 s after the first change.
@@ -123,5 +123,62 @@ describe('saving when the page unloads (BUG-292)', () => {
         p.state.lock++;
         p.saveOnUnload();
         expect(rescue).not.toHaveBeenCalled();
+    });
+});
+
+// BUG-163: when another tab takes over, this one saves its last change, then never saves again.
+describe('handing over to another tab (BUG-163)', () => {
+    let save: ReturnType<typeof vi.spyOn>;
+    let handOver: YieldHandler | undefined;
+    const doc = { pages: [] } as unknown as ProjectDoc;
+    const peers = { canvas: {}, captureProject: () => doc, saveBoard: () => undefined };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        save = vi.spyOn(projectStorage, 'save').mockResolvedValue(undefined);
+        vi.spyOn(editorTabs, 'claim').mockImplementation(async (handler) => {
+            handOver = handler;
+        });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        handOver = undefined;
+    });
+
+    it('saves the waiting change, then nothing more, not even on unload', async () => {
+        const p = createPersistence(() => peers);
+        await p.claimTab();
+        p.schedule();
+        await handOver!({ save: true });
+        expect(save).toHaveBeenCalledTimes(1);
+
+        p.schedule();
+        await vi.advanceTimersByTimeAsync(PERSIST_MAX_WAIT_MS);
+        p.saveOnUnload();
+        p.flush();
+        expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('the saved board is read only after this tab became the one that saves', async () => {
+        const order: string[] = [];
+        vi.spyOn(editorTabs, 'claim').mockImplementation(async () => {
+            order.push('claimed');
+        });
+        vi.spyOn(projectStorage, 'load').mockImplementation(async () => {
+            order.push('read');
+            return null;
+        });
+        await createPersistence(() => peers).loadProject();
+        expect(order).toEqual(['claimed', 'read']);
+    });
+
+    it('taken over without warning (frozen tab): stops without saving', async () => {
+        const p = createPersistence(() => peers);
+        await p.claimTab();
+        p.schedule();
+        await handOver!({ save: false });
+        await vi.advanceTimersByTimeAsync(PERSIST_MAX_WAIT_MS);
+        expect(save).not.toHaveBeenCalled();
     });
 });

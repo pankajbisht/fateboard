@@ -26,6 +26,7 @@ import { createErrorLogStorage } from './errorLogStorage';
 import { createClipStorage } from './clipStorage';
 import { createPageTemplateStorage } from './pageTemplateStorage';
 import { createUserFontStorage } from './userFontStorage';
+import { EDITOR_LOCK, createEditorTabs } from './editorTabs';
 
 /** IndexedDB database of the opendb store (projects). */
 export const PROJECT_DATABASE = 'fateboard-data';
@@ -74,7 +75,30 @@ export const pageTemplateStorage = createPageTemplateStorage(projectBackend);
 /** Fonts the user added, in the same project database. */
 export const userFontStorage = createUserFontStorage(projectBackend);
 
+/**
+ * One editor tab saves the project at a time (BUG-163). Only in a real browser window: Node and jsdom
+ * (unit tests) keep every "tab" saving, so tests never share the app's lock.
+ */
+export const editorTabs = createEditorTabs(() =>
+    typeof window !== 'undefined' &&
+    typeof window.navigator?.locks?.request === 'function' &&
+    typeof BroadcastChannel === 'function'
+        ? {
+              locks: window.navigator.locks,
+              channel: () => new BroadcastChannel(EDITOR_LOCK),
+          }
+        : {},
+);
+
 export type { KeyValueBackend, LegacySource, SyncKeyValue } from './types';
+export {
+    CLAIM_TIMEOUT_MS,
+    EDITOR_LOCK,
+    createEditorTabs,
+    type EditorTabs,
+    type EditorTabsEnv,
+    type YieldHandler,
+} from './editorTabs';
 export { createMemoryBackend, createMemorySyncStore } from './adapters/memory';
 export {
     LEGACY_DRAW_KEY,

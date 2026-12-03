@@ -10,6 +10,7 @@ import EditorTemplate from '@/components/templates/Editor.template.tsx';
 import { DockRoot } from '@/components/organisms/DockRoot.tsx';
 import { Footer } from '@/components/organisms/footer/index.ts';
 import { ContextMenu } from '@/components/organisms/ContextMenu.tsx';
+import { TabTakenOverlay } from '@/components/organisms/TabTakenOverlay';
 import { DistractionFreeExit } from '@/components/molecules/DistractionFree';
 import editorsidebarconfig from '@/components/organisms/editorsidebar/editorsidebar.config.tsx';
 // ONE board for both modes (replaces CanvasBoardFreeHand + the old CanvasBoard)
@@ -147,6 +148,7 @@ export default function EditorPage({ onToolChange }: EditorPageProps = {}) {
             />
 
             <ContextMenu />
+            <TabTakenOverlay />
             <DistractionFreeExit />
             {characterStudioOpen && (
                 <Suspense fallback={null}>

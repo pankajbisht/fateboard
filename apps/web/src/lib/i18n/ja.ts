@@ -67,4 +67,9 @@ export const JA: Readonly<Record<string, string>> = {
     'settings.errors': 'エラーログ',
     'settings.errors.download': 'ログをダウンロード',
     'settings.errors.clear': '消去',
+    // another tab took over the editor (BUG-163)
+    'tabs.taken.title': 'Fateboard は別のタブで開かれています',
+    'tabs.taken.body':
+        'このタブの作業は保存されました。編集は別のタブで続くため、このタブはもう保存しません。',
+    'tabs.taken.useHere': 'ここで使う',
 };

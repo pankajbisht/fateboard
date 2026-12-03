@@ -203,6 +203,13 @@ app (slices, panels)
   running) also writes the same capture synchronously to localStorage key `app.project.rescue` (`projectStorage.rescue`;
   boards over `RESCUE_MAX_CHARS`, 1.5 M characters, are skipped so settings keep room). `load()` returns it only when
   its `savedAt` is newer than the saved project; it is removed once a save at least as new succeeds, and by `clear()`.
+- **One editor tab saves at a time** (BUG-163, `editorTabs.ts`): the tab that saves holds the Web Lock
+  `fateboard-editor`. `restoreFromStorage` reads through `persistence.loadProject()`, which claims first: a tab already
+  holding the lock gets a `claim` message (BroadcastChannel of the same name), saves its waiting change, waits for the
+  write, locks its persistence for good and lets go; then the new tab reads the newest board. No answer within
+  `CLAIM_TIMEOUT_MS` (3 s, a frozen tab): the lock is stolen and that tab stops without saving. The tab that was taken
+  over shows `TabTakenOverlay` until "Use here" reloads it. Without Web Locks or BroadcastChannel (and in Node / jsdom
+  tests) every tab saves, as before.
 - **Old layout**: before opendb-store 3 the project lived in database `fateboard`, store `kv`. The first `load()` copies
   every entry into the new database, writes `legacy-indexeddb-adopted`, then deletes the old database; a missing old
   database is never created. If copying fails, `load()` rejects and the old database is kept. Remove

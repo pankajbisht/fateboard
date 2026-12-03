@@ -598,7 +598,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             try {
                 let saved: StoredBoard | null;
                 try {
-                    saved = await projectStorage.load();
+                    saved = await persistence.loadProject(); // after another tab hands over (BUG-163)
                     ps.unread = false;
                 } catch (error) {
                     // Not "nothing saved": the project may be there. Never write over it (BUG-173).
