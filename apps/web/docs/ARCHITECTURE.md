@@ -198,6 +198,11 @@ app (slices, panels)
   `opendbIndexed` turns every reported failure back into a rejection and rejects every call after the memory fallback
   (`opendbBackend.test.ts`, against the real library on fake-indexeddb). A failed read must never look like "nothing
   saved" (BUG-154, BUG-172).
+- **Rescue copy on unload** (BUG-292): an IndexedDB write started while the page unloads may never commit, so the
+  unload (`persistence.saveOnUnload`, on `beforeunload` / `pagehide`, only when a change is waiting or a write is
+  running) also writes the same capture synchronously to localStorage key `app.project.rescue` (`projectStorage.rescue`;
+  boards over `RESCUE_MAX_CHARS`, 1.5 M characters, are skipped so settings keep room). `load()` returns it only when
+  its `savedAt` is newer than the saved project; it is removed once a save at least as new succeeds, and by `clear()`.
 - **Old layout**: before opendb-store 3 the project lived in database `fateboard`, store `kv`. The first `load()` copies
   every entry into the new database, writes `legacy-indexeddb-adopted`, then deletes the old database; a missing old
   database is never created. If copying fails, `load()` rejects and the old database is kept. Remove

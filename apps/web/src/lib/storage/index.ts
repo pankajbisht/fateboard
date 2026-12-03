@@ -79,6 +79,8 @@ export { createMemoryBackend, createMemorySyncStore } from './adapters/memory';
 export {
     LEGACY_DRAW_KEY,
     PROJECT_KEY,
+    RESCUE_KEY,
+    RESCUE_MAX_CHARS,
     UNREADABLE_KEY,
     createProjectStorage,
     type ProjectDoc,

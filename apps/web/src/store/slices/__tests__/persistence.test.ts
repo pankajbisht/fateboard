@@ -60,3 +60,68 @@ describe('autosave timing (P2)', () => {
         expect(save).toHaveBeenCalledTimes(1);
     });
 });
+
+// BUG-292: the IndexedDB write started while the page unloads may never commit, so the unload also
+// writes a synchronous rescue copy of the same capture.
+describe('saving when the page unloads (BUG-292)', () => {
+    let save: ReturnType<typeof vi.spyOn>;
+    let rescue: ReturnType<typeof vi.spyOn>;
+    const doc = { pages: [], savedAt: '2026-12-03T10:00:00.000Z' } as unknown as ProjectDoc;
+    const capture = vi.fn(() => doc);
+    const peers = { canvas: {}, captureProject: capture, saveBoard: () => undefined };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        capture.mockClear();
+        save = vi.spyOn(projectStorage, 'save').mockResolvedValue(undefined);
+        rescue = vi.spyOn(projectStorage, 'rescue').mockReturnValue(true);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        save.mockRestore();
+        rescue.mockRestore();
+    });
+
+    it('a change made just before the unload is copied and written, from one capture', () => {
+        const p = createPersistence(() => peers);
+        p.schedule();
+        p.saveOnUnload();
+        expect(capture).toHaveBeenCalledTimes(1);
+        expect(rescue).toHaveBeenCalledWith(doc);
+        expect(save).toHaveBeenCalledWith(doc);
+    });
+
+    it('a save still being written when the page unloads is copied too', async () => {
+        save.mockReturnValue(new Promise<void>(() => undefined)); // never commits
+        const p = createPersistence(() => peers);
+        p.schedule();
+        await vi.advanceTimersByTimeAsync(PERSIST_DELAY_MS); // the debounced write starts
+        p.saveOnUnload();
+        expect(rescue).toHaveBeenCalledTimes(1);
+    });
+
+    it('nothing unsaved: no copy (beforeunload and pagehide both fire on a reload)', async () => {
+        const p = createPersistence(() => peers);
+        p.schedule();
+        await vi.advanceTimersByTimeAsync(PERSIST_DELAY_MS); // saved
+        p.saveOnUnload();
+        expect(rescue).not.toHaveBeenCalled();
+    });
+
+    it('the second unload event of the same reload does not copy again', () => {
+        save.mockReturnValue(new Promise<void>(() => undefined));
+        const p = createPersistence(() => peers);
+        p.schedule();
+        p.saveOnUnload(); // beforeunload
+        p.saveOnUnload(); // pagehide
+        expect(rescue).toHaveBeenCalledTimes(1);
+    });
+
+    it('never copies a half-loaded board (locked or switching pages)', () => {
+        const p = createPersistence(() => peers);
+        p.schedule();
+        p.state.lock++;
+        p.saveOnUnload();
+        expect(rescue).not.toHaveBeenCalled();
+    });
+});

@@ -115,8 +115,7 @@ test('clipping in real pixels, and layers survive a reload', async ({ editor, pa
     await page.getByRole('button', { name: /^Layer 2/ }).dblclick();
     await page.getByRole('textbox', { name: 'Layer name' }).fill('Ink');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(1500); // autosave (a reload within 1 s can lose it: BUG-292)
-    await page.reload();
+    await page.reload(); // at once: the unload keeps the last change (BUG-292)
     await page.waitForFunction(() => !!window.__fateboard?.ready());
     await expect
         .poll(() =>

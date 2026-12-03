@@ -55,6 +55,8 @@ export function createPersistence(get: () => PersistPeers) {
     // A failed autosave was shown; shown again only after a save works in between (BUG-162).
     let saveFailureShown = false;
     let unloadHandler: (() => void) | null = null;
+    // The unload copy was written and nothing changed since (BUG-292: one copy per unload).
+    let rescued = false;
 
     /** The autosave failed (storage full, blocked, private mode): say so once (BUG-162). */
     const reportSaveFailure = () => {
@@ -113,6 +115,7 @@ export function createPersistence(get: () => PersistPeers) {
     /** Debounced save of the whole project. */
     const schedule = () => {
         platform().window.setDirty(true); // not saved to a file since (the desktop asks before closing)
+        rescued = false; // a new change: the next unload copies again
         if (state.lock > 0) {
             state.dropped = true;
             return;
@@ -146,6 +149,27 @@ export function createPersistence(get: () => PersistPeers) {
     };
 
     /**
+     * The page is unloading (reload, tab closed): BUG-292. The IndexedDB write started now may never
+     * commit, so the same capture also goes to the synchronous rescue copy, which the next load
+     * prefers when it is newer. Covers a change still waiting for its save and a save still being
+     * written. A reload fires `beforeunload` and `pagehide`: only the first one copies.
+     */
+    const saveOnUnload = () => {
+        if (rescued || (timer === undefined && !writer.busy())) return;
+        cancel();
+        if (state.lock > 0 || state.unread || get().isPageSwitching || !get().canvas) return;
+        try {
+            const doc = get().captureProject?.({ thumbnail: false });
+            if (!doc) return;
+            rescued = true;
+            projectStorage.rescue(doc);
+            writer.flush(doc);
+        } catch (error) {
+            console.error('[canvas] failed to save the project on unload:', error);
+        }
+    };
+
+    /**
      * The saved board could not be opened (BUG-154). The editor starts empty and the next
      * autosave would replace the only copy, so it is kept under its own key first and the user
      * is offered the file.
@@ -172,7 +196,7 @@ export function createPersistence(get: () => PersistPeers) {
 
     const attachUnload = () => {
         if (typeof window === 'undefined' || unloadHandler) return;
-        unloadHandler = () => flush();
+        unloadHandler = () => saveOnUnload();
         window.addEventListener('beforeunload', unloadHandler);
         window.addEventListener('pagehide', unloadHandler);
     };
@@ -184,5 +208,14 @@ export function createPersistence(get: () => PersistPeers) {
         unloadHandler = null;
     };
 
-    return { state, cancel, schedule, flush, keepUnreadableBoard, attachUnload, detachUnload };
+    return {
+        state,
+        cancel,
+        schedule,
+        flush,
+        saveOnUnload,
+        keepUnreadableBoard,
+        attachUnload,
+        detachUnload,
+    };
 }

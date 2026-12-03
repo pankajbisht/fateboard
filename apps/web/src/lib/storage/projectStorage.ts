@@ -23,6 +23,16 @@ export const LEGACY_DRAW_KEY = 'drawJson';
 export const UNREADABLE_KEY = 'project.unreadable';
 /** Set once the pre-opendb IndexedDB database was copied; it is never read again after that. */
 export const LEGACY_ADOPTED_KEY = 'legacy-indexeddb-adopted';
+/**
+ * The project as it was when the page unloaded (BUG-292), in the synchronous `prefs` store: an
+ * IndexedDB write started while the page goes may never commit, a localStorage write always does.
+ */
+export const RESCUE_KEY = 'project.rescue';
+/**
+ * Larger boards (photos) get no rescue copy: localStorage holds about 5 MB per site, shared with the
+ * settings, and a full one would stop settings from saving. They still get the IndexedDB write.
+ */
+export const RESCUE_MAX_CHARS = 1_500_000;
 
 export type ProjectDoc = {
     app: 'fateboard';
@@ -72,6 +82,26 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         current().prefs?.remove(LEGACY_DRAW_KEY);
     };
 
+    /** `savedAt` of a rescue copy that is still stored: removed once a save at least as new works. */
+    let rescueAt: string | null = null;
+
+    /** The rescue copy, when it is a dated project (else nothing: it cannot be ordered). */
+    const readRescue = (): ProjectDoc | null => {
+        try {
+            const raw = current().prefs?.get(RESCUE_KEY);
+            if (typeof raw !== 'string') return null;
+            const parsed: unknown = JSON.parse(raw);
+            return isProjectDoc(parsed) && typeof parsed.savedAt === 'string' ? parsed : null;
+        } catch {
+            return null;
+        }
+    };
+
+    const removeRescue = () => {
+        current().prefs?.remove(RESCUE_KEY);
+        rescueAt = null;
+    };
+
     /** Copies the old database once; returns its project (if any). Rejects if copying fails. */
     const adoptLegacyStore = async (): Promise<unknown> => {
         const { backend, legacy } = current();
@@ -97,10 +127,19 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
             resolved = { ...current(), backend: next, legacy: null };
         },
 
-        /** The saved project, else the pre-project single canvas, else null. */
+        /**
+         * The saved project (or its rescue copy when that is newer: the last write before an unload
+         * did not commit, BUG-292), else the pre-project single canvas, else null.
+         */
         async load(): Promise<StoredBoard | null> {
             let raw = await current().backend.get(PROJECT_KEY);
             if (raw === undefined) raw = await adoptLegacyStore();
+            const rescued = readRescue();
+            if (rescued) {
+                rescueAt = rescued.savedAt ?? null; // kept until a newer save works
+                const saved = isProjectDoc(raw) ? (raw.savedAt ?? '') : '';
+                if (rescued.savedAt! > saved) return { kind: 'project', project: rescued };
+            }
             if (isProjectDoc(raw)) return { kind: 'project', project: raw };
             const legacy = readLegacyDraw();
             return legacy ? { kind: 'legacy', canvasJSON: legacy } : null;
@@ -109,6 +148,25 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         async save(doc: ProjectDoc): Promise<void> {
             await current().backend.set(PROJECT_KEY, doc);
             removeLegacyDraw();
+            // an older write finishing late must not remove a newer rescue copy
+            if (rescueAt !== null && (doc.savedAt ?? '') >= rescueAt) removeRescue();
+        },
+
+        /**
+         * Synchronous copy of `doc` for the page that is unloading (BUG-292). False when there is no
+         * synchronous store, the board is too large (`RESCUE_MAX_CHARS`) or the write failed.
+         */
+        rescue(doc: ProjectDoc): boolean {
+            const prefs = current().prefs;
+            if (!prefs || typeof doc.savedAt !== 'string') return false;
+            try {
+                const json = JSON.stringify(doc);
+                if (json.length > RESCUE_MAX_CHARS || !prefs.set(RESCUE_KEY, json)) return false;
+                rescueAt = doc.savedAt;
+                return true;
+            } catch {
+                return false;
+            }
         },
 
         /**
@@ -122,6 +180,7 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         async clear(): Promise<void> {
             await current().backend.delete(PROJECT_KEY);
             removeLegacyDraw();
+            removeRescue();
         },
     };
 }

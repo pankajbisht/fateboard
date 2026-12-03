@@ -19,7 +19,7 @@ Mount path: `pages/Editor/Editor.tsx` → `<CanvasBoard mode pageSize>` → `Can
     4. `defaultSettings()` → `setPageFormat(settings.format, settings.orientation)` (page slice → `applyPageSize` → `setDimensions` + VPT + `drawBackground`) and `setBrush()`.
     5. `loadLib(canvas)` → `geditor = new MultiStopGradientTool(canvas, () => get().fill)`.
     6. `registerCanvasEvents(canvas)` (see Events) + `installShapeBehavior(canvas)`.
-    7. Adds `beforeunload`/`pagehide` → `flushPersist`.
+    7. Adds `beforeunload`/`pagehide` → save on unload (pending change → IndexedDB write + synchronous rescue copy, BUG-292).
     8. Async `restoreFromStorage()` (takes `persistLock`, reads the project from IndexedDB via `projectStorage.load()` → `importProject(project)`; an old opendb `drawJson` board → `importJSON(saved, {persist:false})`), then `initPages()`.
 3. Back in `CanvasSurface`: sets `stopContextMenu`, wires the `contextmenu` canvas event to `openMenu(...)`, adds
    `calcOffset` refreshers (pointerdown/enter, scroll, resize), then `initHistory()`. Content comes only from step 2.8
