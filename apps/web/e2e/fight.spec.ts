@@ -10,7 +10,12 @@ type Fight = {
     intensity: string;
     effects: Record<string, boolean>;
 };
-type Clip = { fightClip?: { count: number; first: number; start: number; fps: number } };
+type Clip = {
+    fightClip?: { count: number; first: number; start: number; fps: number };
+    __clipFrame?: number;
+    __clipShow?: unknown;
+    getObjects: () => unknown[];
+};
 
 async function twoFighters(
     editor: { openPanel: (n: string) => Promise<void> },
@@ -62,14 +67,14 @@ test('a combo plays on the page as a clip the timeline steps through', async ({ 
             const objs = (
                 window.__fateboard!.state('canvas') as { getObjects: () => Clip[] }
             ).getObjects();
-            const c = objs.find((o) => o.fightClip) as
-                (Clip & { getObjects: () => { visible: boolean }[] }) | undefined;
+            const c = objs.find((o) => o.fightClip);
             if (!c?.fightClip) return null;
-            const kids = c.getObjects();
-            const { first, count } = c.fightClip;
+            const { count } = c.fightClip;
             return {
                 count,
-                shown: kids.slice(first, first + count).findIndex((k) => k.visible),
+                // one image painted with the frame for the playhead (2026-12-04: a drawing per frame before)
+                kids: c.getObjects().length,
+                shown: c.__clipFrame ?? -1,
                 duration: window.__fateboard!.state('animDuration') as number,
                 end: c.fightClip.start + (count / c.fightClip.fps) * 1000,
             };
@@ -79,9 +84,10 @@ test('a combo plays on the page as a clip the timeline steps through', async ({ 
     await page.evaluate(() => (window.__fateboard!.state('stop') as () => void)());
     const first = (await clip())!;
     expect(first.count).toBeGreaterThan(10);
+    expect(first.kids).toBe(1);
     expect(first.duration).toBeGreaterThanOrEqual(Math.floor(first.end));
-    expect(first.shown).toBe(0);
-    // scrub to the middle: a later drawing shows, and only one
+    await expect.poll(async () => (await clip())!.shown).toBe(0);
+    // scrub to the middle: a later frame shows
     await page.evaluate(
         (t) => (window.__fateboard!.state('seek') as (ms: number) => void)(t),
         first.end / 2,
@@ -91,7 +97,8 @@ test('a combo plays on the page as a clip the timeline steps through', async ({ 
 
 // 2026-11-27 (owner): "Play on page" made the app slow (one clip = 12k shapes, 16 MB in every undo step and
 // autosave) and the timeline had to be found by hand. Now the clip plays on the timeline right away, is saved as
-// a poster + recipe, and an undo / redo brings every drawing back.
+// a poster + recipe, and an undo / redo brings it back. 2026-12-04: the clip is one image painted from cached
+// frames, so a redo paints from the same frames (nothing is drawn again).
 test('Play on page opens the timeline and plays; the clip stays light through undo and redo', async ({
     editor,
     page,
@@ -105,26 +112,15 @@ test('Play on page opens the timeline and plays; the clip stays light through un
     await expect.poll(() => editor.state<number>('currentTime')).toBeGreaterThan(0);
     await page.evaluate(() => (window.__fateboard!.state('pause') as () => void)());
 
-    const drawings = () =>
+    const live = () =>
         page.evaluate(() => {
-            const c = (
-                window.__fateboard!.state('canvas') as {
-                    getObjects: () => (Clip & {
-                        getObjects: () => { getObjects?: () => unknown[] }[];
-                    })[];
-                }
-            )
+            const c = (window.__fateboard!.state('canvas') as { getObjects: () => Clip[] })
                 .getObjects()
                 .find((o) => o.fightClip);
             if (!c?.fightClip) return null;
-            const { first, count } = c.fightClip;
-            return c
-                .getObjects()
-                .slice(first, first + count)
-                .map((k) => k.getObjects?.().length ?? 0);
+            return { kids: c.getObjects().length, painted: typeof c.__clipShow === 'function' };
         });
-    const full = (await drawings())!;
-    expect(full.filter((n) => n > 0).length).toBeGreaterThan(10);
+    expect(await live()).toEqual({ kids: 1, painted: true });
     const historyMB = () =>
         page.evaluate(
             () =>
@@ -134,14 +130,14 @@ test('Play on page opens the timeline and plays; the clip stays light through un
                 ) / 1e6,
         );
     await expect.poll(historyMB).toBeGreaterThan(0);
-    expect(await historyMB()).toBeLessThan(3);
+    expect(await historyMB()).toBeLessThan(1);
 
-    // undo takes the clip away, redo brings it back with every drawing
+    // undo takes the clip away, redo brings it back, painting from its frames again
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+z');
-    await expect.poll(drawings).toBeNull();
+    await expect.poll(live).toBeNull();
     await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect.poll(drawings, { timeout: 30_000 }).toEqual(full);
+    await expect.poll(live, { timeout: 30_000 }).toEqual({ kids: 1, painted: true });
 });
 
 test('a combo you build is saved and still there after a reload', async ({ editor, page }) => {

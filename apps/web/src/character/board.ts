@@ -1,4 +1,5 @@
 import * as fabric from 'fabric';
+import { PX_PER_CM } from './render/pageScale';
 import {
     DEFAULT_TONE,
     normalizeTone,
@@ -25,11 +26,8 @@ export interface CharacterData {
 
 type WithData = fabric.FabricObject & { characterData?: unknown };
 
-/**
- * Drawing scale: px per cm of the character, before the page / zoom creation scale (lib/canvas/creationScale).
- * A fixed scale keeps sizes true: a child is smaller than an adult, and a changed body changes size on Update.
- */
-export const PX_PER_CM = 2.2;
+/** Drawing scale: px per cm of the character (render/pageScale.ts). */
+export { PX_PER_CM };
 
 export async function buildCharacterObject(data: CharacterData): Promise<fabric.Group | null> {
     const model = renderCharacter(data.character, data.camera);

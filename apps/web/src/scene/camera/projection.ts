@@ -8,6 +8,8 @@ import type { AspectId, SceneCamera, V3 } from '../schema/types';
 export type P2 = [number, number];
 
 export const FRAME_W = 1000;
+/** px per frame unit before the page / zoom creation scale: the 1000-unit frame is 800 px wide on the page. */
+export const SCENE_PX = 0.8;
 /** Nothing closer than this is drawn (cm): polygons are clipped here. */
 export const NEAR = 5;
 const SENSOR_MM = 36;

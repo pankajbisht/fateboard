@@ -801,7 +801,8 @@ ground under the frame at 72 % height, else the stage; moved aside from props wi
 
 ## 39. Fight: `createFightSlice.ts` (+ `src/scene/combat/`, `animation/clips.ts`, docs/COMBAT_PACK.md)
 
-Purpose: the user's saved fight combos and placing a combo on the page as a fight clip. Added 2026-11-27, before
+Purpose: the user's saved fight combos and placing a combo on the page as a fight clip; since 2026-12-04 also acting
+clips (one character or more: body, eyes, mouth, hair; docs/COMBAT_PACK.md §10). Added 2026-11-27, before
 `createAnimationSlice`.
 
 | Key | Type | Notes |
@@ -812,6 +813,7 @@ Purpose: the user's saved fight combos and placing a combo on the page as a figh
 | `saveFightCombo(combo)` | action → `Promise<boolean>` | upsert by id, toast |
 | `deleteFightCombo(id)` | action → `Promise<boolean>` | the UI asks first (`confirmDialog`, danger) |
 | `placeFightClip(comboId)` | action → `Promise<boolean>` | bakes the combo for the Scene Studio's two fighters (`studioScene.fight`'s pair, else the first two), builds the clip group (`scene/board.ts` `buildFightClipObject`, `fightClip` in CUSTOM_PROPS), adds it at the view centre at the page's creation scale, starts it at `currentTime` and stretches `animDuration` to fit. The clip carries its recipe and is saved as a poster (BUG-283) |
+| `placeActingClip(ids, acting)` | action → `Promise<boolean>` | 2026-12-04: bakes the chosen Scene Studio characters acting (`scene/acting/clip.ts` `buildActingClip`, any 1–5 of them; `Acting` = posture, eyes, mouth, hair, seconds), then places it exactly like `placeFightClip` (shared `putOnPage`: recipe `{ kind: 'acting', … }`, middle of the view, at the playhead, timeline stretched); false + toast without a canvas / scene / anyone chosen or when an id is not in the scene |
 | `registerFightClipEvents(canvas)` / `unregisterFightClipEvents(canvas)` | actions | called by the Canvas slice's `registerCanvasEvents` / `unregisterCanvasEvents`: on `object:added`, a clip with a recipe gets its drawings back (`restoreFightClipFrames`, cached per recipe), then the frame for `currentTime` (`applyClipsAt`) and one render. No history step (the saved poster is the same) |
 
 Cross-slice: reads `canvas`, `studioScene`, `currentTime`, `animDuration`, `showToast`, `pageWidth` / `boardMode`

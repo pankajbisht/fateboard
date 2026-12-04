@@ -855,6 +855,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                 items: [
                     'Poses: 278 poses (standing, gestures, walk and run, sitting, fight, sports, emotion, daily life, dance, work, lying down, action, boxing, Muay Thai and army). Search by name or tag',
                     'In a scene with two or more people, Together gives contact poses (hug, handshake, arm round a shoulder, high-five) that fit the heights of both people',
+                    'Animate (a character alone, or a scene from one character up): pick what the body does (walk, run, sneak, march, jump, dance; talk with your hands, nod, shrug, think; wave, point, clap, cheer, bow; laugh, cry; fighting stance, punches, kicks, dodging), the eyes (blink, glance), the mouth (talk, take turns, smile, laugh) and the hair (breeze, gusts). In a scene, walkers cross the scene the way they face (or stay on the spot). Preview it, then Place animation plays it on the timeline',
                     'Every pose fits every body: feet stay on the floor for a child, an adult or an elder',
                     'Mirror flips the pose left to right',
                     'Turn the camera all the way round, tilt it, and pick a shot: full body, knee, waist, bust or close-up',

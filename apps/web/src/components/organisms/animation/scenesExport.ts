@@ -1,5 +1,5 @@
 import { useStore } from '@store';
-import { applyTimelineAt } from '@/animation/clips';
+import { applyTimelineAt, clipsReady } from '@/animation/clips';
 import { parseAudioClips } from '@/animation/audio/audioClip';
 import { downloadBlob } from '@/animation/exportVideo';
 import type { ExportSettings } from '@/animation/exportRun';
@@ -49,6 +49,7 @@ export async function runScenesExport(
                 if (!now.canvas) return null;
                 now.canvas.discardActiveObject();
                 const c = now.canvas;
+                await clipsReady(c);
                 return {
                     canvas: c,
                     renderFrame: (t) => applyTimelineAt(c, useStore.getState().tracks, t, false),

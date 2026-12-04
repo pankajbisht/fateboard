@@ -25,7 +25,7 @@ fixed with tests (BUG-154 to BUG-158) and BUG-152 was closed. Seven more were fo
 browser.
 
 **Archive (2026-11-13):** fixed bugs moved to [BUGS_ARCHIVE.md](BUGS_ARCHIVE.md) to keep this file short to read. This
-file lists only bugs that are not fixed. Highest ID so far: **BUG-301**; new bugs take the next one. Look up any
+file lists only bugs that are not fixed. Highest ID so far: **BUG-303**; new bugs take the next one. Look up any
 ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to the archive with its new status.
 
 ## Summary
@@ -89,6 +89,8 @@ ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to t
 | BUG-284 | Minor  | fight clips / playback | open | Found while fixing BUG-283 (2026-11-27): (a) every rendered frame Fabric's `Group.shouldCache` / `willDrawShadow` walks all of a clip's children (12k shapes: ~1.5 ms a frame in headless Chromium, 9 % of the playback profile); the clip could answer from its visible layers only. (b) A video / GIF export started in the ~1 s after a reload or file open, before `restoreFightClipFrames` finished, would show the clip's empty slots (UNKNOWN - verify; export could wait for pending restores). |
 | BUG-288 | Medium | command palette page way out | open | Found while fixing BUG-287 (2026-12-01): `/command-palette` (`pages/Command/CommandPalette.tsx`) is a `root`-layout route too and has no link, logo or close button, so it is the same dead end (only Back leaves). Fix: give it the Help / Settings exits (logo → home, "Open editor" → `/draw`), or decide it should only be an in-editor dialog. Not reproduced in a browser |
 | BUG-301 | Minor  | character / heavy build | open | Left after BUG-299 (2026-12-03): (1) heavy, turned 25°: the far upper arm is behind the torso and the forearm in front of it, so the forearm starts with a cut at the top's hem; (2) heavy woman at 335°: a small bump at the side of the hip; (3) heavy man in a tank at 25°: a speck of skin below the far armpit; (4) heavy in a long top: the hem has a small nib at the side; (5) chef coat: the sleeve's outline breaks at the elbow (also before BUG-299) |
+| BUG-302 | Minor  | scene / fight clips (`scene/combat/clip.ts`) | open | Found 2026-12-04 by reading the code while adding acting clips: with three or more characters, a fight clip puts the bystanders in `base`, but `base` is drawn with `renderScene(…, 'set')`, which draws no actors (`cast` is only `all` / `actors`), so everyone but the two fighters vanishes while the clip plays (they come back only in a knockout's whole frames). Not reproduced in a browser. Fix idea: draw the bystanders in every frame as acting clips do (docs/COMBAT_PACK.md §10), or let the `set` layer draw the actors of `base` |
+| BUG-303 | Minor  | character / pose library (`data/posesA.ts`, `poses.ts`, `posesC.ts`) | open | Found 2026-12-04 on rendered sheets while adding acting gestures: the library poses `clap`, `namaste` and `laughing` cross the forearms in front of the chest instead of meeting the hands (wrists past the midline; `handsTogether` in `poses.ts` has the same angles), so a figure posed "Clap" looks like crossed arms. The acting clip no longer uses them (its own clap, laugh and beckon targets in `character/acting/gestures.ts`, angles searched on the rig: clap = raise 25, spread −10, twist −15, bend 85). Fix idea: re-search the library angles the same way; check every user of `handsTogether`. Test needed: hand gap at the chest in `poseFixes.test.ts` |
 
 ## Details
 
