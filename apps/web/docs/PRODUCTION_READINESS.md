@@ -24,16 +24,16 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 
 | Area               | Status | Evidence |
 | ------------------ | ------ | -------- |
-| Core editing flows | ⏳     | Full E2E (665 tests, Chromium + Firefox, `--workers=2`, load ~12) still running when this was written: 272 done, 0 failed. Result to follow. |
+| Core editing flows | ✅     | Full E2E, 665 tests (Chromium + Firefox, `--workers=2`, 20.1 min at load 12–18): 659 passed. The 6 failures were all Firefox (symmetry, text, text-tools: timeouts, one console-guard flake as BUG-205); those 3 specs rerun alone on Firefox: 13 / 13 passed. `e2e/acting.spec.ts` passed on both browsers. |
 | Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39). Still open: BUG-159 (Medium, load / data loss). |
 | Architecture       | ✅     | Guard tests green in the unit run (store keys, store API baseline with the new `placeActingClip`, storage boundary, file budget, guardrails). Clip slices load the scene code with `import()`, not statically. |
 | Robustness         | ✅     | Error boundary with autosave download / reset; failed chunk loads land there. Clips now bake in a worker (`scene/clips/clips.worker.ts`), so a long clip no longer hangs the page. |
 | Performance        | ⚠️     | Startup 136.4 KB gzip in 13 files (+3.1 KB since 11-25). Editor route +401.9 KB (own 75.8 KB) vs +336 KB on 11-25; the `store` chunk is 207.6 KB gzip own (631 kB raw); the build warns about chunks over 500 kB (`store`, `clips.worker` 462 kB raw). Growth over 43 commits, not attributed to one change (`main`'s build not compared). |
-| Accessibility      | ⏳     | axe specs are part of the E2E run above (result to follow); BUG-201 (dark-mode danger button contrast) still open (`known-bugs.spec`). |
+| Accessibility      | ⚠️     | axe specs pass on Chromium + Firefox in the run above; BUG-201 (dark-mode danger button contrast) still open (`known-bugs.spec`). |
 | Browsers / devices | ⚠️     | Chromium + Firefox locally and on `main` CI; WebKit / Safari still not in CI. |
 | Tests              | ✅     | 3728 unit tests (433 files) pass, 1 skipped; coverage 79.9 % lines / 78.4 % statements / 79.0 % functions / 69.8 % branches vs ratchet 54 / 52 / 54 / 45. |
 | Code quality       | ✅     | Lint 0 errors, 1 warning = the ratchet (the `any` in `SliceCreator`); Prettier + type-check clean; metrics flag 46 of 154 hotspot files (size / `any`), none of them new. |
-| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-160, BUG-161 (Q13). |
+| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-160, BUG-161 (Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
 | Operations         | ⚠️     | `main` pipeline + Pages deploy green (2026-11-28); rollback = revert the merge. Branch: 3 commits not pushed, no PR, no CI run; the Dockerfile changed but the image was not built here (Docker daemon off). No remote error reporting (owner: local log only). |
 | Docs               | ⚠️     | Acting clips documented (COMBAT_PACK §10, STATE, COMPONENTS, DECISIONS, CHARACTER_STUDIO). New: BUG-304 (§10 names files that do not exist). |
 
