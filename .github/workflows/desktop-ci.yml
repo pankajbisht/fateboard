@@ -119,10 +119,16 @@ jobs:
             - name: Allow the Chromium sandbox (Linux)
               if: runner.os == 'Linux'
               run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            # The runner pipes core dumps to systemd-coredump, which never finished dumping the page the recovery
+            # spec crashes: the process stayed in the kernel's dump wait (ps state I), so render-process-gone never
+            # fired and nothing reloaded (BUG-310). No core dumps here: a plain-file pattern + limit 0 = none.
+            - name: No core dumps (Linux)
+              if: runner.os == 'Linux'
+              run: sudo sysctl -w kernel.core_pattern=core
             - name: E2E (Linux, virtual display)
               if: runner.os == 'Linux'
               working-directory: apps/desktop
-              run: xvfb-run -a pnpm run e2e
+              run: ulimit -c 0 && xvfb-run -a pnpm run e2e
             - name: E2E
               if: runner.os != 'Linux'
               working-directory: apps/desktop
