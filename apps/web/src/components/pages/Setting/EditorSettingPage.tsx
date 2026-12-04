@@ -1,6 +1,13 @@
+import clsx from 'clsx';
 import { useMemo, useState, type ComponentType } from 'react';
+import { Link } from 'react-router-dom';
+import { PATHS } from '@/app/routes/paths';
+import { FOCUS_RING } from '@/components/atoms/control.styles';
+import { Icon } from '@/components/atoms/Icon';
 import { MBrandLogo } from '@/components/molecules/BrandLogo';
 import Preferences from '@/components/organisms/settings/ui/Preferences';
+import { useT } from '@/hooks/useT';
+import AppSettings from '@/components/organisms/settings/ui/AppSettings';
 import { Input } from '@/components/atoms/Input';
 
 interface SettingsSection {
@@ -34,9 +41,25 @@ const SECTIONS: SettingsSection[] = [
         ],
         component: Preferences,
     },
+    {
+        id: 'app',
+        label: 'App and storage',
+        keywords: [
+            'install',
+            'offline',
+            'pwa',
+            'storage',
+            'keep',
+            'boards',
+            'persistent',
+            'errors',
+        ],
+        component: AppSettings,
+    },
 ];
 
 export default function EditorSettingPage() {
+    const t = useT();
     const [activeId, setActiveId] = useState(SECTIONS[0].id);
     const [query, setQuery] = useState('');
 
@@ -55,18 +78,37 @@ export default function EditorSettingPage() {
         <div className="flex min-h-dvh flex-col bg-surface-muted text-ink md:flex-row">
             {/* Sidebar */}
             <aside className="flex w-full shrink-0 flex-col md:sticky md:top-0 md:h-dvh border-b border-line bg-surface p-5 md:w-72 md:border-b-0 md:border-r">
-                <div className="mb-5 flex items-center gap-x-2">
-                    <MBrandLogo />
-                    <h2 className="text-lg font-semibold text-ink">Settings</h2>
+                {/* The way out (BUG-287): the logo goes home, "Open editor" back to drawing, like the Help page. */}
+                <div className="mb-5 flex items-center justify-between gap-x-2">
+                    <div className="flex items-center gap-x-2">
+                        <Link
+                            to={PATHS.home}
+                            aria-label="Fateboard home"
+                            className={clsx('rounded-sm', FOCUS_RING)}
+                        >
+                            <MBrandLogo />
+                        </Link>
+                        <h2 className="text-lg font-semibold text-ink">Settings</h2>
+                    </div>
+                    <Link
+                        to={PATHS.draw}
+                        className={clsx(
+                            'inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-primary-ink hover:underline',
+                            FOCUS_RING,
+                        )}
+                    >
+                        Open editor
+                        <Icon name="chevron-right" />
+                    </Link>
                 </div>
 
                 <Input
                     id="settings-search"
                     type="search"
                     leadingIcon="magnifying-glass"
-                    aria-label="Search settings"
+                    aria-label={t('settings.search', 'Search settings')}
                     value={query}
-                    placeholder="Search settings"
+                    placeholder={t('settings.search', 'Search settings')}
                     autoComplete="off"
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -96,7 +138,7 @@ export default function EditorSettingPage() {
                                                         : 'text-ink hover:bg-surface-muted'
                                                 }`}
                                         >
-                                            {section.label}
+                                            {t(`settings.section.${section.id}`, section.label)}
                                         </button>
                                     </li>
                                 );

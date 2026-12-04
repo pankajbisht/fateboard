@@ -4,6 +4,7 @@ import { importSVG } from './svgImporter';
 import * as fabric from 'fabric';
 import { importFabricJSON } from './importFabricJSON';
 import { useStore } from '@/store';
+import { unpackProject } from '@/lib/fileFormat/fateboardFile';
 
 // export async function importFile(
 //   canvas: fabric.Canvas,
@@ -33,6 +34,7 @@ function getFileType(file: File) {
 
     if (ext === 'svg') return 'svg';
     if (ext === 'fateboard' || ext === 'json') return 'fabric-json';
+    if (ext === 'pdf' || ext === 'psd') return ext;
 
     if (['png', 'jpg', 'jpeg', 'webp'].includes(ext!)) {
         return 'image';
@@ -53,7 +55,8 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
     let data: unknown = null;
     let text = '';
     try {
-        text = await file.text();
+        // a .fateboard zip (file format v1, Q17) or plain JSON (older files)
+        text = await unpackProject(new Uint8Array(await file.arrayBuffer()));
         data = JSON.parse(text);
     } catch {
         /* not JSON: the board importer reports it */
@@ -70,23 +73,31 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
     return importFabricJSON(canvas, file);
 }
 
-export async function importFile(canvas: fabric.Canvas, file: File) {
+/** `at`: where a picture's centre goes (a drop); projects ignore it. */
+export async function importFile(canvas: fabric.Canvas, file: File, at?: { x: number; y: number }) {
     const type = getFileType(file);
 
     switch (type) {
         case 'image':
-            return timedAsync('import:image', () => importImage(canvas, file));
+            return timedAsync('import:image', () => importImage(canvas, file, at));
 
         case 'svg':
-            return importSVG(canvas, file);
+            return importSVG(canvas, file, at);
 
         case 'fabric-json':
             return importBoardOrProject(canvas, file);
 
+        // each with its reader, loaded on first use
+        case 'pdf':
+            return (await import('./pdf/pdfImporter')).importPDF(file);
+
+        case 'psd':
+            return (await import('./psd/psdImporter')).importPSD(file);
+
         default:
             void useStore.getState().alertDialog({
                 title: 'Unsupported file type',
-                message: `"${file.name}" can't be opened. Use PNG, JPG, WEBP, SVG, .fateboard or .json.`,
+                message: `"${file.name}" can't be opened. Use PNG, JPG, WEBP, SVG, PDF, PSD, .fateboard or .json.`,
             });
     }
 }

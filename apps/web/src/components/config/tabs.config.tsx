@@ -1,15 +1,35 @@
-import ExportCanvas from '../organisms/effects/ui/ExportCanvas';
-import { PathEffects } from '../organisms/effects/ui/PathEffects';
-import { RepeatAlongPath } from '../organisms/effects/ui/RepeatAlongPath';
-import { RepeatRadially } from '../organisms/effects/ui/RepeatRadially';
-import Filters from '../organisms/filter/ui/Filters';
+import { lazy } from 'react';
+
+// Every tab but Fill & Shadow, Pages and Layers loads on first open (docs/PERFORMANCE_AUDIT.md P5).
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, key: K) =>
+    lazy(() => load().then((m) => ({ default: m[key] })));
+const ExportCanvas = lazy(() => import('../organisms/effects/ui/ExportCanvas'));
+const PdfExportSection = lazy(() => import('../organisms/effects/ui/PdfExportSection'));
+const Filters = lazy(() => import('../organisms/filter/ui/Filters'));
+const TemplatesPanel = lazy(() => import('../organisms/effects/ui/TemplatesPanel'));
+const FontTemplatePanel = lazy(() => import('../organisms/fonts'));
+const PathEffects = named(() => import('../organisms/effects/ui/PathEffects'), 'PathEffects');
+const RepeatAlongPath = named(
+    () => import('../organisms/effects/ui/RepeatAlongPath'),
+    'RepeatAlongPath',
+);
+const RepeatRadially = named(
+    () => import('../organisms/effects/ui/RepeatRadially'),
+    'RepeatRadially',
+);
+const SymmetryPanel = named(() => import('../organisms/SymmetryPanel'), 'SymmetryPanel');
+const AutomataPanel = named(() => import('../organisms/generators/AutomataPanel'), 'AutomataPanel');
+const FractalPanel = named(() => import('../organisms/generators/FractalPanel'), 'FractalPanel');
+const SharedStylesPanel = named(
+    () => import('../organisms/styles/SharedStylesPanel'),
+    'SharedStylesPanel',
+);
+const ComponentsPanel = named(
+    () => import('../organisms/components/ComponentsPanel'),
+    'ComponentsPanel',
+);
+const MacroPanel = named(() => import('../organisms/generators/MacroPanel'), 'MacroPanel');
 import { FillShadowPanel } from '../organisms/FillShadowPanel';
-import { SymmetryPanel } from '../organisms/SymmetryPanel';
-import TemplateGallery from '../organisms/effects/ui/TemplateGallery';
-import FontTemplatePanel from '../organisms/fonts';
-import { AutomataPanel } from '../organisms/generators/AutomataPanel';
-import { FractalPanel } from '../organisms/generators/FractalPanel';
-import { MacroPanel } from '../organisms/generators/MacroPanel';
 import LayersTab from '../organisms/layer/LayersTab';
 import PagePanel from '../organisms/page/PagePanel';
 
@@ -39,12 +59,26 @@ export const TABS_CONFIG = [
         content: () => <FillShadowPanel />,
     },
     {
+        id: 'styles',
+        label: 'Styles',
+        icon: 'droplets',
+        closable: false,
+        content: () => <SharedStylesPanel />,
+    },
+    {
+        id: 'components',
+        label: 'Components',
+        icon: 'component',
+        closable: false,
+        content: () => <ComponentsPanel />,
+    },
+    {
         id: 'templates',
         label: 'Templates',
         icon: 'templates',
         closable: false,
         fullSize: true,
-        content: () => <TemplateGallery />,
+        content: () => <TemplatesPanel />,
     },
     {
         id: 'fonttemplates',
@@ -118,7 +152,12 @@ export const TABS_CONFIG = [
         label: 'Export',
         icon: 'file-export',
         closable: false,
-        content: () => <ExportCanvas />,
+        content: () => (
+            <>
+                <ExportCanvas />
+                <PdfExportSection />
+            </>
+        ),
     },
 
     // Animate moved to the bottom timeline dock (TimelineDock, 2026-11-17)

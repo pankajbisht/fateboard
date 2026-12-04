@@ -315,3 +315,17 @@ export const buildPresetShape = (
             return new fabric.Circle({ ...common, radius: s / 2 });
     }
 };
+
+/** A saved pattern read back from storage: only embedded images, never an address to fetch. */
+export const isSavedPattern = (raw: unknown): raw is SavedPattern => {
+    const p = raw as Partial<SavedPattern> | null;
+    return (
+        !!p &&
+        typeof p.id === 'string' &&
+        typeof p.dataUrl === 'string' &&
+        p.dataUrl.startsWith('data:image/') &&
+        typeof p.width === 'number' &&
+        typeof p.height === 'number' &&
+        typeof p.multiplier === 'number'
+    );
+};

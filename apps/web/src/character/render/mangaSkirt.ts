@@ -26,13 +26,21 @@ export function addSkirtDetail(
     if (look.band > 0) {
         const half = z.waistW * 0.4 * 1.06;
         const band = [
-            ring(ctx, 'spine1', t0 * 0.06, half, z.chestDepth * 0.41, 12, z.belly * 0.5),
+            ring(
+                ctx,
+                'spine1',
+                t0 * 0.06,
+                half,
+                z.chestDepth * 0.41 * z.waistDeep,
+                12,
+                z.belly * 0.5,
+            ),
             ring(
                 ctx,
                 'spine1',
                 t0 * (0.06 - look.band),
                 half * 1.02,
-                z.chestDepth * 0.42,
+                z.chestDepth * 0.42 * z.waistDeep,
                 12,
                 z.belly * 0.5,
             ),

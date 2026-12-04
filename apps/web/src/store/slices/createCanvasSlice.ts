@@ -1,4 +1,7 @@
 import * as fabric from 'fabric';
+import { loadProjectExtras } from './pages/projectExtras';
+import { isTextFloatTarget } from '@/lib/textTargets';
+import type { CanvasEvent, CanvasObject, EventHandler, SliceGet, SliceSet } from './canvas/types';
 
 import { fateboardCanvasConfig } from '@/components/config/fateboard.config';
 import { canvasPxPerCss } from '@/lib/canvas/deepZoom';
@@ -9,7 +12,9 @@ import { DEFAULT_CANVAS_PRESET } from '@/components/organisms/board/board.config
 import type { CanvasPreset } from '@/components/organisms/board/board.type';
 import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
 import { projectStorage, type StoredBoard } from '@/lib/storage';
-import { createPersistence, downloadText } from './canvas/persistence';
+import { createPersistence } from './canvas/persistence';
+import { downloadProjectFile } from '@/lib/fileFormat/fateboardFile';
+import { captureEarlyEdits, restoreEarlyEdits } from './canvas/earlyEdits';
 import { emptyAnimation } from '@/animation/engine';
 import { applySizeSetting, startBoardPreset } from '../pagePreset';
 import { resolveTool, type CanvasTool } from '../canvasTools';
@@ -31,22 +36,7 @@ const WHEEL_ZOOM_RATE = 0.0015;
 const PINCH_ZOOM_RATE = 0.01;
 const PINCH_DELTA_MAX = 50;
 
-type CanvasObject = any;
 type CanvasInstance = fabric.Canvas;
-type CanvasEvent = any;
-type SliceSet = (partial: any, replace?: boolean, action?: string) => void;
-type SliceGet = () => any;
-
-type EventHandler = (...args: any[]) => void;
-
-// interface EditingSession {
-//     canvas: CanvasInstance;
-//     group: CanvasObject;
-//     text: CanvasObject;
-//     onChanged: EventHandler;
-//     onExit: EventHandler;
-//     finished: boolean;
-// }
 
 const typeOf = (object: CanvasObject): string => String(object?.type ?? '').toLowerCase();
 
@@ -298,7 +288,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 case 'bucket':
                 case 'lasso':
                 case 'geometry':
-                case 'note': {
+                case 'note':
+                case 'text': {
                     // a tool slice (drawing / paint tools, notes) takes the clicks; nothing is picked
                     canvas.discardActiveObject();
                     canvas.selection = false;
@@ -316,9 +307,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                     if (activeObject) get().enterNodeMode?.();
                     break;
                 }
-
-                default: // 'select'
-                    break;
+                // 'select': the defaults above
             }
 
             canvas.requestRenderAll();
@@ -461,7 +450,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                       ? fill
                       : '#ffffff',
 
-                stroke: obj.stroke || '#111827',
+                stroke: isGradient(obj.stroke) ? get().stroke : obj.stroke || '#111827',
 
                 // Zero is a valid stroke width.
                 strokeWidth: obj.strokeWidth ?? 2,
@@ -499,8 +488,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
             persistence.cancel();
 
-            // New board = new project: one empty page, and no saved copy. A project that could not
-            // be read is kept: the user never saw it (BUG-173).
+            // new project: no saved copy; one that could not be read is kept, nobody saw it (BUG-173)
             if (!ps.unread) {
                 projectStorage.clear().catch((error) => {
                     console.error('[canvas] failed to clear the saved project:', error);
@@ -509,10 +497,10 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
             get().loadAnimationData?.(emptyAnimation());
             applyDefaultPreset();
-            set({ pages: [], currentPageId: null }, false, 'canvas/clearBoard:pages');
+            set({ pages: [], currentPageId: null }, false, 'canvas/clearBoard');
+            loadProjectExtras(get()); // no styles, no components
             get().initPages?.();
-            // a new board is a new history: without a base snapshot the first change could
-            // not be undone (BUG-156)
+            // a new history needs a base snapshot, or the first change cannot be undone (BUG-156)
             get().initHistory?.();
 
             set({
@@ -605,11 +593,12 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             ps.lock++;
             ps.dropped = false;
             let saveEditsAfter = false; // edited during the read: saved once unlocked (BUG-186)
+            const presetBefore = get().selectedPreset; // a size picked during the read stays (BUG-187)
 
             try {
                 let saved: StoredBoard | null;
                 try {
-                    saved = await projectStorage.load();
+                    saved = await persistence.loadProject(); // after another tab hands over (BUG-163)
                     ps.unread = false;
                 } catch (error) {
                     // Not "nothing saved": the project may be there. Never write over it (BUG-173).
@@ -630,13 +619,14 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
 
                 // nothing saved: the first board starts at the default size
                 if (!saved) {
-                    if (canvas.getObjects().length === 0) applyDefaultPreset();
+                    const fresh = get().selectedPreset === presetBefore;
+                    if (canvas.getObjects().length === 0 && fresh) applyDefaultPreset();
                     saveEditsAfter = ps.dropped;
                     return false;
                 }
 
-                // The user already started drawing; don't clobber it.
-                if (canvas.getObjects().length > 0) return false;
+                // Drawn during the read: open the saved project, then put that drawing on top (BUG-187).
+                const early = captureEarlyEdits(canvas, SERIALIZE_PROPS);
 
                 let opened = false;
                 try {
@@ -651,6 +641,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 } catch (error) {
                     console.error('[canvas] the saved board could not be loaded:', error);
                 }
+                const keep = opened || canvas.getObjects().length === 0 ? early : [];
+                if (await restoreEarlyEdits(canvas, keep)) saveEditsAfter = true;
                 if (!opened) {
                     applyDefaultPreset(); // an empty new board replaces it
                     await persistence.keepUnreadableBoard(saved);
@@ -677,7 +669,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                     get().exportProject?.() ??
                     JSON.stringify(serializeCanvas(canvas, SERIALIZE_PROPS));
 
-                downloadText(json, 'drawing.fateboard');
+                void downloadProjectFile(json); // a zip with the pictures as files (Q17)
             } catch (error) {
                 console.error('Failed to export canvas:', error);
             }
@@ -718,9 +710,9 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 return;
             }
 
-            // text shapes / sticky notes: hand over the object so the one text float
+            // text shapes / sticky notes / tables: hand over the object so the one text float
             // (CanvasBoard + FloatingTextToolbar) can anchor to it; header text tools stay off
-            if ((obj as { isTextShape?: boolean } | undefined)?.isTextShape) {
+            if (isTextFloatTarget(obj)) {
                 set(
                     { selectedObject: obj, showTextToolbar: false, isEditingText: false },
                     false,
@@ -833,8 +825,8 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 void Promise.resolve(get().restoreFromStorage())
                     .catch((err) => console.error('[init] restore failed', err))
                     .finally(() => {
-                        // The surface may have been disposed (mode switch) while restoring.
-                        if (get().canvas !== canvas) return;
+                        if (get().canvas !== canvas) return; // disposed (mode switch) meanwhile
+                        get().markPageOpened?.(); // first: a failing initPages never hides the page
                         get().initPages();
                         get().applyCanvasSizeSetting();
                     });
@@ -1026,7 +1018,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             };
 
             Object.entries(eventHandlers).forEach(([name, handler]) => {
-                canvas.on(name as any, handler as any);
+                canvas.on(name as keyof fabric.CanvasEvents, handler as (e: unknown) => void);
             });
 
             if (typeof document !== 'undefined' && !visibilityHandler) {
@@ -1058,7 +1050,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             if (!eventHandlers) return;
 
             Object.entries(eventHandlers).forEach(([name, handler]) => {
-                canvas.off(name as any, handler as any);
+                canvas.off(name as keyof fabric.CanvasEvents, handler as (e: unknown) => void);
             });
 
             eventHandlers = null;

@@ -23,8 +23,8 @@ const run = (cmd, args) => {
 };
 
 const failures = [];
-const types = run('npm', ['run', '--silent', 'type-check']);
-if (!types.ok) failures.push(`npm run type-check failed:\n${tail(types.out)}`);
+const types = run('pnpm', ['run', '--silent', 'type-check']);
+if (!types.ok) failures.push(`pnpm run type-check failed:\n${tail(types.out)}`);
 
 const sources = touched.filter((f) => f.startsWith('src/'));
 if (sources.length) {

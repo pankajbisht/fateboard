@@ -32,6 +32,7 @@ describe('guard hook (PreToolUse)', () => {
         ['dist/index.html'],
         ['coverage/index.html'],
         ['package-lock.json'],
+        ['../../pnpm-lock.yaml'],
     ])('blocks editing %s', (file) => {
         const r = edit(file);
         expect(r.status).toBe(2);
@@ -98,13 +99,13 @@ describe('guard hook: guardrails ask the owner', () => {
         decision('Write', { file_path: path.join(ROOT, 'src/lib/x.ts'), content });
 
     it('loosening a ratchet asks; tightening it does not', () => {
-        expect(change('package.json', '--max-warnings 243', '--max-warnings 260')).toBe('ask');
-        expect(change('package.json', '--max-warnings 243', '--max-warnings 240')).toBe('allow');
+        expect(change('package.json', '--max-warnings 1', '--max-warnings 20')).toBe('ask');
+        expect(change('package.json', '--max-warnings 1', '--max-warnings 0')).toBe('allow');
         expect(change('vitest.config.ts', 'statements: 52', 'statements: 40')).toBe('ask');
         expect(
             change(
                 'src/__tests__/fileBudget.test.ts',
-                "createCanvasSlice.ts': 1068",
+                "createCanvasSlice.ts': 1060",
                 "createCanvasSlice.ts': 1300",
             ),
         ).toBe('ask');

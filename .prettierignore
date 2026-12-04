@@ -1,0 +1,7 @@
+# Root-level formatting only: each app and package formats (and ignores) its own files.
+apps
+packages
+node_modules
+pnpm-lock.yaml
+deadcode
+.turbo

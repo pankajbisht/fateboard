@@ -1,20 +1,21 @@
+import { registerFontFace } from '@/lib/fonts/selfHostedFonts';
+
 /**
  * Font library for text shapes.
  *
- * Web fonts come from Google Fonts. Each one gets its own <link>, so a single bad
- * request can never break the others. The browser only downloads a font file once
- * a glyph actually uses it.
+ * Web fonts are self-hosted (@fontsource, `lib/fonts`): nothing is requested from Google, so they work
+ * offline. The browser only downloads a font file once a glyph actually uses it.
  *
- * To add a font: add one line to FONT_GROUPS. Single-weight fonts (most script and
- * handwriting fonts) must use web(label, generic, false), otherwise Google rejects
- * the request.
+ * To add a font: add one line to FONT_GROUPS, `pnpm add @fontsource/<name>`, then run
+ * `node scripts/fonts/gen-font-faces.mjs`. Single-weight fonts (most script and handwriting fonts) use
+ * web(label, generic, false).
  */
 
 export interface ShapeFont {
     label: string;
     /** value stored on the fabric Textbox (fontFamily) */
     value: string;
-    /** Google Fonts family name; undefined = system font (nothing to load) */
+    /** Web font family (self-hosted, `lib/fonts`); undefined = system font (nothing to load) */
     google?: string;
     /** font has both 400 and 700 */
     bold?: boolean;
@@ -147,14 +148,19 @@ export const matchFontValue = (fontFamily: string) =>
     FONT_OPTIONS.find((o) => firstFontFamily(o.value) === firstFontFamily(fontFamily))?.value ??
     fontFamily;
 
-/** Options with an unknown current font prepended, so the picker can still show it. */
-export const fontOptionsWith = (value: string) =>
-    !value || FONT_OPTIONS.some((o) => o.value === value)
-        ? FONT_OPTIONS
-        : [
-              { value, label: value.split(',')[0].replace(/['"]/g, '').trim() || value },
-              ...FONT_OPTIONS,
-          ];
+/** Options with the user's own fonts first, and an unknown current font prepended so the picker can still show it. */
+export const fontOptionsWith = (value: string, mine: readonly { name: string }[] = []) => {
+    const own = mine.map(({ name }) => ({
+        value: name,
+        label: name,
+        group: 'My fonts',
+        style: { fontFamily: name },
+    }));
+    const all = own.length ? [...own, ...FONT_OPTIONS] : FONT_OPTIONS;
+    return !value || all.some((o) => o.value === value)
+        ? all
+        : [{ value, label: value.split(',')[0].replace(/['"]/g, '').trim() || value }, ...all];
+};
 
 /** Flat list (kept for old imports). */
 export const SHAPE_FONTS = FONT_GROUPS.flatMap((g) =>
@@ -163,7 +169,7 @@ export const SHAPE_FONTS = FONT_GROUPS.flatMap((g) =>
 
 let injected = false;
 
-/** Adds the Google Fonts stylesheets once. Safe to call many times. */
+/** Declares every listed web font (self-hosted, regular + bold) once, for the font pickers. Safe to call many times. */
 export function injectFontStyles(): void {
     if (injected || typeof document === 'undefined') return;
     injected = true;
@@ -171,19 +177,8 @@ export function injectFontStyles(): void {
     FONT_GROUPS.forEach((g) =>
         g.fonts.forEach((f) => {
             if (!f.google) return;
-
-            const id = `shape-font-${f.google.replace(/\s+/g, '-').toLowerCase()}`;
-            if (document.getElementById(id)) return;
-
-            const link = document.createElement('link');
-            link.id = id;
-            link.rel = 'stylesheet';
-            link.href =
-                'https://fonts.googleapis.com/css2?family=' +
-                f.google.replace(/\s+/g, '+') +
-                (f.bold ? ':wght@400;700' : '') +
-                '&display=swap';
-            document.head.appendChild(link);
+            void registerFontFace(f.google, 400);
+            if (f.bold) void registerFontFace(f.google, 700);
         }),
     );
 }
@@ -196,6 +191,7 @@ export async function loadFont(fontFamilyValue: string): Promise<void> {
     if (!family) return;
 
     try {
+        await Promise.all([registerFontFace(family, 400), registerFontFace(family, 700)]);
         await Promise.all([
             document.fonts.load(`400 16px "${family}"`),
             document.fonts.load(`700 16px "${family}"`),

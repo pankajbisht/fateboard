@@ -7,10 +7,11 @@ import {
     addConnectorSmart,
     applyConnectorStyle,
     installConnectorBehavior,
+    isConnector,
     type ConnectorHooks,
-    type ConnectorMode,
-    type ConnectorStylePatch,
 } from '@/lib/utils/shapeConnectors';
+import { installConnectorLabels } from '@/lib/utils/connectorLabels';
+import type { TextShapeGroup, TextShapeParts, TextShapeText } from '@/lib/utils/textShape.types';
 import {
     openShapeTextEditor,
     closeShapeTextEditor as closeEditor,
@@ -18,53 +19,15 @@ import {
 import { installShapeTextFonts } from '@/lib/utils/shapeTextFonts';
 import { PAINT_DEFAULTS } from '@/lib/paintToggle';
 
-export interface NormalizedPath {
-    d: string;
-    w: number;
-    h: number;
-    open: boolean;
-}
+import type { NormalizedPath, ShapeOptions, ShapeSlice } from './shape/types';
 
-export interface ShapeResult {
-    ok: boolean;
-    error?: string;
-    type?: string;
-}
-
-export interface ShapeSlice {
-    addShape: (shapeType: string, options?: Record<string, any>) => void;
-    generateStarPoints: (
-        numPoints: number,
-        outerRadius: number,
-        innerRadius: number,
-    ) => { x: number; y: number }[];
-    createArrowShape: (obj: Record<string, any>) => fabric.Object;
-
-    /** text shapes */
-    fitTextShape: (group: fabric.Object) => void;
-    /** idempotent: wires text-shape + connector behaviour onto a canvas */
-    installShapeBehavior: (canvas: fabric.Canvas) => void;
-
-    /** connectors */
-    activeConnector: any | null;
-    addConnector: (mode?: ConnectorMode) => void;
-    updateConnectorStyle: (patch: ConnectorStylePatch) => void;
-
-    /** user-made shapes */
-    customShapes: ShapeDef[];
-    saveSelectionAsShape: (name: string, opts?: { text?: boolean }) => ShapeResult;
-    saveCustomPath: (name: string, d: string, opts?: { text?: boolean }) => ShapeResult;
-    removeCustomShape: (type: string) => void;
-    normalizePathData: (d: string) => NormalizedPath | null;
-    /** open / close the in-place text editor of a text shape */
-    editShapeText: (group: fabric.Object) => void;
-    closeShapeTextEditor: (commit?: boolean) => void;
-}
-
-export interface FabricObjectWithMaster extends fabric.Object {
-    __master?: fabric.Object; // reference to the parent
-    __instances?: fabric.Object[]; // clones linked to this master
-}
+export type {
+    FabricObjectWithMaster,
+    NormalizedPath,
+    ShapeOptions,
+    ShapeResult,
+    ShapeSlice,
+} from './shape/types';
 
 const TRANSPARENT = 'rgba(0,0,0,0)';
 // one source for new-shape paint (also what the dock's Add fill / Add stroke put back)
@@ -95,7 +58,7 @@ function buildBase(
     def: ShapeDef,
     w: number,
     h: number,
-    style: Record<string, any>,
+    style: Record<string, unknown>,
 ): fabric.Object | null {
     switch (def.kind) {
         case 'rect': {
@@ -137,7 +100,7 @@ function buildBase(
 }
 
 /** Build the fabric object for a catalog entry (wraps it with a textbox when def.text). */
-function buildShape(def: ShapeDef, raw: Record<string, any>): fabric.Object | null {
+function buildShape(def: ShapeDef, raw: ShapeOptions): fabric.Object | null {
     // textSize: the font size of a text shape's text (sticky notes, labelled shapes)
     const { width, height, radius, rx, ry, textSize = 18, ...style } = raw;
 
@@ -157,7 +120,7 @@ function buildShape(def: ShapeDef, raw: Record<string, any>): fabric.Object | nu
     // open shapes (lines, arrows, braces…) have no fill and need a visible stroke
     if (def.open || def.kind === 'line') {
         style.fill = TRANSPARENT;
-        style.strokeWidth = Math.max(style.strokeWidth ?? 2, 1);
+        style.strokeWidth = Math.max((style.strokeWidth as number | undefined) ?? 2, 1);
     }
 
     if (!def.text) return buildBase(def, w, h, style);
@@ -199,7 +162,7 @@ function buildShape(def: ShapeDef, raw: Record<string, any>): fabric.Object | nu
         splitByGrapheme: true,
     });
 
-    const group: any = new fabric.Group([base, text], {
+    const group = new fabric.Group([base, text], {
         left,
         top,
         originX,
@@ -207,7 +170,7 @@ function buildShape(def: ShapeDef, raw: Record<string, any>): fabric.Object | nu
         hasControls,
         customType,
         objectCaching: false,
-    } as Partial<fabric.GroupProps> & { customType?: string });
+    } as Partial<fabric.GroupProps> & { customType?: string }) as TextShapeGroup;
 
     Object.assign(group, { isTextShape: true, textInset: inset });
     attachParts(group);
@@ -220,15 +183,17 @@ function buildShape(def: ShapeDef, raw: Record<string, any>): fabric.Object | nu
 /* Text shapes: parts, fitting, resizing                                      */
 /* -------------------------------------------------------------------------- */
 
-function getParts(group: any): { box: any; text: any } {
-    const objs: any[] = group?.getObjects?.() ?? [];
-    const text = group.__text ?? objs.find((o) => o instanceof fabric.Textbox);
+function getParts(group: TextShapeGroup): TextShapeParts {
+    const objs: fabric.FabricObject[] = group?.getObjects?.() ?? [];
+    const text =
+        group.__text ??
+        (objs.find((o) => o instanceof fabric.Textbox) as TextShapeText | undefined);
     const box = group.__box ?? objs.find((o) => o !== text && !(o instanceof fabric.Textbox));
     return { box, text };
 }
 
 /** (Re)creates the references the canvas slice / dblclick editing relies on. */
-function attachParts(group: any) {
+function attachParts(group: TextShapeGroup) {
     const { box, text } = getParts(group);
     if (!box || !text) return;
     group.__box = box;
@@ -237,7 +202,7 @@ function attachParts(group: any) {
 }
 
 /** Make the textbox follow the shape width and grow the shape if the text is taller. */
-export function fitTextShape(group: any) {
+export function fitTextShape(group: TextShapeGroup) {
     if (!group?.isTextShape) return;
 
     const { box, text } = getParts(group);
@@ -265,7 +230,7 @@ export function fitTextShape(group: any) {
 }
 
 /** While dragging a handle: keep the text un-stretched and re-wrapped. */
-function liveScaleTextShape(g: any) {
+function liveScaleTextShape(g: TextShapeGroup | undefined) {
     if (!g?.isTextShape) return;
 
     const { box, text } = getParts(g);
@@ -286,7 +251,7 @@ function liveScaleTextShape(g: any) {
 }
 
 /** After resizing: push the group scale into the shape so text keeps its size. */
-function bakeTextShape(g: any) {
+function bakeTextShape(g: TextShapeGroup | undefined) {
     if (!g?.isTextShape) return;
 
     const sx = g.scaleX || 1;
@@ -312,7 +277,7 @@ function bakeTextShape(g: any) {
     fitTextShape(g);
 }
 /** Groups coming back from JSON (reload, undo) lose their __text/__box references. */
-function rehydrateTextShape(g: any) {
+function rehydrateTextShape(g: TextShapeGroup | undefined) {
     if (g?.isTextShape && !g.__text) attachParts(g);
 }
 
@@ -322,23 +287,25 @@ function rehydrateTextShape(g: any) {
 
 const installed = new WeakSet<object>();
 
-function installBehavior(canvas: any, hooks: ConnectorHooks) {
+function installBehavior(canvas: fabric.Canvas, hooks: ConnectorHooks) {
     if (!canvas || installed.has(canvas)) return;
     installed.add(canvas);
 
     // lets thin connectors be picked with the mouse
     canvas.targetFindTolerance = Math.max(canvas.targetFindTolerance ?? 0, 6);
 
-    canvas.on('object:added', (e: any) => rehydrateTextShape(e?.target));
-    canvas.on('object:scaling', (e: any) => liveScaleTextShape(e?.target));
-    canvas.on('object:modified', (e: any) => bakeTextShape(e?.target));
+    canvas.on('object:added', (e) => rehydrateTextShape(e?.target as TextShapeGroup));
+    canvas.on('object:scaling', (e) => liveScaleTextShape(e?.target as TextShapeGroup));
+    canvas.on('object:modified', (e) => bakeTextShape(e?.target as TextShapeGroup));
 
     // objects scaled inside a multi-selection get their transform baked on deselect
-    const bakeDeselected = (e: any) => (e?.deselected ?? []).forEach(bakeTextShape);
+    const bakeDeselected = (e: { deselected?: fabric.FabricObject[] }) =>
+        (e?.deselected ?? []).forEach((o) => bakeTextShape(o as TextShapeGroup));
     canvas.on('selection:cleared', bakeDeselected);
     canvas.on('selection:updated', bakeDeselected);
 
     installConnectorBehavior(canvas, hooks);
+    installConnectorLabels(canvas, isConnector, () => hooks.onCommit?.());
     // fonts only: formatting goes through the app's one text float (FloatingTextToolbar)
     installShapeTextFonts(canvas, { getParts, fit: fitTextShape });
 }
@@ -362,8 +329,8 @@ function saveCustomShapes(list: ShapeDef[]) {
 }
 
 /** fabric.Path (already simplified to absolute M/L/C/Q/Z) -> path in a 100x100 box. */
-function normalizePathObject(p: any): NormalizedPath | null {
-    const cmds: any[][] = p?.path;
+function normalizePathObject(p: fabric.Path): NormalizedPath | null {
+    const cmds = p?.path as (string | number)[][] | undefined;
     if (!Array.isArray(cmds) || cmds.length < 2) return null;
 
     const pw = p.width || 1;
@@ -378,8 +345,8 @@ function normalizePathObject(p: any): NormalizedPath | null {
                     i === 0
                         ? v
                         : i % 2 === 1
-                          ? round2(((v - ox) / pw) * 100)
-                          : round2(((v - oy) / ph) * 100),
+                          ? round2(((Number(v) - ox) / pw) * 100)
+                          : round2(((Number(v) - oy) / ph) * 100),
                 )
                 .join(' '),
         )
@@ -416,14 +383,14 @@ function normalizePoints(
     return { d, w, h, open: !closed };
 }
 
-function normalizeObject(obj: any): NormalizedPath | null {
+function normalizeObject(obj: fabric.FabricObject): NormalizedPath | null {
     switch (String(obj?.type).toLowerCase()) {
         case 'path':
-            return normalizePathObject(obj);
+            return normalizePathObject(obj as fabric.Path);
         case 'polygon':
-            return normalizePoints(obj.points, true);
+            return normalizePoints((obj as fabric.Polygon).points, true);
         case 'polyline':
-            return normalizePoints(obj.points, false);
+            return normalizePoints((obj as fabric.Polyline).points, false);
         case 'rect':
             return { d: 'M 0 0 H 100 V 100 H 0 Z', w: obj.width, h: obj.height, open: false };
         case 'circle':
@@ -471,10 +438,10 @@ function makeCustomDef(
 /* -------------------------------------------------------------------------- */
 
 export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
-    const api = () => get() as any;
+    const api = () => get();
 
     const hooks: ConnectorHooks = {
-        onActive: (connector) => set({ activeConnector: connector } as any),
+        onActive: (connector) => set({ activeConnector: connector }),
         onCommit: () => {
             api().persist?.();
             api().saveState?.();
@@ -487,7 +454,7 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
     const commitCustom = (list: ShapeDef[]) => {
         setCustomShapes(list);
         saveCustomShapes(list);
-        set({ customShapes: list } as any);
+        set({ customShapes: list });
     };
 
     return {
@@ -496,7 +463,7 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
 
         installShapeBehavior: (canvas) => installBehavior(canvas, hooks),
 
-        fitTextShape: (group) => fitTextShape(group),
+        fitTextShape: (group) => fitTextShape(group as TextShapeGroup),
 
         addShape: (shapeType, options = {}) => {
             const canvas = get().canvas;
@@ -521,7 +488,7 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
             const k = creationScaleOf(get());
             const sized = ['width', 'height', 'radius', 'rx', 'ry'].some((key) => key in clean);
 
-            const merged = {
+            const merged: ShapeOptions = {
                 left: center.x,
                 top: center.y,
                 originX: 'center',
@@ -545,6 +512,8 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
             if (!shape) return;
 
             Object.assign(shape, { shapeId: uid(), __instances: [] });
+            // a speech balloon remembers its kind: its tail can be dragged (store/comicBalloonTail)
+            if (def.category === 'balloons') Object.assign(shape, { balloonType: def.type });
 
             canvas.add(shape);
             canvas.setActiveObject(shape);
@@ -598,7 +567,7 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
 
         saveSelectionAsShape: (name, opts = {}) => {
             const canvas = get().canvas;
-            const obj: any = canvas?.getActiveObject();
+            const obj = canvas?.getActiveObject();
 
             if (!obj) return { ok: false, error: 'Select a shape on the canvas first.' };
 
@@ -645,17 +614,17 @@ export const createShapeSlice: SliceCreator<ShapeSlice> = (set, get) => {
             return points;
         },
 
-        editShapeText: (group: any) => {
+        editShapeText: (group: TextShapeGroup) => {
             const canvas = get().canvas;
             if (!canvas || !group?.isTextShape) return;
 
-            set({ isEditingText: true } as any);
+            set({ isEditingText: true });
 
             openShapeTextEditor(canvas, group, {
                 getText: (g) => getParts(g).text,
                 fit: fitTextShape,
                 onEnd: (changed, reselect) => {
-                    set({ isEditingText: false } as any);
+                    set({ isEditingText: false });
 
                     if (changed) hooks.onCommit?.(); // persist + one undo step
 

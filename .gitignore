@@ -18,6 +18,8 @@ lerna-debug.log*
 
 # Dependencies and build output
 node_modules
+# Turborepo local task cache
+.turbo
 dist
 dist-ssr
 dist-e2e

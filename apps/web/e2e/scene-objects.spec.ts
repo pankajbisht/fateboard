@@ -45,8 +45,10 @@ test('drag a prop onto the page: it lands where it was dropped', async ({ editor
     await page.getByRole('searchbox', { name: 'Search scene objects' }).fill('pine');
     const box = (await editor.settledCanvasBox())!;
     const target = { x: Math.round(box.width * 0.3), y: Math.round(box.height * 0.4) };
+    // `target` is on the page; the canvas element also covers the pasteboard around it (BUG-234)
+    const el = (await editor.canvas.boundingBox())!;
     await page.getByRole('button', { name: 'Add Pine tree' }).dragTo(editor.canvas, {
-        targetPosition: target,
+        targetPosition: { x: box.x - el.x + target.x, y: box.y - el.y + target.y },
     });
     await expect.poll(() => props(page)).toEqual(['tree-pine']);
 

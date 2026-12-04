@@ -7,17 +7,21 @@
  *
  * Formatting UI is NOT here: text shapes use the app's one text float (FloatingTextToolbar).
  */
+import { cache } from 'fabric';
+import type * as fabric from 'fabric';
+
 import { injectFontStyles, loadFont } from './shapeFonts';
+import type { TextShapeGroup, TextShapeParts } from './textShape.types';
 
 export interface ShapeTextFontsApi {
-    getParts: (group: any) => { box: any; text: any };
+    getParts: (group: TextShapeGroup) => TextShapeParts;
     /** re-wrap the text and grow the shape if needed */
-    fit: (group: any) => void;
+    fit: (group: TextShapeGroup) => void;
 }
 
 const installed = new WeakSet<object>();
 
-export function installShapeTextFonts(canvas: any, api: ShapeTextFontsApi) {
+export function installShapeTextFonts(canvas: fabric.Canvas, api: ShapeTextFontsApi) {
     if (!canvas || installed.has(canvas)) return;
     if (!canvas.wrapperEl) return;
     installed.add(canvas);
@@ -31,10 +35,12 @@ export function installShapeTextFonts(canvas: any, api: ShapeTextFontsApi) {
             return;
         }
 
+        // a font arrived: glyph widths measured with the fallback are stale (BUG-237, P8; refills lazily)
+        cache.clearFontCache();
         canvas
             .getObjects()
-            .filter((o: any) => o.isTextShape)
-            .forEach((g: any) => {
+            .filter((o): o is TextShapeGroup => !!(o as TextShapeGroup).isTextShape)
+            .forEach((g) => {
                 api.getParts(g).text?.initDimensions?.();
                 api.fit(g);
             });
@@ -43,8 +49,8 @@ export function installShapeTextFonts(canvas: any, api: ShapeTextFontsApi) {
     };
     document.fonts?.addEventListener?.('loadingdone', refitAll);
 
-    canvas.on('object:added', (e: any) => {
-        const t = e?.target;
+    canvas.on('object:added', (e) => {
+        const t = e?.target as TextShapeGroup | undefined;
         if (!t?.isTextShape) return;
         const family = api.getParts(t).text?.fontFamily;
         if (family) void loadFont(family);

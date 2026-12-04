@@ -33,13 +33,10 @@ import {
     type LayerKind,
 } from '@/lib/canvas/docLayers';
 import { installLayerCompositor } from '@/lib/canvas/layerCompositor';
+import { clearMask } from '@/lib/canvas/layerIsolate';
 
-export type PageLayerPatch = Partial<
-    Pick<
-        DocLayer,
-        'name' | 'visible' | 'locked' | 'opacity' | 'blend' | 'clip' | 'reference' | 'collapsed'
-    >
->;
+/** What `updatePageLayer` may change (PATCH_KEYS). */
+export type PageLayerPatch = Partial<Pick<DocLayer, (typeof PATCH_KEYS)[number]>>;
 
 export interface PageLayersSlice {
     /** The current page's layers and folders, bottom-first (mirror of `canvas.docLayers`). */
@@ -61,9 +58,14 @@ export interface PageLayersSlice {
     mergeLayerDown: (id: string) => boolean;
     /** Merge every shown layer into one (hidden layers stay). */
     flattenLayers: () => boolean;
+    /** The layer whose mask is being painted (new strokes go into its mask), or null (Layers v2). */
+    maskEditLayerId: string | null;
+    setMaskEditing: (id: string | null) => void;
+    /** Deletes a layer's mask strokes (one undo step). How many were removed. */
+    clearLayerMask: (id: string) => number;
 }
 
-type Obj = FabricObject & { layerId?: string };
+type Obj = FabricObject & { layerId?: string; layerMask?: boolean };
 type LayerCanvas = Canvas & { docLayers?: DocLayer[] };
 type Peers = PageLayersSlice & {
     canvas?: LayerCanvas | null;
@@ -84,6 +86,7 @@ const PATCH_KEYS = [
     'blend',
     'clip',
     'reference',
+    'alphaLock',
     'collapsed',
 ] as const;
 
@@ -161,6 +164,12 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
     return {
         pageLayers: defaultLayers(),
         activeLayerId: null,
+        maskEditLayerId: null,
+        clearLayerMask: (id) => clearMask(peers(), id),
+        setMaskEditing: (id) => {
+            set({ maskEditLayerId: id }, false, 'pageLayers/mask');
+            peers().canvas?.requestRenderAll();
+        },
 
         bindPageLayers: (canvas) => {
             const c = canvas as LayerCanvas;
@@ -180,6 +189,7 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
                 // master page under the layers; page guides (createDocumentSlice) and the timeline's onion
                 // skin / motion path (createTimelineSlice) over them
                 underlay: () => peers().pageUnderlay?.() ?? [],
+                maskEditing: () => get().maskEditLayerId,
                 paintOverlay: (ctx) => {
                     peers().paintPageOverlay?.(ctx);
                     peers().paintAnimationOverlay?.(ctx);
@@ -190,6 +200,13 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
             // the selection makes its layer active). Unknown ids are checked a microtask later: while a page loads,
             // objects are added before Fabric sets the saved `docLayers`, and their own ids must survive that.
             const pending = new Set<Obj>();
+            const tagNew = (o: Obj) => {
+                const p = peers() as Peers & { _isRestoring?: boolean; isPageSwitching?: boolean };
+                if (p._isRestoring || p.isPageSwitching) return;
+                if (get().maskEditLayerId === o.layerId) o.layerMask = true;
+                else if (stored.find((l) => l.id === o.layerId)?.alphaLock)
+                    o.globalCompositeOperation = 'source-atop';
+            };
             const flush = () => {
                 const leaves = new Set(leafOrder(stored));
                 for (const o of pending)
@@ -201,7 +218,10 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
             const onAdded = ({ target }: { target: FabricObject }) => {
                 const o = target as Obj;
                 if (!o || isLayerHelper(o)) return;
-                if (typeof o.layerId !== 'string') o.layerId = targetLeaf(stored);
+                if (typeof o.layerId !== 'string') {
+                    o.layerId = targetLeaf(stored);
+                    tagNew(o); // a new stroke: into the mask being painted, or alpha-locked (Layers v2)
+                }
                 if (!pending.size) queueMicrotask(flush);
                 pending.add(o);
             };

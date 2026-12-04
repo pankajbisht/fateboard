@@ -1,3 +1,4 @@
+import type { ClipInput } from '@/library/clip';
 import { propStorage } from '@/lib/storage';
 import { makePropPack } from '@/props/packFormat';
 import type { UserProp } from '@/props/userProps';
@@ -28,7 +29,10 @@ export interface PropLibraryActions {
 
 type Ctx = {
     set: (patch: Partial<PropLibraryState>, replace: false, action: string) => void;
-    get: () => PropLibraryState & { showToast?: (o: { message: string }) => void };
+    get: () => PropLibraryState & {
+        showToast?: (o: { message: string }) => void;
+        pushClip?: (input: ClipInput) => Promise<void>;
+    };
 };
 
 const parseList = async (raw: unknown[]) => {
@@ -74,6 +78,13 @@ export function createPropLibrary({ set, get }: Ctx): PropLibraryState & PropLib
                 await ensureLoaded();
                 await setList(await propStorage.upsert(prop));
                 toast(`“${prop.label}” added to My props.`);
+                const clip = { propId: prop.id };
+                void get().pushClip?.({
+                    kind: 'prop',
+                    name: prop.label,
+                    key: `prop:${prop.id}`,
+                    data: clip,
+                });
                 return true;
             } catch (err) {
                 console.error('[props] could not import the file', err);

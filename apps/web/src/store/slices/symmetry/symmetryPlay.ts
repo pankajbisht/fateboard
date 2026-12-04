@@ -7,6 +7,7 @@
  * - Mirror lens flag (the lens itself is a component that reads the board's pixels).
  */
 import * as fabric from 'fabric';
+import { baseTransform } from '@/lib/canvas/deepZoom';
 import { likeness } from '@/lib/canvas/symmetryAnalysis';
 import { seededRandom } from '@/lib/canvas/symmetryVariation';
 import { applyToPoint, reflection, type Pt } from '@/lib/canvas/symmetryMath';
@@ -59,10 +60,9 @@ export function paintTimeMachine(canvas: fabric.Canvas, step: number | null): vo
     if (!ctx) return;
     canvas.clearContext(ctx);
     if (step === null) return;
-    const r = canvas.getRetinaScaling();
     const v = canvas.viewportTransform;
     ctx.save();
-    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.setTransform(...baseTransform(canvas));
     ctx.fillStyle =
         typeof canvas.backgroundColor === 'string' && canvas.backgroundColor
             ? canvas.backgroundColor

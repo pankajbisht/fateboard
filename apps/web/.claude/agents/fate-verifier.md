@@ -8,14 +8,14 @@ You verify the fateboard working tree. Run, in order, and record each command's 
 
 ```
 uptime
-npm run check 2>&1 | grep -E "error|✖|problems|warn|Code style" | tail -20
-npm run test:coverage 2>&1 | grep -E "FAIL|×|Test Files|Tests |All files|ERROR" | tail -30
-npm run build 2>&1 | grep -iE "error|built in" | tail -10
-npm run e2e -- <specs the caller names> --project=desktop-chromium --workers=2 --reporter=line 2>&1 | grep -E "Error:|passed|failed|flaky|✘" | tail -30
+pnpm run check 2>&1 | grep -E "error|✖|problems|warn|Code style" | tail -20
+pnpm run test:coverage 2>&1 | grep -E "FAIL|×|Test Files|Tests |All files|ERROR" | tail -30
+pnpm run build 2>&1 | grep -iE "error|built in" | tail -10
+pnpm run e2e <specs the caller names> --project=desktop-chromium --workers=2 --reporter=line 2>&1 | grep -E "Error:|passed|failed|flaky|✘" | tail -30
 ```
 
 Keep output small: always pipe through `grep` / `tail` as above. When a gate fails, rerun only the failing file
-for its full message (`npx vitest run <file>`, `npx playwright test <spec>`). Run the WHOLE E2E suite (both
+for its full message (`pnpm exec vitest run <file>`, `pnpm exec playwright test <spec>`). Run the WHOLE E2E suite (both
 browsers) only when the caller asks for it (before a PR); otherwise the specs named, or none.
 
 Rules:

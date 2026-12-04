@@ -2,12 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type * as fabric from 'fabric';
 import { useStore } from '@store';
 import { readFill, readShadow, type FillSnapshot, type ShadowStyle } from '@/lib/fillStyle';
+import { EMPTY_STACK, stackOf, stackSupport, type PaintStack } from '@/lib/paintStack';
 import { collectPaintTargets } from '@/store/slices/colorSystemFixes';
 
 export type SelectionStyle = {
     count: number;
     fill: FillSnapshot;
     shadow: ShadowStyle | null;
+    /** The painted part's stroke: what it is painted with, and its width. */
+    stroke: FillSnapshot;
+    strokeWidth: number;
+    /** Its extra fills and strokes and inner shadow, and which of them it can have. */
+    stack: PaintStack;
+    support: ReturnType<typeof stackSupport>;
     /** Images have no fill to paint. */
     canFill: boolean;
     /** Object opacity 0..1 (the selection itself, not the painted child). */
@@ -43,6 +50,10 @@ function read(
     return {
         count: objects.length,
         fill: readFill(painted),
+        stroke: readFill(painted, 'stroke'),
+        strokeWidth: painted.strokeWidth ?? 0,
+        stack: stackOf(painted) ?? EMPTY_STACK,
+        support: stackSupport(painted),
         shadow: readShadow(first),
         canFill: (painted.type || '').toLowerCase() !== 'image',
         opacity: first.opacity ?? 1,

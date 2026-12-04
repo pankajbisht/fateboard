@@ -10,10 +10,10 @@ const key = (editor: Editor, combo: string) => editor.page.keyboard.press(combo)
 
 /** The canvas box once it stops moving (opening / closing a side panel animates the layout). */
 async function settledBox(editor: Editor) {
-    let prev = await editor.canvas.boundingBox();
+    let prev = await editor.canvasBox();
     for (let i = 0; i < 40; i++) {
         await editor.page.waitForTimeout(50);
-        const next = await editor.canvas.boundingBox();
+        const next = await editor.canvasBox();
         if (prev && next && prev.x === next.x && prev.y === next.y && prev.width === next.width)
             return next;
         prev = next;
@@ -23,7 +23,7 @@ async function settledBox(editor: Editor) {
 
 /** Click object `i` (undo / redo leave nothing selected, like design tools). */
 async function clickObject(editor: Editor, i: number) {
-    const box = (await editor.canvas.boundingBox())!;
+    const box = (await editor.canvasBox())!;
     const b = await editor.page.evaluate((n) => window.__fateboard!.bounds(n), i);
     const k = box.width / b.canvasWidth;
     await editor.page.mouse.click(
@@ -60,7 +60,7 @@ test.describe('core editing', () => {
         await editor.addShape('Circle');
         await settle(editor);
         // select both: drag a box around everything
-        const box = (await editor.canvas.boundingBox())!;
+        const box = (await editor.canvasBox())!;
         await page.mouse.move(box.x + 4, box.y + 4);
         await page.mouse.down();
         await page.mouse.move(box.x + box.width - 4, box.y + box.height - 4, { steps: 8 });
@@ -71,7 +71,7 @@ test.describe('core editing', () => {
         await expect.poll(() => count(editor)).toBe(1);
         await undoRedoRoundTrip(editor, 2, 1);
 
-        await editor.canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         await key(editor, 'ControlOrMeta+Shift+u');
         await expect.poll(() => count(editor)).toBe(2);
         await undoRedoRoundTrip(editor, 1, 2);

@@ -1,19 +1,19 @@
 /**
- * Design board deep zoom (BUG-221, decision Q2 amended 2026-11-16). The design canvas stays a page-sized
- * Fabric canvas with an identity viewport (export, thumbnails, templates, snapping and the rulers rely on
- * that). Only its pixel buffer changes: up to `MAX_BACKSTORE_PX` it covers the whole page (CanvasBoard,
- * `designRenderRatio`); past that, it covers just the visible part of the page (a "window") at full screen
- * density, drawn with a translated base transform, so zooming in to 6400 % stays sharp with a buffer no
- * bigger than the view. Pointer events get the window's offset back (`_getPointerImpl`).
+ * Design board window (deep zoom BUG-221, pasteboard BUG-234; decision Q2 amended 2026-11-16 and 2026-12-02).
+ * The design canvas stays a page-sized Fabric canvas with an identity viewport (export, thumbnails, templates,
+ * snapping and the rulers rely on that). Only its pixel buffer differs: it covers the part of the BOARD that is
+ * in view (the "window": page and the grey pasteboard around it, so its origin can be negative) at screen
+ * density, drawn under a translated base transform. Sharp at 6400 % and shapes past the page edge are drawn,
+ * with a buffer about the size of the view. Pointer events get the window's offset back (`_getPointerImpl`).
  *
  * Anything that maps the canvas to the screen asks `canvasClientRect` (the page's rectangle on screen,
  * whatever the buffer covers) or `baseTransform` (the context's page → device transform).
  */
-import { FabricObject, type Canvas, type Point } from 'fabric';
+import { FabricObject, IText, Point, type Canvas } from 'fabric';
 import type * as fabric from 'fabric';
-import { MAX_BACKSTORE_PX } from './renderRatio';
+import { boardDensity } from './renderRatio';
 
-/** The part of the page the buffer covers, in page px, and its densities. */
+/** The part of the board the buffer covers, in page px (0, 0 = the page's corner), and its densities. */
 export type ZoomWindow = {
     ox: number;
     oy: number;
@@ -21,47 +21,81 @@ export type ZoomWindow = {
     wh: number;
     /** CSS px per page px (fit × zoom). */
     scale: number;
-    /** Device px per page px (devicePixelRatio × scale). */
+    /** Device px per page px (screen density × scale). */
     ratio: number;
 };
 
 type WindowedCanvas = fabric.Canvas & {
     __fbWindow?: ZoomWindow | null;
     __fbPointerPatched?: boolean;
+    __fbBoundsPatched?: boolean;
     contextTop?: CanvasRenderingContext2D;
     contextContainer?: CanvasRenderingContext2D;
     _getPointerImpl?: (e: Event, fromViewport?: boolean) => fabric.Point;
 };
 
-/** Extra page area drawn around the view (CSS px), so a fast scroll never shows an empty edge. */
+/** Extra area drawn around the view (CSS px): a fast scroll shows no empty edge, a short one needs no redraw. */
 export const WINDOW_MARGIN_CSS = 96;
 
-/** Does a page this big at this density need a window (a full-page buffer would be too large)? */
-export const needsWindow = (pageW: number, pageH: number, ratio: number) =>
-    Math.max(pageW, pageH) * ratio > MAX_BACKSTORE_PX;
-
-/**
- * The visible part of the page: the scroller shows `view` (CSS px) from `scroll`, the artboard starts at
- * `art` (CSS px inside the stage) and is drawn at `scale` CSS px per page px.
- */
-export function visibleWindow(o: {
+/** What the board shows: CSS px, except `page` (page px). */
+export type BoardView = {
     scroll: { x: number; y: number };
     view: { w: number; h: number };
+    /** The artboard's position inside the stage. */
     art: { x: number; y: number };
+    /** The scrolled area: the window never passes it (it would make the board scroll further). */
+    stage: { w: number; h: number };
     page: { w: number; h: number };
+    /** CSS px per page px (fit × zoom). */
     scale: number;
     dpr: number;
     margin?: number;
-}): ZoomWindow | null {
+};
+
+const densityOf = (o: BoardView) =>
+    boardDensity(o.dpr, Math.max(o.view.w, o.view.h) + 2 * (o.margin ?? WINDOW_MARGIN_CSS));
+
+/** The window for this view: the visible part of the stage plus a margin, on whole device px. */
+export function visibleWindow(o: BoardView): ZoomWindow | null {
     const s = o.scale;
-    if (!(s > 0) || !(o.page.w > 0) || !(o.page.h > 0)) return null;
-    const m = (o.margin ?? WINDOW_MARGIN_CSS) / s;
-    const x0 = Math.max(0, Math.floor((o.scroll.x - o.art.x) / s - m));
-    const y0 = Math.max(0, Math.floor((o.scroll.y - o.art.y) / s - m));
-    const x1 = Math.min(o.page.w, Math.ceil((o.scroll.x + o.view.w - o.art.x) / s + m));
-    const y1 = Math.min(o.page.h, Math.ceil((o.scroll.y + o.view.h - o.art.y) / s + m));
-    if (x1 <= x0 || y1 <= y0) return null;
-    return { ox: x0, oy: y0, ww: x1 - x0, wh: y1 - y0, scale: s, ratio: Math.max(1, o.dpr) * s };
+    if (!(s > 0) || !(o.page.w > 0) || !(o.page.h > 0) || !(o.view.w > 0) || !(o.view.h > 0))
+        return null;
+    const m = o.margin ?? WINDOW_MARGIN_CSS;
+    const d = densityOf(o);
+    const span = (scroll: number, view: number, art: number, stage: number) => {
+        const from = Math.max(Math.ceil(-art * d), Math.floor((scroll - art - m) * d));
+        const to = Math.min(
+            Math.floor((stage - art) * d),
+            Math.ceil((scroll + view - art + m) * d),
+        );
+        return { from, size: to - from };
+    };
+    const x = span(o.scroll.x, o.view.w, o.art.x, o.stage.w);
+    const y = span(o.scroll.y, o.view.h, o.art.y, o.stage.h);
+    if (x.size <= 0 || y.size <= 0) return null;
+    const ratio = d * s;
+    return {
+        ox: x.from / ratio,
+        oy: y.from / ratio,
+        ww: x.size / ratio,
+        wh: y.size / ratio,
+        scale: s,
+        ratio,
+    };
+}
+
+/** Does the drawn window still cover the view at the same density? Then a scroll needs no redraw. */
+export function windowCovers(w: ZoomWindow, o: BoardView): boolean {
+    if (w.scale !== o.scale || w.ratio !== densityOf(o) * o.scale) return false;
+    const need = visibleWindow({ ...o, margin: 0, dpr: w.ratio / w.scale });
+    const slack = 1 / w.ratio;
+    return (
+        !!need &&
+        w.ox <= need.ox + slack &&
+        w.oy <= need.oy + slack &&
+        w.ox + w.ww >= need.ox + need.ww - slack &&
+        w.oy + w.wh >= need.oy + need.wh - slack
+    );
 }
 
 export const windowOf = (canvas: fabric.Canvas | null | undefined): ZoomWindow | null =>
@@ -139,8 +173,8 @@ function sizeElement(
     ctx: CanvasRenderingContext2D | undefined,
     w: ZoomWindow,
 ) {
-    el.width = Math.max(1, Math.ceil(w.ww * w.ratio));
-    el.height = Math.max(1, Math.ceil(w.wh * w.ratio));
+    el.width = Math.max(1, Math.round(w.ww * w.ratio));
+    el.height = Math.max(1, Math.round(w.wh * w.ratio));
     el.style.width = `${w.ww * w.scale}px`;
     el.style.height = `${w.wh * w.scale}px`;
     ctx?.setTransform(w.ratio, 0, 0, w.ratio, -w.ox * w.ratio, -w.oy * w.ratio);
@@ -189,11 +223,98 @@ function patchControls() {
     };
 }
 
-/** Draw only `w` of the page (deep zoom). The logical canvas stays page-sized. */
+/**
+ * Fabric clears and culls by the page (0, 0, width, height). On the board's own canvases that is the window, so the
+ * pasteboard is cleared too and shapes past the page edge are drawn. An export (retina off, its own context) keeps
+ * Fabric's page. Half a window of slack: shadows and blurs reach further than the box Fabric culls by.
+ */
+function patchBounds(canvas: WindowedCanvas) {
+    if (canvas.__fbBoundsPatched || !canvas.clearContext || !canvas.calcViewportBoundaries) return;
+    canvas.__fbBoundsPatched = true;
+    const clear = canvas.clearContext.bind(canvas);
+    canvas.clearContext = (ctx) => {
+        const w = canvas.__fbWindow;
+        if (!w || (ctx !== canvas.contextTop && ctx !== canvas.contextContainer)) return clear(ctx);
+        const px = 1 / w.ratio; // rounding: never leave a line at the window's edge
+        ctx.clearRect(w.ox - px, w.oy - px, w.ww + 2 * px, w.wh + 2 * px);
+    };
+    const bounds = canvas.calcViewportBoundaries.bind(canvas);
+    canvas.calcViewportBoundaries = () => {
+        const w = canvas.__fbWindow;
+        if (!w || !canvas.enableRetinaScaling) return bounds();
+        const x0 = w.ox - w.ww / 2;
+        const y0 = w.oy - w.wh / 2;
+        const x1 = w.ox + w.ww * 1.5;
+        const y1 = w.oy + w.wh * 1.5;
+        return (canvas.vptCoords = {
+            tl: new Point(x0, y0),
+            tr: new Point(x1, y0),
+            bl: new Point(x0, y1),
+            br: new Point(x1, y1),
+        });
+    };
+}
+
+type TextInternals = IText & {
+    clearContextTop: (restore?: boolean) => CanvasRenderingContext2D | undefined;
+    _calcTextareaPosition: () => Record<string, string>;
+};
+
+/**
+ * Text editing: Fabric places its hidden textarea, and the cursor of a text inside a clipped group (BUG-227), from
+ * retina × viewport only. For those two steps the viewport carries the window's offset (one prototype patch).
+ */
+function patchText() {
+    const proto = IText.prototype as unknown as TextInternals & { __fbDeepZoomText?: boolean };
+    if (proto.__fbDeepZoomText) return;
+    proto.__fbDeepZoomText = true;
+    const shifted = (canvas: fabric.Canvas, w: ZoomWindow): fabric.TMat2D => {
+        const [a, b, c, d, e, f] = canvas.viewportTransform;
+        return [a, b, c, d, e - w.ox, f - w.oy];
+    };
+    const place = proto._calcTextareaPosition;
+    proto._calcTextareaPosition = function (this: TextInternals) {
+        const canvas = this.canvas as fabric.Canvas | undefined;
+        const w = windowOf(canvas);
+        if (!canvas || !w) return place.call(this);
+        const vpt = canvas.viewportTransform;
+        canvas.viewportTransform = shifted(canvas, w);
+        try {
+            return place.call(this);
+        } finally {
+            canvas.viewportTransform = vpt;
+        }
+    };
+    const draw = proto.renderCursorOrSelection;
+    proto.renderCursorOrSelection = function (this: TextInternals) {
+        const canvas = this.canvas as fabric.Canvas | undefined;
+        const w = windowOf(canvas);
+        if (!canvas || !w || !this.isEditing || !this.findAncestorsWithClipPath().length)
+            return draw.call(this);
+        const vpt = canvas.viewportTransform;
+        const clear = this.clearContextTop;
+        // the top context already has the offset; only the buffers Fabric makes after this step need it
+        this.clearContextTop = (restore) => {
+            const ctx = clear.call(this, restore);
+            canvas.viewportTransform = shifted(canvas, w);
+            return ctx;
+        };
+        try {
+            return draw.call(this);
+        } finally {
+            canvas.viewportTransform = vpt;
+            delete (this as Partial<TextInternals>).clearContextTop;
+        }
+    };
+}
+
+/** Draw `w` of the board. The logical canvas stays page-sized. */
 export function applyWindow(canvas: fabric.Canvas, w: ZoomWindow): void {
     const c = canvas as WindowedCanvas;
     patchPointer(c);
     patchControls();
+    patchBounds(c);
+    patchText();
     c.__fbWindow = w;
     // export / thumbnails turn retina off (`toCanvasElement`): shadows and blur must not use the screen density then
     (c as { getRetinaScaling: () => number }).getRetinaScaling = () =>
@@ -210,15 +331,9 @@ export function applyWindow(canvas: fabric.Canvas, w: ZoomWindow): void {
             height: `${w.wh * w.scale}px`,
         });
     }
+    // resizing wiped the top canvas: redraw the stroke / selection box in progress
+    (c as unknown as { hasLostContext: boolean }).hasLostContext = true;
     c.calcOffset?.();
+    c.calcViewportBoundaries?.();
     c.requestRenderAll();
-}
-
-/** Back to a full-page buffer: the caller then sizes the canvas as usual (`setDimensions`). */
-export function clearWindow(canvas: fabric.Canvas): void {
-    const c = canvas as WindowedCanvas;
-    if (!c.__fbWindow) return;
-    c.__fbWindow = null;
-    const wrapper = c.wrapperEl;
-    if (wrapper) Object.assign(wrapper.style, { position: 'relative', left: '', top: '' });
 }

@@ -277,3 +277,25 @@ describe('unlink / link / select linked', () => {
         expect(new Set(selected.map((o: any) => o.linkId)).size).toBe(1);
     });
 });
+
+describe('linked clones keep real paints (BUG-295)', () => {
+    it('a gradient fill arrives as a gradient of its own, and syncing again changes nothing', async () => {
+        const { syncLinked } = await import('@/lib/linkedClones');
+        const gradient = new fabric.Gradient({
+            type: 'linear',
+            coords: { x1: 0, y1: 0, x2: 80, y2: 0 },
+            colorStops: [
+                { offset: 0, color: '#ff0000' },
+                { offset: 1, color: '#0000ff' },
+            ],
+        });
+        const [a, b] = [rect({ fill: gradient, linkId: 'L' }), rect({ linkId: 'L' })];
+        const board = createFakeCanvas([a, b]);
+        syncLinked(board as never, a, []);
+        expect(b.fill).toBeInstanceOf(fabric.Gradient);
+        expect(b.fill).not.toBe(a.fill);
+        const first = b.fill;
+        syncLinked(board as never, a, []);
+        expect(b.fill).toBe(first);
+    });
+});

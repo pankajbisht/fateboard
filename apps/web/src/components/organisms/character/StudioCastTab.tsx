@@ -12,6 +12,7 @@ import { IconButton } from '../../atoms/IconButton';
 import { EmptyState } from '../../molecules/EmptyState';
 import { PanelSection } from '../../molecules/PanelSection';
 import { CastGrid, useCastCharacters } from './CastGrid';
+import { StudioDescribe } from './StudioDescribe';
 import { focusStudio } from './studioFocus';
 
 const PAGE = 24;
@@ -58,6 +59,7 @@ export function StudioCastTab() {
 
     return (
         <>
+            <StudioDescribe />
             <PanelSection title="Your characters">
                 {status === 'error' ? (
                     <p role="alert" className="text-caption text-danger">

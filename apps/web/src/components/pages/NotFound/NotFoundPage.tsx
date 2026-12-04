@@ -99,7 +99,7 @@ export default function NotFound() {
             ctx.fillText('Score: ' + scoreRef.current, box, box);
         };
 
-        const collision = (head: { x: number; y: number }, array: any[]) => {
+        const collision = (head: { x: number; y: number }, array: { x: number; y: number }[]) => {
             for (let i = 0; i < array.length; i++) {
                 if (head.x === array[i].x && head.y === array[i].y) {
                     return true;

@@ -1,7 +1,17 @@
 // @vitest-environment node
 /** Design board fit (2026-11-17, InDesign "Fit Page" / "Fit width"): one formula for CanvasBoard and the Page slice. */
 import { describe, expect, it } from 'vitest';
-import { FIT_GAP, PORTRAIT_OPEN_ZOOM, fitGap, fitStage, openZoom, pageFitScale } from '../pageFit';
+import {
+    FIT_GAP,
+    PASTEBOARD,
+    PORTRAIT_OPEN_ZOOM,
+    fitGap,
+    fitStage,
+    keepCentre,
+    openZoom,
+    pageFitScale,
+    stageMargin,
+} from '../pageFit';
 
 describe('pageFitScale', () => {
     const view = { w: 1280, h: 758 };
@@ -84,5 +94,25 @@ describe('openZoom (portrait pages open a bit taller than the board, owner 2026-
 
     it('unknown view: the fit', () => {
         expect(openZoom({ w: 0, h: 0 }, { w: 1080, h: 1920 }, 0)).toBe(1);
+    });
+});
+
+describe('pasteboard (BUG-234)', () => {
+    const view = { w: 1280, h: 758 };
+
+    it('half the longer side of the page on every side, at least the frames and the gap', () => {
+        expect(stageMargin(view, { w: 1200, h: 600 }, 0)).toBe(1200 * PASTEBOARD);
+        expect(stageMargin(view, { w: 100, h: 60 }, 80)).toBe(FIT_GAP + 80);
+    });
+
+    it('a zoom keeps the page point in the middle of the view there', () => {
+        const was = { scroll: { x: 500, y: 300 }, view, art: { x: 600, y: 600 }, scale: 0.5 };
+        const now = { view: { w: 1000, h: 700 }, art: { x: 1200, y: 1200 }, scale: 1 };
+        const to = keepCentre(was, now);
+        const middle = (s: { x: number; y: number }, o: typeof now) => [
+            (s.x + o.view.w / 2 - o.art.x) / o.scale,
+            (s.y + o.view.h / 2 - o.art.y) / o.scale,
+        ];
+        expect(middle(to, now)).toEqual(middle(was.scroll, was));
     });
 });

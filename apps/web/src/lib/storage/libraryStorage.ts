@@ -21,6 +21,8 @@ export function createLibrary(backend: () => KeyValueBackend, key: string) {
     return {
         load,
         save: (list: unknown[]) => backend().set(key, list),
+        /** Read-modify-write of the whole list (the clipboard trims while it adds). */
+        update: change,
         /** Adds the item or replaces the one with its id. */
         upsert: <T extends { id: string }>(item: T) =>
             change((list) =>

@@ -10,7 +10,7 @@ import * as fabric from 'fabric';
 import { floodFillMask } from '@/lib/canvas/floodFill';
 import { loopArea, loopsToPath, simplifyLoop, traceContours } from '@/lib/canvas/traceContours';
 import { pointInPolygon } from '@/lib/canvas/lasso';
-import { windowOf } from '@/lib/canvas/deepZoom';
+import { windowOf, type ZoomWindow } from '@/lib/canvas/deepZoom';
 import { referenceFilter, type DocLayer } from '@/lib/canvas/docLayers';
 import type { BucketStyle } from './paintToolStyles';
 
@@ -173,6 +173,19 @@ function regionFill(
     return { fill, m, left, top, w, h };
 }
 
+/** What the fill may read: the window, cut to the page unless the click is on the pasteboard around it. */
+function visiblePart(canvas: fabric.Canvas, p: Pt, win: ZoomWindow) {
+    const all = { x: win.ox, y: win.oy, w: win.ww, h: win.wh };
+    const W = canvas.getWidth();
+    const H = canvas.getHeight();
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) return all;
+    const x = Math.max(0, all.x);
+    const y = Math.max(0, all.y);
+    const w = Math.min(W, all.x + all.w) - x;
+    const h = Math.min(H, all.y + all.h) - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
 /**
  * Fill at scene point `p` with `color`. `screen` = screen px per scene unit (gap / expand are screen px),
  * `whiteboard` = an infinite board (an area open to the edge of the view is not filled).
@@ -203,13 +216,7 @@ export function bucketFill(
     // deep zoom on the design board: render just the visible window (sharp); if the area reaches its edge it
     // goes on outside the view, so render the whole page instead
     const win = windowOf(canvas);
-    let r = regionFill(
-        canvas,
-        p,
-        style,
-        opts.screen,
-        win ? { x: win.ox, y: win.oy, w: win.ww, h: win.wh } : null,
-    );
+    let r = regionFill(canvas, p, style, opts.screen, win && visiblePart(canvas, p, win));
     if (win && r?.fill.touchesEdge) r = regionFill(canvas, p, style, opts.screen, null);
     if (!r || !r.fill.count) return { kind: 'none' };
     if (r.fill.touchesEdge && opts.whiteboard) return { kind: 'open' };

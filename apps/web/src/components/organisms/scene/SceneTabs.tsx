@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
+import { StudioAnimateTab } from '../character/StudioAnimateTab';
 import { SceneActorsTab } from './SceneActorsTab';
 import { SceneCameraTab } from './SceneCameraTab';
 import { SceneFrameTab } from './SceneFrameTab';
@@ -7,7 +8,7 @@ import { ScenePropsTab } from './ScenePropsTab';
 import { SceneSetTab } from './SceneSetTab';
 import { SceneTemplatesTab } from './SceneTemplatesTab';
 
-type Tab = 'start' | 'set' | 'props' | 'actors' | 'camera' | 'frame';
+type Tab = 'start' | 'set' | 'props' | 'actors' | 'camera' | 'frame' | 'animate';
 const TABS = [
     { value: 'start', label: 'Start' },
     { value: 'set', label: 'Place' },
@@ -15,6 +16,7 @@ const TABS = [
     { value: 'actors', label: 'Cast' },
     { value: 'camera', label: 'Camera' },
     { value: 'frame', label: 'Frame' },
+    { value: 'animate', label: 'Animate' },
 ] as const;
 
 /** The left side of the studio in Scene mode. */
@@ -25,6 +27,7 @@ export function SceneTabs() {
             <div className="shrink-0 p-2">
                 <SegmentedControl<Tab>
                     aria-label="Scene tabs"
+                    wrap
                     value={tab}
                     onChange={setTab}
                     options={[...TABS]}
@@ -37,6 +40,7 @@ export function SceneTabs() {
                 {tab === 'actors' && <SceneActorsTab />}
                 {tab === 'camera' && <SceneCameraTab />}
                 {tab === 'frame' && <SceneFrameTab />}
+                {tab === 'animate' && <StudioAnimateTab mode="scene" />}
             </div>
         </>
     );

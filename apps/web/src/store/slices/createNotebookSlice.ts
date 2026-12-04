@@ -11,6 +11,19 @@ import {
     type GridStyle,
 } from '@/lib/canvas/grid';
 import { paintGridStyle } from '@/lib/canvas/gridPainters';
+import { paintGuides } from '@/lib/canvas/snapGuidePainter';
+import {
+    NO_SNAP,
+    axisGuides,
+    bestSnap,
+    edgeSnap,
+    type Axis,
+    type Box,
+    type Guide,
+    type Reference,
+} from '@/lib/canvas/snapLines';
+import { spacingSnap } from '@/lib/canvas/spacingSnap';
+import type { RulerGuides } from '@/lib/document/rulerGuides';
 
 /* -------------------------------------------------------------------------- */
 /*                                    Types                                   */
@@ -50,38 +63,6 @@ export interface NotebookSlice {
 /** Set `excludeFromSnap = true` on any object that must never snap or be snapped to (node handles, helpers...). */
 type SnapTarget = fabric.FabricObject & { excludeFromSnap?: boolean };
 
-type Axis = 'x' | 'y';
-type SnapKind = 'grid' | 'object';
-
-interface AxisSnap {
-    delta: number;
-    line: number | null;
-    kind: SnapKind | null;
-}
-
-interface Guide {
-    axis: Axis;
-    pos: number; // canvas (scene) coordinate of the line
-    from: number | null; // segment start along the other axis; null = full length
-    to: number | null;
-    kind: SnapKind;
-}
-
-interface Box {
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-    cx: number;
-    cy: number;
-}
-
-interface Reference {
-    boxes: Box[];
-    xs: number[]; // every vertical snap line of every other object
-    ys: number[]; // every horizontal snap line of every other object
-}
-
 /* -------------------------------------------------------------------------- */
 /*                                  Constants                                 */
 /* -------------------------------------------------------------------------- */
@@ -99,7 +80,6 @@ const GRID_BEHIND_OBJECTS = true;
 const DEFAULT_SNAP_THRESHOLD = 8;
 const MAX_SNAP_THRESHOLD = 50;
 const MAX_REFERENCE_OBJECTS = 1000;
-const MATCH_EPSILON = 1; // scene units: how close counts as "aligned" for drawing guides
 
 type BoardMode = 'design' | 'whiteboard' | null | undefined;
 
@@ -109,28 +89,19 @@ const GRID_ON_BY_DEFAULT: Record<'design' | 'whiteboard', boolean> = {
     whiteboard: true,
 };
 
-// Industry-standard snap colour (Figma red). Magenta '#FF00FF'-style is the Illustrator / Canva look.
-const GUIDE_COLOR = '#F24822';
-const GRID_GUIDE_COLOR = 'rgba(242, 72, 34, 0.45)';
-const GUIDE_MARK_SIZE = 3;
-
 const LEFT_HANDLES = ['tl', 'ml', 'bl'];
 const RIGHT_HANDLES = ['tr', 'mr', 'br'];
 const TOP_HANDLES = ['tl', 'mt', 'tr'];
 const BOTTOM_HANDLES = ['bl', 'mb', 'br'];
 const CORNER_HANDLES = ['tl', 'tr', 'bl', 'br'];
 
-const NO_SNAP: AxisSnap = { delta: 0, line: null, kind: null };
 const NO_GRID_STEPS = { x: null, y: null };
-const EMPTY_REFERENCE: Reference = { boxes: [], xs: [], ys: [] };
 
 /* -------------------------------------------------------------------------- */
 /*                                   Helpers                                  */
 /* -------------------------------------------------------------------------- */
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-const snapToGrid = (value: number, size: number) => Math.round(value / size) * size;
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
@@ -142,106 +113,6 @@ const hasKey = (event: unknown, key: 'altKey' | 'shiftKey'): boolean =>
 
 const isAxisAligned = (target: fabric.FabricObject) =>
     mod(target.angle ?? 0, 360) === 0 && !target.skewX && !target.skewY;
-
-/**
- * Best snap for a set of points (e.g. left / centre / right edge).
- * Other objects win over the grid when both are equally close.
- */
-const bestSnap = (
-    points: number[],
-    objectLines: number[],
-    gridSize: number | null,
-    threshold: number,
-): AxisSnap => {
-    let best = NO_SNAP;
-    let bestAbs = Infinity;
-
-    for (const point of points) {
-        for (const line of objectLines) {
-            const delta = line - point;
-            const abs = Math.abs(delta);
-            if (abs <= threshold && abs < bestAbs) {
-                best = { delta, line, kind: 'object' };
-                bestAbs = abs;
-            }
-        }
-    }
-
-    if (gridSize !== null) {
-        for (const point of points) {
-            const line = snapToGrid(point, gridSize);
-            const delta = line - point;
-            const abs = Math.abs(delta);
-            if (abs <= threshold && abs < bestAbs) {
-                best = { delta, line, kind: 'grid' };
-                bestAbs = abs;
-            }
-        }
-    }
-
-    return best;
-};
-
-/** Scale ratio that puts the moving edge of one axis on a snap line (null if nothing in range). */
-const edgeSnap = (
-    start: number,
-    length: number,
-    movesStartEdge: boolean,
-    objectLines: number[],
-    gridSize: number | null,
-    threshold: number,
-): { ratio: number; snap: AxisSnap } | null => {
-    if (length <= 0) return null;
-    const edge = movesStartEdge ? start : start + length;
-    const snap = bestSnap([edge], objectLines, gridSize, threshold);
-    if (snap.kind === null) return null;
-
-    const newLength = movesStartEdge ? length - snap.delta : length + snap.delta;
-    return newLength > 0 ? { ratio: newLength / length, snap } : null;
-};
-
-/** Segment guides ("this edge lines up with that object") merged per line position. */
-const objectGuides = (axis: Axis, points: number[], rect: fabric.TBBox, boxes: Box[]): Guide[] => {
-    const merged = new Map<number, Guide>();
-
-    for (const box of boxes) {
-        const lines = axis === 'x' ? [box.left, box.cx, box.right] : [box.top, box.cy, box.bottom];
-        const from = axis === 'x' ? Math.min(rect.top, box.top) : Math.min(rect.left, box.left);
-        const to =
-            axis === 'x'
-                ? Math.max(rect.top + rect.height, box.bottom)
-                : Math.max(rect.left + rect.width, box.right);
-
-        for (const line of lines) {
-            if (!points.some((p) => Math.abs(p - line) <= MATCH_EPSILON)) continue;
-
-            const key = Math.round(line * 100);
-            const existing = merged.get(key);
-            if (existing) {
-                existing.from = Math.min(existing.from ?? from, from);
-                existing.to = Math.max(existing.to ?? to, to);
-            } else {
-                merged.set(key, { axis, pos: line, from, to, kind: 'object' });
-            }
-        }
-    }
-
-    return [...merged.values()];
-};
-
-const axisGuides = (
-    axis: Axis,
-    points: number[],
-    rect: fabric.TBBox,
-    boxes: Box[],
-    snap: AxisSnap,
-): Guide[] => {
-    if (snap.kind === 'grid' && snap.line !== null) {
-        return [{ axis, pos: snap.line, from: null, to: null, kind: 'grid' }];
-    }
-    if (snap.kind === 'object') return objectGuides(axis, points, rect, boxes);
-    return [];
-};
 
 /**
  * Fabric runs listeners in registration order. Other slices (transform panel, canvas events) also
@@ -296,62 +167,6 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             get().gridSize,
         );
 
-    const paintGuides = (ctx: CanvasRenderingContext2D, canvas: fabric.Canvas) => {
-        if (guides.length === 0) return;
-
-        const vpt = canvas.viewportTransform;
-        const zoom = vpt[0];
-        const width = canvas.getWidth();
-        const height = canvas.getHeight();
-
-        const objectPath = new Path2D();
-        const gridPath = new Path2D();
-        const marks = new Path2D();
-
-        const addMark = (x: number, y: number) => {
-            marks.moveTo(x - GUIDE_MARK_SIZE, y - GUIDE_MARK_SIZE);
-            marks.lineTo(x + GUIDE_MARK_SIZE, y + GUIDE_MARK_SIZE);
-            marks.moveTo(x - GUIDE_MARK_SIZE, y + GUIDE_MARK_SIZE);
-            marks.lineTo(x + GUIDE_MARK_SIZE, y - GUIDE_MARK_SIZE);
-        };
-
-        for (const guide of guides) {
-            const path = guide.kind === 'grid' ? gridPath : objectPath;
-
-            if (guide.axis === 'x') {
-                const x = Math.round(guide.pos * zoom + vpt[4]) + 0.5;
-                const y0 = guide.from === null ? 0 : guide.from * zoom + vpt[5];
-                const y1 = guide.to === null ? height : guide.to * zoom + vpt[5];
-                path.moveTo(x, y0);
-                path.lineTo(x, y1);
-                if (guide.kind === 'object') {
-                    addMark(x, y0);
-                    addMark(x, y1);
-                }
-            } else {
-                const y = Math.round(guide.pos * zoom + vpt[5]) + 0.5;
-                const x0 = guide.from === null ? 0 : guide.from * zoom + vpt[4];
-                const x1 = guide.to === null ? width : guide.to * zoom + vpt[4];
-                path.moveTo(x0, y);
-                path.lineTo(x1, y);
-                if (guide.kind === 'object') {
-                    addMark(x0, y);
-                    addMark(x1, y);
-                }
-            }
-        }
-
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = GRID_GUIDE_COLOR;
-        ctx.stroke(gridPath);
-
-        ctx.setLineDash([]);
-        ctx.strokeStyle = GUIDE_COLOR;
-        ctx.stroke(objectPath);
-        ctx.stroke(marks);
-    };
-
     /** Runs a paint function in plain CSS-pixel space, whatever the devicePixelRatio / zoom. */
     const withScreenSpace = (
         ctx: CanvasRenderingContext2D,
@@ -371,13 +186,18 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
 
         withScreenSpace(ctx, canvas, () => {
             if (gridEnabled && !gridPaintedInBackground) paintBoardGrid(ctx, canvas);
-            paintGuides(ctx, canvas);
+            paintGuides(ctx, canvas, guides);
         });
     };
 
     /* ------------------------------- Snapping -------------------------------- */
 
-    /** Snap lines of every other visible object. Built once per drag, then reused. */
+    const guideReference = (): Reference => {
+        const guides = (get() as { rulerGuides?: RulerGuides }).rulerGuides;
+        return { boxes: [], xs: guides?.x ?? [], ys: guides?.y ?? [] };
+    };
+
+    /** Snap lines of every other visible object and ruler guide. Built once per drag, then reused. */
     const getReference = (canvas: fabric.Canvas, target: fabric.FabricObject): Reference => {
         if (reference) return reference;
 
@@ -405,13 +225,18 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             });
         }
 
+        const ruler = guideReference();
         reference = {
             boxes,
-            xs: boxes.flatMap((b) => [b.left, b.cx, b.right]),
-            ys: boxes.flatMap((b) => [b.top, b.cy, b.bottom]),
+            xs: [...boxes.flatMap((b) => [b.left, b.cx, b.right]), ...ruler.xs],
+            ys: [...boxes.flatMap((b) => [b.top, b.cy, b.bottom]), ...ruler.ys],
         };
         return reference;
     };
+
+    /** The snap lines of this drag: the ruler guides always, other objects when that is on. */
+    const referenceFor = (canvas: fabric.Canvas, target: fabric.FabricObject): Reference =>
+        get().snapToObjects ? getReference(canvas, target) : guideReference();
 
     const clearGuides = () => {
         const hadGuides = guides.length > 0;
@@ -430,30 +255,43 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             !target ||
             !state.snapEnabled ||
             target.excludeFromSnap ||
+            target.group || // a part edited inside its group: it has the group's coordinates
             hasKey(e.e, 'altKey')
         ) {
             guides = [];
             return;
         }
 
-        const ref = state.snapToObjects ? getReference(canvas, target) : EMPTY_REFERENCE;
+        const ref = referenceFor(canvas, target);
         // the lattice of the grid that is shown (isometric: triangle corners, ruled: rows only)
         const steps = state.gridEnabled
             ? gridSnapSteps(state.gridStyle, state.gridSize)
             : NO_GRID_STEPS;
-        if (steps.x === null && steps.y === null && ref.boxes.length === 0) {
+        if (steps.x === null && steps.y === null && !ref.xs.length && !ref.ys.length) {
             guides = [];
             return;
         }
 
         const threshold = state.snapThreshold / Math.max(canvas.getZoom(), 0.01);
+        target.setCoords(); // Fabric does it after this event: the box was one pointer step old (BUG-298)
         const rect = target.getBoundingRect();
 
         // Left edge, centre or right edge — whichever is closest to a snap line.
         const xs = [rect.left, rect.left + rect.width / 2, rect.left + rect.width];
         const ys = [rect.top, rect.top + rect.height / 2, rect.top + rect.height];
-        const sx = bestSnap(xs, ref.xs, steps.x, threshold);
-        const sy = bestSnap(ys, ref.ys, steps.y, threshold);
+        let sx = bestSnap(xs, ref.xs, steps.x, threshold);
+        let sy = bestSnap(ys, ref.ys, steps.y, threshold);
+        // equal gaps to the neighbours in the same row / column: where no edge lines up, or is closer
+        const equal = (axis: Axis, now: typeof sx) => {
+            const gap = spacingSnap(axis, rect, ref.boxes, threshold);
+            return gap && (now.kind !== 'object' || Math.abs(gap.delta) < Math.abs(now.delta))
+                ? gap
+                : null;
+        };
+        const gapX = equal('x', sx);
+        const gapY = equal('y', sy);
+        if (gapX) sx = { delta: gapX.delta, line: null, kind: 'gap' };
+        if (gapY) sy = { delta: gapY.delta, line: null, kind: 'gap' };
 
         if (DEBUG_SNAP)
             console.debug('[snap] moving', { rect, sx, sy, threshold, objects: ref.boxes.length });
@@ -469,6 +307,8 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             top: rect.top + sy.delta,
         };
         guides = [
+            ...(gapX?.guides ?? []),
+            ...(gapY?.guides ?? []),
             ...axisGuides(
                 'x',
                 xs.map((v) => v + sx.delta),
@@ -498,6 +338,7 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             !corner ||
             !state.snapEnabled ||
             target.excludeFromSnap ||
+            target.group || // a part edited inside its group: it has the group's coordinates
             hasKey(e.e, 'altKey') ||
             canvas.centeredScaling ||
             !isAxisAligned(target) // rotated / skewed objects: skip (keeps the maths exact)
@@ -506,17 +347,18 @@ export const createNotebookSlice: SliceCreator<NotebookSlice> = (set, get, store
             return;
         }
 
-        const ref = state.snapToObjects ? getReference(canvas, target) : EMPTY_REFERENCE;
+        const ref = referenceFor(canvas, target);
         // the lattice of the grid that is shown (isometric: triangle corners, ruled: rows only)
         const steps = state.gridEnabled
             ? gridSnapSteps(state.gridStyle, state.gridSize)
             : NO_GRID_STEPS;
-        if (steps.x === null && steps.y === null && ref.boxes.length === 0) {
+        if (steps.x === null && steps.y === null && !ref.xs.length && !ref.ys.length) {
             guides = [];
             return;
         }
 
         const threshold = state.snapThreshold / Math.max(canvas.getZoom(), 0.01);
+        target.setCoords(); // Fabric does it after this event: the box was one pointer step old (BUG-298)
         const rect = target.getBoundingRect();
 
         const movesLeft = LEFT_HANDLES.includes(corner);

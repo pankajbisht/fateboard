@@ -1,0 +1,38 @@
+{
+    "name": "@fateboard/core",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Pure, framework-free Fateboard domain code shared by the web app, the desktop shell and later servers.",
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        "./random": "./src/random/seededRandom.ts"
+    },
+    "scripts": {
+        "lint": "eslint . --max-warnings 0",
+        "type-check": "tsc -p tsconfig.json",
+        "test": "vitest run",
+        "test:coverage": "vitest run --coverage",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "devDependencies": {
+        "@eslint/js": "catalog:",
+        "@fateboard/tsconfig": "workspace:*",
+        "@types/node": "catalog:",
+        "@vitest/coverage-v8": "catalog:",
+        "eslint": "catalog:",
+        "globals": "catalog:",
+        "prettier": "catalog:",
+        "typescript": "catalog:",
+        "typescript-eslint": "catalog:",
+        "vitest": "catalog:"
+    },
+    "lint-staged": {
+        "*.ts": [
+            "prettier --write",
+            "eslint --fix"
+        ],
+        "*.{json,md}": "prettier --write"
+    }
+}

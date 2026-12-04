@@ -14,10 +14,10 @@ const topCanvasInk = (page: Page, box?: { x: number; y: number; r: number }) =>
     page.evaluate((b) => {
         const el = document.querySelector('canvas.upper-canvas') as HTMLCanvasElement;
         const ctx = el.getContext('2d')!;
-        const hook = window.__fateboard!.bounds(0);
-        const k = el.width / hook.canvasWidth;
-        const x = b ? Math.max(0, Math.round((b.x - b.r) * k)) : 0;
-        const y = b ? Math.max(0, Math.round((b.y - b.r) * k)) : 0;
+        const t = ctx.getTransform(); // page px -> buffer px (the board window, BUG-234)
+        const k = t.a;
+        const x = b ? Math.max(0, Math.round((b.x - b.r) * k + t.e)) : 0;
+        const y = b ? Math.max(0, Math.round((b.y - b.r) * k + t.f)) : 0;
         const w = b ? Math.ceil(b.r * 2 * k) : el.width;
         const h = b ? Math.ceil(b.r * 2 * k) : el.height;
         const data = ctx.getImageData(x, y, w, h).data;

@@ -1,25 +1,28 @@
-# Weekly dependency updates. Versions stay exact (.npmrc save-exact): Dependabot
-# bumps the pinned version instead of widening ranges.
+# Weekly dependency updates. The repo is one pnpm workspace, so ONE npm entry at the root updates every app and
+# package through the single pnpm-lock.yaml (Dependabot's npm ecosystem handles pnpm). Shared dev tools live in
+# the pnpm catalog (pnpm-workspace.yaml) and are bumped there, once, for every package. Versions stay exact
+# (pnpm-workspace.yaml saveExact): Dependabot bumps the pinned version instead of widening ranges.
 version: 2
 updates:
-    # one npm entry per app (each app has its own package.json + lockfile)
     - package-ecosystem: npm
-      directory: /apps/web
+      directory: /
       schedule:
           interval: weekly
           day: monday
       versioning-strategy: increase
       open-pull-requests-limit: 10
       ignore:
-          # typescript-eslint peers on typescript <6.1.0; a TS major breaks `npm ci` (ERESOLVE).
+          # typescript-eslint peers on typescript <6.1.0; a TS major breaks the install (unmet peer).
           # Remove once typescript-eslint supports the next TypeScript major.
           - dependency-name: typescript
             update-types: [version-update:semver-major]
       groups:
-          # one PR for all patch/minor dev-tool bumps; majors and runtime deps stay separate
+          # one PR for all patch/minor dev-tool bumps (web, desktop, packages, root); majors and runtime deps stay
+          # separate. Electron gets its own PRs: security releases must not wait in a group.
           dev-tooling:
               dependency-type: development
               update-types: [minor, patch]
+              exclude-patterns: [electron]
       commit-message:
           prefix: chore(deps)
 

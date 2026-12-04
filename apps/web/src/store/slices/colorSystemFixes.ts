@@ -12,6 +12,7 @@
  */
 import * as fabric from 'fabric';
 import tailwindcolors from 'tailwindcss/colors';
+import { isTable, tablePaintTargets } from '@/lib/table/tableGroup';
 
 /* -------------------------------------------------------------------------- */
 /* Color helpers                                                              */
@@ -134,7 +135,9 @@ export function collectPaintTargets(objects: any[], paint: 'fill' | 'stroke'): a
     const visit = (o: any, inGroup = false) => {
         const t = typeOf(o);
         if (t === 'group') {
-            o.getObjects().forEach((c: any) => visit(c, true));
+            if (isTable(o))
+                out.push(...tablePaintTargets(o, paint)); // cells / lines, never the words
+            else o.getObjects().forEach((c: any) => visit(c, true));
             return;
         }
         if (paint === 'fill' && inGroup && TEXT_TYPES.includes(t)) return;

@@ -245,7 +245,7 @@ until reload. Fabric's own advice: `cache.clearFontCache(family)` before re-meas
 ## 3. Fixes, ranked (copy-paste code)
 
 None of this code has been run. Each fix follows docs/AGENT_WORKFLOW.md: write the listed failing test first,
-then the change, then `npm run check`, `npm run test:run`, the touched E2E specs. Budget notes: `createCanvasSlice.ts`
+then the change, then `pnpm run check`, `pnpm run test:run`, the touched E2E specs. Budget notes: `createCanvasSlice.ts`
 is at 1254 / 1257 lines and `createPagesSlice.ts` at 548 / 549 (`fileBudget.test.ts`).
 
 ### P1. Cap imported photos at 4096 px (item 6, 18) — DONE 2026-11-27
@@ -756,7 +756,7 @@ Register it where every `object:removed` already arrives, `handlePersistEvent` (
 `FabricImage` with a spy on `removeTexture`, fire `object:removed` → called with `cacheKey` and
 `cacheKey_filtered`. Measure with P11: heap / GPU memory after 30 undo + redo of a filtered photo.
 
-### P5. Lazy-load the dock panels (item 26) — medium
+### P5. Lazy-load the dock panels (item 26) — DONE 2026-12-01 (editor −30.2 KB gzip; Pages, Layers, Fill & Shadow stay static)
 
 Not breaking. Run skill `fate-perf` (`bundle-report.mjs --save` before, `--compare` after). Keep the first tab
 (Fill & Shadow) static. `src/components/config/tabs.config.tsx`, replace lines 1-13:
@@ -880,7 +880,7 @@ corners); a brush test that a 2000-sample straight ink stroke saves fewer than 5
 (item 11): only change it if P11 shows a long ink stroke (10 000 samples) over 4 ms per move; then cache the
 outline prefix that can no longer change (indices `≤ n − 2 − smoothingPasses`) and recompute only the tail.
 
-### P7. Save stamp params as a difference from a frozen base (items 1, 5) — medium
+### P7. Save stamp params as a difference from a frozen base (items 1, 5) — DONE 2026-12-01 (base includes tiltSize / penAngle)
 
 Not breaking for old files (they hold full params, which still win). In `stampParams.ts`, add:
 
@@ -918,7 +918,7 @@ resolveStamp(options.stampParams, STAMP_FILE_BASE as StampParams);` and
 Tests: serialize → load → serialize is identical (the undo invariant); an old stroke with full params loads the
 same; a default stroke saves `stampParams: {}`.
 
-### P8. Clear Fabric's glyph-width cache when a web font arrives (item 30, BUG-237) — medium
+### P8. Clear Fabric's glyph-width cache when a web font arrives (item 30, BUG-237) — DONE 2026-12-01 (listener disposer not done)
 
 Not breaking. `createTextSlice.ts` `remeasureWhenLoaded` (`import { cache } from 'fabric';`):
 
@@ -953,7 +953,7 @@ the shape slice's existing `object:added` rehydrate. Test: draw a stroke, undo +
 `perPixelTargetFind: true` (today: false). E2E: click inside a diagonal stroke's bounding box but off the ink after
 a reload → nothing selected.
 
-### P10. Read the project version; one place for upgrades (item 21) — medium
+### P10. Read the project version; one place for upgrades (item 21) — DONE 2026-12-01
 
 Behaviour change (intended): a project from a newer build is refused and kept by the BUG-154 path instead of
 loading half-understood. Line-neutral for `createPagesSlice.ts` (548 / 549). Add to `lib/serialization.ts`:
@@ -1176,7 +1176,7 @@ test('500 objects: open, scroll and undo stay within budget', async ({ editor, p
 });
 ```
 
-Run: `npm run e2e -- perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
+Run: `pnpm run e2e perf-budget --reporter=line`. Note the Undo button's accessible name and the `Circle`
 shape label come from `e2e/data-safety.spec.ts`; if Open Board asks to confirm replacing the board, click that
 button first (`UNKNOWN - verify`, data-safety's `openFile` does not).
 

@@ -1,4 +1,10 @@
-import { TONE_PLACEHOLDER, gradientEnds, gradientRegistry } from '@/character/render/toSvg';
+import {
+    gradientEnds,
+    gradientRegistry,
+    toneFill,
+    tonePatterns,
+    type SvgOptions,
+} from '@/character/render/toSvg';
 import type { SceneDrawable, SceneModel } from './types';
 
 /**
@@ -26,25 +32,34 @@ function pathSvg(d: SceneDrawable, fill: string): string {
     return `<path d="${d.d}" fill="${fill}"${rule}${opacity}${line}/>`;
 }
 
-export function sceneSvg(model: SceneModel, pixelWidth = model.width): string {
-    const { width: w, height: h } = model;
+export function sceneSvg(model: SceneModel, pixelWidth = model.width, o: SvgOptions = {}): string {
+    const [x, y, w, h] = o.view ?? [0, 0, model.width, model.height];
     const grads = gradientRegistry(`s${hash(JSON.stringify(model.items.map((d) => d.fill)))}_`);
     const body = model.items
-        .map((d) => pathSvg(d, d.tone ? TONE_PLACEHOLDER : grads.url(d.fill)))
+        .map((d) => pathSvg(d, d.tone ? toneFill(d.tone, o.toneCell) : grads.url(d.fill)))
         .join('');
     const list = grads.list();
-    const defs = list.length
-        ? `<defs>${list
-              .map(({ id, paint }) => {
-                  const e = gradientEnds(paint.angle);
-                  const stops = paint.stops
-                      .filter(([, c]) => HEX.test(c))
-                      .map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`)
-                      .join('');
-                  return `<linearGradient id="${id}" x1="${n(e.x1)}" y1="${n(e.y1)}" x2="${n(e.x2)}" y2="${n(e.y2)}">${stops}</linearGradient>`;
-              })
-              .join('')}</defs>`
+    const tones = o.toneCell
+        ? tonePatterns(
+              model.items.flatMap((d) => (d.tone ? [d.tone] : [])),
+              o.toneCell,
+          )
         : '';
-    const ph = Math.round((pixelWidth * h) / w);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(w)} ${n(h)}" width="${Math.round(pixelWidth)}" height="${ph}">${defs}${body}</svg>`;
+    const defs =
+        list.length || tones
+            ? `<defs>${tones}${list
+                  .map(({ id, paint }) => {
+                      const e = gradientEnds(paint.angle);
+                      const stops = paint.stops
+                          .filter(([, c]) => HEX.test(c))
+                          .map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`)
+                          .join('');
+                      return `<linearGradient id="${id}" x1="${n(e.x1)}" y1="${n(e.y1)}" x2="${n(e.x2)}" y2="${n(e.y2)}">${stops}</linearGradient>`;
+                  })
+                  .join('')}</defs>`
+            : '';
+    // pixelWidth is the whole frame's width: a cropped view keeps the same pixels per unit
+    const pw = Math.max(1, Math.round((pixelWidth * w) / model.width));
+    const ph = Math.max(1, Math.round((pixelWidth * h) / model.width));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="${pw}" height="${ph}">${defs}${body}</svg>`;
 }

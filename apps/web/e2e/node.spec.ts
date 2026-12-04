@@ -5,10 +5,10 @@ const rail = (editor: Editor) =>
 
 /** The canvas box once it stops moving (closing a side panel animates the layout). */
 async function settledBox(editor: Editor) {
-    let prev = await editor.canvas.boundingBox();
+    let prev = await editor.canvasBox();
     for (let i = 0; i < 40; i++) {
         await editor.page.waitForTimeout(50);
-        const next = await editor.canvas.boundingBox();
+        const next = await editor.canvasBox();
         if (prev && next && prev.x === next.x && prev.y === next.y && prev.width === next.width)
             return next;
         prev = next;
@@ -120,4 +120,41 @@ test('switching: double-click edits nodes, the node bar works, Done / Esc return
     await expect.poll(() => editor.state('activeTool')).toBe('select');
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true');
     await expect(tool('Node Tool')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('several nodes: a box picks two corners, a drag moves both (one undo step)', async ({
+    editor,
+    page,
+}) => {
+    await editor.addShape('Rectangle');
+    await page.waitForTimeout(400);
+    const before = (await editor.objects())[0]!;
+    await page.keyboard.press('a');
+    await expect(page.getByRole('toolbar', { name: 'Node editing' })).toBeVisible();
+    // the tool closes the Shapes panel and the board grows: measure after that
+    const box = (await editor.settledCanvasBox())!;
+    const b = await page.evaluate(() => window.__fateboard!.bounds(0));
+    const k = box.width / b.canvasWidth;
+    const X = (x: number) => box.x + x * k;
+    const Y = (y: number) => box.y + y * k;
+
+    const right = b.left + b.width;
+    // from below: the node bar floats above the shape
+    await page.mouse.move(X(right) + 30, Y(b.top + b.height) + 30);
+    await page.mouse.down();
+    await page.mouse.move(X(right) - 30, Y(b.top) - 8, { steps: 5 });
+    await page.mouse.up();
+    await page.mouse.move(X(right) - 1, Y(b.top) + 1);
+    await page.mouse.down();
+    await page.mouse.move(X(right) + 59, Y(b.top) + 1, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press('Enter');
+
+    // both right corners moved: still a rectangle, 60 screen px wider and as tall
+    await expect
+        .poll(async () => Math.round(((await editor.objects())[0]!.width - before.width) * k))
+        .toBe(60);
+    expect((await editor.objects())[0]!.height).toBeCloseTo(before.height, 0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await editor.objects())[0]?.width).toBe(before.width);
 });

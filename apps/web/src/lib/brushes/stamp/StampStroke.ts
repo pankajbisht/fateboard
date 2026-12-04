@@ -10,11 +10,12 @@
  */
 import { Color, FabricObject, Point, classRegistry, util } from 'fabric';
 import { dabBounds, strokeDabs, type Dab, type StrokePoint } from './dabs';
-import { resolveStamp, type StampParams } from './stampParams';
+import { STAMP_FILE_BASE, resolveStamp, stampParamsDiff, type StampParams } from './stampParams';
 import { applyStrokeTexture, renderDabs } from './renderDabs';
 
 export const STAMP_KEYS = [
     'stampPoints',
+    'stampOrient',
     'stampParams',
     'stampColor',
     'stampSize',
@@ -38,6 +39,26 @@ export function packPoints(points: StrokePoint[]): number[] {
     return out;
 }
 
+/** Pen turn + tilt per sample (2026-12-01), [a, l] pairs; a = -1 when the sample has none. Empty: no pen data. */
+export function packOrient(points: StrokePoint[]): number[] {
+    if (!points.some((p) => p.a !== undefined || p.l !== undefined)) return [];
+    return points.flatMap((p) => [p.a === undefined ? -1 : Math.round(p.a), round(p.l ?? 0, 100)]);
+}
+
+/** Adds the pen turn / tilt of `orient` (packOrient) to the samples. */
+export function withOrient(points: StrokePoint[], orient: unknown): StrokePoint[] {
+    if (!Array.isArray(orient) || orient.length !== points.length * 2) return points;
+    return points.map((p, i) => {
+        const a = Number(orient[i * 2]);
+        const l = Number(orient[i * 2 + 1]);
+        return {
+            ...p,
+            ...(Number.isFinite(a) && a >= 0 ? { a } : {}),
+            ...(Number.isFinite(l) && l > 0 ? { l } : {}),
+        };
+    });
+}
+
 export function unpackPoints(flat: unknown): StrokePoint[] {
     if (!Array.isArray(flat)) return [];
     const out: StrokePoint[] = [];
@@ -52,6 +73,7 @@ const scaleOf = (m: Matrix) => Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
 
 export type StampStrokeOptions = Partial<{
     stampPoints: number[];
+    stampOrient: number[];
     stampParams: Partial<StampParams>;
     stampColor: string;
     stampSize: number;
@@ -65,6 +87,7 @@ export class StampStroke extends FabricObject {
     static cacheProperties = [...FabricObject.cacheProperties, ...STAMP_KEYS];
 
     declare stampPoints: number[];
+    declare stampOrient: number[];
     declare stampParams: StampParams;
     declare stampColor: string;
     declare stampSize: number;
@@ -81,8 +104,10 @@ export class StampStroke extends FabricObject {
             fill: null,
             stroke: null,
         } as never);
-        this.stampParams = resolveStamp(options.stampParams);
+        // saved params are a difference from the frozen file base (P7); old files hold full params, which win
+        this.stampParams = resolveStamp(options.stampParams, STAMP_FILE_BASE as StampParams);
         this.stampPoints = Array.isArray(options.stampPoints) ? options.stampPoints : [];
+        this.stampOrient = Array.isArray(options.stampOrient) ? options.stampOrient : [];
         this.stampColor = typeof options.stampColor === 'string' ? options.stampColor : '#000000';
         this.stampSize = Number(options.stampSize) > 0 ? Number(options.stampSize) : 10;
         this.stampSeed = Number(options.stampSeed) || 1;
@@ -109,6 +134,7 @@ export class StampStroke extends FabricObject {
     getDabs(): { dabs: Dab[]; box: Box } {
         const key = [
             this.stampPoints,
+            this.stampOrient,
             this.stampParams,
             this.stampColor,
             this.stampSize,
@@ -117,7 +143,7 @@ export class StampStroke extends FabricObject {
         const hit = this.__dabs;
         if (hit && hit.key.every((k, i) => k === key[i])) return hit;
         const dabs = strokeDabs(
-            unpackPoints(this.stampPoints),
+            withOrient(unpackPoints(this.stampPoints), this.stampOrient),
             this.stampParams,
             this.stampSize,
             this.stampColor,
@@ -212,12 +238,14 @@ export class StampStroke extends FabricObject {
     }
 
     toObject(propertiesToInclude: string[] = []): Record<string, unknown> {
-        return (
+        const out = (
             FabricObject.prototype.toObject as (
                 this: unknown,
                 p: string[],
             ) => Record<string, unknown>
         ).call(this, [...STAMP_KEYS, ...propertiesToInclude]);
+        out.stampParams = stampParamsDiff(this.stampParams); // P7: only what differs from the file base
+        return out;
     }
 
     /** SVG: the stroke as an embedded PNG at 2 × (vector tips would be thousands of elements). */

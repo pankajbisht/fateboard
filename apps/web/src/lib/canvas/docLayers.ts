@@ -44,6 +44,8 @@ export interface DocLayer {
     clip: boolean;
     /** Reference layer: the paint bucket reads only reference layers when any exist. */
     reference: boolean;
+    /** Lock transparency (2026-12-01): new strokes paint only where the layer already has paint. */
+    alphaLock: boolean;
     /** Folder closed in the panel. */
     collapsed: boolean;
 }
@@ -68,6 +70,7 @@ export function makeLayer(
         blend: 'normal',
         clip: false,
         reference: false,
+        alphaLock: false,
         collapsed: false,
         ...patch,
         id,
@@ -103,6 +106,7 @@ export function normalizeLayers(input: unknown): DocLayer[] {
                         : 'normal',
                     clip: r.clip === true,
                     reference: r.reference === true,
+                    alphaLock: r.alphaLock === true,
                     collapsed: r.collapsed === true,
                 },
                 r.id,

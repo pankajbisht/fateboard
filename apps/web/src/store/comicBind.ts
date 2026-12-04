@@ -36,6 +36,10 @@ export function syncTwin(c: Canvas, frame: FabricObject) {
         width: frame.width,
         height: frame.height,
     });
+    // a slanted panel: the twin is a polygon with the same points
+    const f = frame as FabricObject & { points?: { x: number; y: number }[]; pathOffset?: unknown };
+    if (f.points && 'points' in twin)
+        twin.set({ points: f.points.map((p) => ({ x: p.x, y: p.y })), pathOffset: f.pathOffset });
     twin.setCoords();
 }
 

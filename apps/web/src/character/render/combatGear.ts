@@ -57,6 +57,18 @@ export function addCombatGear(ctx: Ctx, skel: Skeleton, c: Character) {
                         r * (big ? 1.3 : 1.08),
                         0.45,
                     );
+                    // A boxing glove covers the whole fist: each finger has its own depth (over a range wider than the
+                    // glove's lift), so the near half of them was drawn over the glove. Open-finger gloves keep theirs
+                    if (big) {
+                        const over = Math.max(
+                            ...ctx.parts.filter((q) => q.key.startsWith(hand)).map((q) => q.depth),
+                        );
+                        for (const [key, lift] of [
+                            [`acc-glove${s}`, 0.02],
+                            [`acc-glove-cuff${s}`, 0.04],
+                        ] as const)
+                            for (const q of ctx.parts) if (q.key === key) q.depth = over + lift;
+                    }
                 }
                 break;
             }
@@ -146,7 +158,7 @@ export function addCombatGear(ctx: Ctx, skel: Skeleton, c: Character) {
                             'spine1',
                             -t * 0.05,
                             z.waistW * 0.6,
-                            z.chestDepth * 0.5,
+                            z.chestDepth * 0.5 * z.waistDeep,
                             12,
                             z.belly * 0.45,
                         ),
@@ -155,7 +167,7 @@ export function addCombatGear(ctx: Ctx, skel: Skeleton, c: Character) {
                             'spine1',
                             -t * 0.13,
                             z.waistW * 0.6,
-                            z.chestDepth * 0.5,
+                            z.chestDepth * 0.5 * z.waistDeep,
                             12,
                             z.belly * 0.45,
                         ),

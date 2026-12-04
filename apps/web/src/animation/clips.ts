@@ -2,9 +2,10 @@ import type { Canvas, FabricObject } from 'fabric';
 import { applyTracksAt, type Tracks } from './engine';
 
 /**
- * Fight clips on the timeline (docs/COMBAT_PACK.md, owner decision Q1): a clip group holds one cached drawing per
- * frame (`scene/board.ts` `buildFightClipObject`); at time t only the drawing for t is visible. Stepped, never
- * redrawn, no allocation per frame. Runs wherever the timeline is applied (scrub, play, video / GIF export).
+ * Clips on the timeline (docs/COMBAT_PACK.md, owner decision Q1: baked, cached drawings): fight, acting and
+ * character clips. Since 2026-12-04 a clip is one image that paints the drawn frame for time t
+ * (`scene/clips/board.ts`, `__clipShow`); clips saved before hold one drawing per frame and only the one for t is
+ * visible. Stepped, no allocation per frame. Runs wherever the timeline is applied (scrub, play, video / GIF export).
  */
 interface ClipTiming {
     start: number;
@@ -14,7 +15,12 @@ interface ClipTiming {
     /** the over-the-fighters layer (−1: none) and the first whole frame (it is hidden from there on) */
     over: number;
     fullFrom: number;
+    /** one image paints the frame (no child per frame) */
+    raster: boolean;
 }
+
+/** what the clip's page object adds at runtime (`scene/clips/board.ts`) */
+type Live = { __clipShow?: (frame: number) => boolean; __clipReady?: () => Promise<boolean> };
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -34,6 +40,7 @@ export function clipTiming(obj: unknown): ClipTiming | null {
         first: Math.max(0, Math.floor(first)),
         over,
         fullFrom,
+        raster: raw.raster === true,
     };
 }
 
@@ -47,9 +54,14 @@ export function applyClipsAt(canvas: Canvas, t: number): boolean {
     for (const o of canvas.getObjects()) {
         const c = clipTiming(o);
         if (!c) continue;
+        const frame = clipFrameAt(c, t);
+        if (c.raster) {
+            // painted from the drawn frames; before they are back after a load, the poster stays
+            if ((o as Live).__clipShow?.(frame)) changed = true;
+            continue;
+        }
         const kids = (o as FabricObject & { getObjects?: () => FabricObject[] }).getObjects?.();
         if (!kids) continue;
-        const frame = clipFrameAt(c, t);
         const show = c.first + frame;
         let dirty = false;
         const overKid = c.over >= 0 ? kids[c.over] : undefined;
@@ -76,4 +88,17 @@ export function applyClipsAt(canvas: Canvas, t: number): boolean {
 export function applyTimelineAt(canvas: Canvas, tracks: Tracks, t: number, updateCoords = true) {
     applyTracksAt(canvas, tracks, t, updateCoords);
     applyClipsAt(canvas, t);
+}
+
+/**
+ * Resolves when every clip on the canvas has all its frames drawn (a video or GIF export draws each frame once and
+ * cannot wait inside). Clips still loading their frames are waited for too.
+ */
+export async function clipsReady(canvas: Canvas): Promise<void> {
+    await Promise.all(
+        canvas
+            .getObjects()
+            .filter((o) => clipTiming(o)?.raster)
+            .map((o) => (o as Live).__clipReady?.() ?? Promise.resolve(true)),
+    );
 }

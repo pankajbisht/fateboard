@@ -7,9 +7,8 @@ const SLUG = '#0ea5e9';
 
 /**
  * Print frames around the design page (InDesign / Clip Studio style, 2026-11-17): bleed (red) and slug (blue)
- * frames with "Show guides", crop marks with "Show crop marks". Drawn in the board's stage OUTSIDE the page:
- * the canvas is exactly the page (decision Q2), so art past the trim is not shown here (BUG-234) but is
- * exported with the bleed. Board only, never exported; clicks pass through.
+ * frames with "Show guides", crop marks with "Show crop marks". Drawn in the board's stage OUTSIDE the page, over
+ * the pasteboard, where art past the trim is shown too (BUG-234). Board only, never exported; clicks pass through.
  *
  * `left` / `top`: the page's position in the stage (CSS px); `scale`: CSS px per page px.
  */

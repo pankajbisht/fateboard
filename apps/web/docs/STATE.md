@@ -180,8 +180,9 @@ object), BUG-194 (ungroup splits text shapes).
 
 **Purpose:** page format/orientation/custom size/background, fit scale and zoom of the **current** page.
 **State:** `pageFormat` (`'Freehand'` default; type `PageFormat` only allows `'Freehand'`), `orientation`,
-`customSize`, `pageBackground`, `zoom`, `scale`, `pageWidth`, `pageHeight`.
-**Actions:** `setPageFormat`, `setOrientation`, `setCustomPageSize`, `setPageBackground`, `setZoom(z, point?)`,
+`customSize`, `pageBackground`, `zoom`, `scale`, `pageWidth`, `pageHeight`, `pageOpened` (false until the saved board was
+read once since the app loaded; the design board keeps the page invisible until then, BUG-291).
+**Actions:** `markPageOpened` (Canvas `init` after the restore; `usePageShown` after 3 s), `setPageFormat`, `setOrientation`, `setCustomPageSize`, `setPageBackground`, `setZoom(z, point?)`,
 `zoomIn`, `zoomOut`, `fitToScreen`, `applyPageSize` (design, 2026-11-17: the opening zoom `openZoom`: portrait pages
 1.3 × the fit, never wider than the board, scrolled to the top; others 1), `fitToWidth` (design: zoom = fit width / fit page, `lib/canvas/pageFit.ts`, reads the
 `[data-board-scroll]` size and Document `pageSetup`; whiteboard: `fitToScreen`; 2026-11-17), `zoomToRect(rect, padding?)` (whiteboard), `centerViewOn({ x, y })` (scene point to the middle of the view, same zoom, through `panBy`; note pins, 2026-11-17), `panBy(dx, dy)` and
@@ -317,8 +318,15 @@ pages drop (BUG-003).
 **State:** `fonts`, `fontSize`, `bgColor`, `hasShadow`, `shadowColor` (the shape shadow colour, written by `applyShadowColor`), `fontFamily`,
 `isBold`, `isItalic`, `isUnderline`, `charSpacing`, `lineHeight`, `strokeColor`, `textAlign` (`color`, `fillColor`,
 `strokeWidth` removed: Brush / ShapeStyle own them, BUG-002).
-**Actions:** one setter per field (store only), `updateText(props, { history? })` (applies to the selected text boxes; while editing with highlighted characters, char-level props go to those characters only; whole-box edits clear per-character overrides; `history: false` = slider preview without an undo step), `setTextCase('upper' | 'lower' | 'title')`, `addText(opts)` (word wrap).
-**Depends on:** Canvas, UndoRedo; `wirePlaceholderBehavior` from `colorSystemFixes.ts`.
+**Actions:** one setter per field (store only), `updateText(props, { history? })` (applies to the selected text boxes; while editing with highlighted characters, char-level props go to those characters only; whole-box edits clear per-character overrides; `history: false` = slider preview without an undo step), `setTextCase('upper' | 'lower' | 'title')`, `toggleTextList('bullet' | 'number' | 'check')`, `setTextScript('super' | 'sub' | null)` (highlighted characters), `clearTextStyle()`, `addText(opts)` (word wrap; a placeholder in the middle of the view, or with `at` / `boxWidth` an empty box at that scene point).
+**Text tool (2026-12-02):** `activeTool === 'text'` (key T, left rail Text, `?panel=text`; the Canvas slice sets crosshair / no picking).
+`slices/text/textTool.ts`, attached by the slice's store subscription: click = empty text there, drag = box width, click on an
+unlocked text / text shape = edit it, Escape = Select. `addText` always hands over to Select. History is paused until the first
+typing ends (one undo step with the finished text; left empty it is removed with no step); a closed board releases the pause.
+**Lists and scripts (2026-12-02):** a list is plain text with markers (`lib/text/textList`, pure: toggle, numbering, levels, keys);
+`slices/text/textFormat` applies its edits one by one so per-character styles stay, and binds the list keys (Fabric's hidden
+textarea, capture phase) and the checklist clicks per canvas. `lib/utils/shapeTextEditor` uses the same `listKey`. Store actions: `slices/text/textEdits`.
+**Depends on:** Table (`editTableCell`), Canvas, Shape (`editShapeText`, `closeShapeTextEditor`, `fitTextShape`), UndoRedo (`pauseHistory`, `resumeHistory`); `wirePlaceholderBehavior` from `colorSystemFixes.ts`.
 **Risks:** BUG-020.
 
 ## 14. BackgroundColor: `createBackgroundColor.ts`
@@ -793,7 +801,8 @@ ground under the frame at 72 % height, else the stage; moved aside from props wi
 
 ## 39. Fight: `createFightSlice.ts` (+ `src/scene/combat/`, `animation/clips.ts`, docs/COMBAT_PACK.md)
 
-Purpose: the user's saved fight combos and placing a combo on the page as a fight clip. Added 2026-11-27, before
+Purpose: the user's saved fight combos and placing a combo on the page as a fight clip; since 2026-12-04 also acting
+clips (one character or more: body, eyes, mouth, hair; docs/COMBAT_PACK.md §10). Added 2026-11-27, before
 `createAnimationSlice`.
 
 | Key | Type | Notes |
@@ -804,6 +813,7 @@ Purpose: the user's saved fight combos and placing a combo on the page as a figh
 | `saveFightCombo(combo)` | action → `Promise<boolean>` | upsert by id, toast |
 | `deleteFightCombo(id)` | action → `Promise<boolean>` | the UI asks first (`confirmDialog`, danger) |
 | `placeFightClip(comboId)` | action → `Promise<boolean>` | bakes the combo for the Scene Studio's two fighters (`studioScene.fight`'s pair, else the first two), builds the clip group (`scene/board.ts` `buildFightClipObject`, `fightClip` in CUSTOM_PROPS), adds it at the view centre at the page's creation scale, starts it at `currentTime` and stretches `animDuration` to fit. The clip carries its recipe and is saved as a poster (BUG-283) |
+| `placeActingClip(ids, acting)` | action → `Promise<boolean>` | 2026-12-04: bakes the chosen Scene Studio characters acting (`scene/acting/clip.ts` `buildActingClip`, any 1–5 of them; `Acting` = posture, eyes, mouth, hair, seconds), then places it exactly like `placeFightClip` (shared `putOnPage`: recipe `{ kind: 'acting', … }`, middle of the view, at the playhead, timeline stretched); false + toast without a canvas / scene / anyone chosen or when an id is not in the scene |
 | `registerFightClipEvents(canvas)` / `unregisterFightClipEvents(canvas)` | actions | called by the Canvas slice's `registerCanvasEvents` / `unregisterCanvasEvents`: on `object:added`, a clip with a recipe gets its drawings back (`restoreFightClipFrames`, cached per recipe), then the frame for `currentTime` (`applyClipsAt`) and one render. No history step (the saved poster is the same) |
 
 Cross-slice: reads `canvas`, `studioScene`, `currentTime`, `animDuration`, `showToast`, `pageWidth` / `boardMode`
@@ -951,3 +961,117 @@ speed / strength; the microphone is asked only when "Use the microphone" is pres
 24 max). Heatmap boxes, snap line, challenge axis / hint, time machine (top context only) are helpers or overlays, never
 saved. Challenge targets are ordinary paths (removed by "End challenge").
 
+## Clipboard (Library): `createClipboardSlice.ts` (+ `clipboard/placeClip.ts`, `clipboard/objectsClip.ts`, `src/library/clip.ts`)
+
+Added 2026-12-01 (docs/LIBRARY.md L2–L4). Keys: `clipItems`, `clipStatus`, `loadClips`, `pushClip`, `pinClip`,
+`renameClip`, `removeClip`, `applyClip`, `placeClipData`. Stored with `clipStorage` (project database,
+read-modify-write; unknown entries kept). Reads: `canvas`, `clipboard` + `paste` (Layers: an Objects clip goes
+through the paste path; the slice watches `clipboard` to capture each Ctrl+C / Ctrl+X), `addProp` (Props),
+`characterStudioOpen` / `studioMode` / `addSceneActor` / `addSceneProp` / `openSceneStudio` /
+`loadStudioCharacter` (studio), `showToast`. Pushed by: `saveStudioToLibrary` (Character), `saveStudioScene`
+(`sceneLibrary.ts`), `importPropFile` (`props/propLibrary.ts`). Binds its own `dragover` / `drop` on the canvas
+for Library cards (`CLIP_DRAG_TYPE`).
+
+## Table: `createTableSlice.ts` (+ `lib/table/tableGroup.ts`)
+
+Added 2026-12-02. Keys: `tableInfo` (mirror of the selected table for the Text panel: counts, header, chosen cell,
+colors), `addTable(rows?, cols?)`, `changeTable(change, { history? })`, `editTableCell(table, cell)`, `bindTables(canvas)`
+(called by the slice itself on every new canvas). A table is one Fabric group with a fixed layout: all cell `Rect`s row by
+row, then all cell `Textbox`es. `tableData` (CUSTOM_PROPS) holds the structure only (`cols`, `rows`, `header`, `pad`); words
+and looks are the children's props. `layoutTable` places everything in place and takes a scale into the columns and rows.
+`__cell` (runtime) = the chosen cell: `lib/textTargets` and `collectPaintTargets` then give that cell only, else all cells;
+the palette never paints the words. Cells are typed in with `lib/utils/shapeTextEditor` (`center`, `onTab`, `label`).
+The chosen cell's frame is painted on `after:render`, main canvas only. Limits: 30 rows, 12 columns.
+**Depends on:** Canvas (`activeTool`, `setActiveTool`), Transform (`updateFromFabric`), UndoRedo (`saveState`).
+
+## PageTemplates (My templates): `createPageTemplatesSlice.ts` (+ `lib/storage/pageTemplateStorage.ts`)
+
+Added 2026-12-03. Keys: `pageTemplates` (newest first), `pageTemplatesStatus`, `loadPageTemplates`, `savePageTemplate(name?)`,
+`addPageFromTemplate(id)`, `renamePageTemplate`, `removePageTemplate` (toast with Undo). A template is the whole page record
+(canvas JSON, setup, animation), kept in IndexedDB (`pageTemplates`); note pins and the master page link are left out.
+Using one adds a page (`addPage(afterId?, seed?)`, the seed is checked by `normalizePage`); the open page never changes.
+**Depends on:** Pages (`captureProject`, `addPage`), Dialog (`showToast`).
+
+## Crop: `createCropSlice.ts` (+ `lib/canvas/imageCrop.ts`, `lib/canvas/cropMode.ts`)
+
+Added 2026-12-03. Keys: `croppingImage`, `startImageCrop()`, `setImageCropRatio(ratio | null)`, `endImageCrop(keep = true)`.
+The slice binds double-click / selection listeners per canvas. Crop = Fabric `cropX` / `cropY` / `width` / `height`, so no
+pixels are lost. History is paused while cropping; one step at the end. Handles are our own: `fabric/extensions` imports
+`westures`, which is not installed, and breaks the build.
+**Depends on:** Canvas (`activeTool`), UndoRedo (`pauseHistory`, `resumeHistory`, `saveState`), Transform (`updateFromFabric`).
+
+## ObjectStyle: `createObjectStyleSlice.ts` (+ `lib/objectStyle.ts`)
+
+Added 2026-12-03. Keys: `copiedStyle` (session only), `copyObjectStyle`, `pasteObjectStyle`, `selectSimilar('fill' | 'stroke'
+| 'font' | 'type')`. Commands: `StyleBarConfig` (right-click menu, Ctrl / Cmd + Alt + C / V).
+**Depends on:** Shape (`fitTextShape`), Transform, UndoRedo.
+
+## Changes to other slices (2026-12-03)
+
+- **Macro:** `savedMacros`, `saveMacro(name)`, `loadMacro(id)`, `removeSavedMacro(id)` (`macro/savedMacros.ts`, `fateboard:macros`).
+- **Diagram:** `arrangeDiagram('down' | 'right')` (`lib/diagramSpec/{arrange,layers}.ts`; `layerNodes` ignores edges that lead back).
+- **Command:** `browserEvent: true` = the browser's own event runs the command. Paste uses it: `hooks/board/useBoardFiles`
+  decides between an outside picture and the board's copy (`lib/clipboard/systemClip.ts`).
+- **Shape:** connector labels (`lib/utils/connectorLabels.ts`): a text with `customType: 'connector-label'`, `data.connectorId`.
+
+## RulerGuides: `createRulerGuidesSlice.ts` (+ `lib/document/rulerGuides.ts`, `board/ui/{RulerGuides,PageOverlays}`, `page/RulerGuidesSection`)
+
+Added 2026-12-03. Keys: `rulerGuides` ({ x, y } page px, mirror of `canvas.rulerGuides`, in `CUSTOM_PROPS`), `changeRulerGuide(axis,
+index | null, to | null)`, `clearRulerGuides`, `rulerGuideDrag`, `startRulerGuideDrag`, `moveRulerGuideDrag`, `endRulerGuideDrag`.
+Notebook snaps to them (also with object snapping off; the master snap switch applies).
+
+## GroupEdit: `createGroupEditSlice.ts` (+ `lib/canvas/groupEdit.ts`)
+
+Added 2026-12-03. Keys: `groupEditDepth`, `enterGroup(group?, point?)`, `leaveGroup(select?)`. Uses Fabric's interactive groups, so the
+group is never taken apart; an instance `toObject` saves it as a closed one. Groups with their own editor (tables, text shapes,
+characters, props, scenes, fight clips) and locked ones do not open. Layers (remove, duplicate, copy, order) and Transform (nudge)
+use the helpers; align and snapping skip a part.
+
+## UserFonts: `createUserFontsSlice.ts` (+ `lib/fonts/userFonts.ts`, `lib/storage/userFontStorage.ts`)
+
+Added 2026-12-03. Keys: `userFonts`, `loadUserFonts` (by itself with the first board), `addUserFont(file)`, `removeUserFont(id)`.
+IndexedDB `userFonts`; registered from bytes (no CSP change). Not embedded in project files.
+
+## FindText: `createFindTextSlice.ts` (+ `lib/text/findText.ts`, `lib/canvas/pageTexts.ts`)
+
+Added 2026-12-03. Actions: `countText`, `findNextText`, `replaceAllText` (open page, locked objects stay, one undo step).
+
+## TextPath: `createTextPathSlice.ts` (+ `lib/canvas/textOnPath.ts`)
+
+Added 2026-12-03. Actions: `putTextOnPath`, `setTextPath({ side, start })`, `takeTextOffPath`. Fabric's own path text on a copy of the
+outline; the shape stays.
+
+## More changes to other slices (2026-12-03)
+
+- **NodeEditor:** several nodes (`selectedNode.count` / `canJoin`), `joinSelectedNodes`; outline model in `nodeEditor/pathModel.ts`,
+  edits of several nodes in `nodeEditor/pathEdits.ts`.
+- **Notebook:** maths in `lib/canvas/snapLines.ts`, painting in `lib/canvas/snapGuidePainter.ts`, equal gaps in `lib/canvas/spacingSnap.ts`.
+
+## SharedStyles: `createSharedStylesSlice.ts` (+ `lib/sharedStyles.ts`, `organisms/styles/SharedStylesPanel`)
+
+Added 2026-12-03. Keys: `sharedStyles`, `addColorStyle`, `addTextStyle`, `applySharedStyle(id, slot?)`, `changeSharedStyle(id, value)`,
+`changeStyleFromSelection`, `renameSharedStyle`, `removeSharedStyle` (toast with Undo), `loadSharedStyles`. Project data: the Pages
+slice writes it as the optional `styles` of the project and loads it with a project; `clearBoard` empties it. Objects keep
+`styleLinks` (CUSTOM_PROPS). A change touches the live page and the JSON of the other pages, only objects that still look like
+the style. Limit: Ctrl+Z takes back the objects of the open page, not the style itself.
+
+## PaintStack: `createPaintStackSlice.ts` (+ `lib/paintStack.ts`, `lib/canvas/{paintStackRender,paintStackSvg,paintStackShared,conicGradient}.ts`)
+
+Added 2026-12-03. Actions: `setExtraFills(layers, { history? })`, `setExtraStrokes(layers, …)`, `setInnerShadow(shadow | null, …)`,
+`applyGradientStroke(gradient, …)`; `history: false` = a drag preview. They paint the parts of a group; `stackSupport` says what an
+object can have (pictures: inner shadow; lines: strokes). Copy style, linked clones and boolean results carry `paintStack`.
+`GradientFill.type` and `FillKind` know `'conic'`; `readFill(obj, 'stroke')` reads a stroke.
+**Depends on:** Canvas (`canvas`), UndoRedo (`saveState`).
+
+## Components: `createComponentsSlice.ts` (+ `lib/components/{componentModel,buildInstance}.ts`, `lib/canvas/autoLayout.ts`, `organisms/components/`)
+
+Added 2026-12-03. Keys: `componentDefs`, `createComponent(name?)`, `insertComponent(id)`, `updateComponent()`, `resetInstances()`,
+`detachInstances()`, `renameComponent`, `removeComponent` (toast with Undo), `loadComponents`; `setAutoLayout(patch | null)`,
+`setLayoutFrame(on)`, `syncAutoLayout(sources?)`. Project data next to the styles (`components` in the file,
+`slices/pages/projectExtras.ts`). Copies: `componentId` on the object, `componentPart` on every part inside; there is no list of
+overrides: what a copy has that the old component did not have is its own and stays (`mergeInstance`). The place and size of
+parts belong to the component. An update rebuilds the copies on the open page and in the saved pages, and copies inside groups
+and other components. Auto layout: `autoLayout` on a group, `layoutFrame` on its background (CUSTOM_PROPS); the order is the
+stacking order; dragging a part changes it (`orderAsSeen`). Limit: Ctrl+Z takes back the copies of the open page, not the component itself (as with shared styles).
+**Depends on:** Canvas, Pages (`pages`), Layers (`groupLayers`), Shape (`fitTextShape`), UndoRedo (which calls `syncAutoLayout`
+before every recorded step, then `syncLinkedClones`).

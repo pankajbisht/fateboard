@@ -1,17 +1,14 @@
 import { timed, timedAsync } from '@/lib/perf/perfMarks';
+import { loadProjectExtras, projectExtras } from './pages/projectExtras';
 import { makeThumbnail } from '../pageThumbnail';
 import type { SliceCreator } from '../types';
 import type { Orientation, PageFormat } from '@lib/types/page';
-import {
-    DEFAULT_PAGE_BACKGROUND,
-    MAX_PAGE_PX,
-    isFreehand,
-    type CustomPageSize,
-} from './createPageSlice';
-import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
+import { DEFAULT_PAGE_BACKGROUND, isFreehand, type CustomPageSize } from './createPageSlice';
+import { CUSTOM_PROPS, serializeCanvas, upgradeProject } from '@/lib/serialization';
 import type { ProjectDoc } from '@/lib/storage';
 import { emptyAnimation, type AnimationData } from '@/animation/engine';
 import type { CanvasPreset } from '@/components/organisms/board/board.type';
+import { isAnimationData, isPreset, isThumbnail, isValidSize } from './pages/pageValidators';
 
 /**
  * Custom props that must survive toObject()/loadFromJSON(). Fabric drops anything
@@ -26,7 +23,7 @@ const EMPTY_JSON = { objects: [] as unknown[] };
 export type Page = {
     id: string;
     name: string;
-    canvasJSON: Record<string, any> | null;
+    canvasJSON: Record<string, unknown> | null;
     thumbnail?: string;
     // Per-page setup, so A4 portrait and a 1920x1080 slide can live in one project.
     format: PageFormat;
@@ -54,6 +51,9 @@ type PageSnapshot = Pick<
     | 'updatedAt'
 >;
 
+/** Content a new page starts with (a saved template); anything absent comes from the page before it. */
+export type PageSeed = Partial<PageSnapshot & Pick<Page, 'name'>>;
+
 export type PagesSlice = {
     pages: Page[];
     currentPageId: string | null;
@@ -61,7 +61,8 @@ export type PagesSlice = {
     isPageSwitching: boolean;
 
     initPages: () => void;
-    addPage: (afterId?: string) => Promise<string | null>;
+    /** A page after `afterId` (default: the open one), blank or with a template's content. */
+    addPage: (afterId?: string, seed?: PageSeed) => Promise<string | null>;
     duplicatePage: (id: string) => Promise<string | null>;
     deletePage: (id: string) => Promise<boolean>;
     renamePage: (id: string, name: string) => void;
@@ -95,31 +96,11 @@ const nextPageName = (pages: Page[]) => {
     return `Page ${Math.max(0, ...nums) + 1}`;
 };
 
-/** A page side the editor can show: a file must not ask for a canvas of any size (BUG-157). */
-const isPageSide = (n: unknown): n is number =>
-    typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= MAX_PAGE_PX;
-
-const isPreset = (p: unknown): p is CanvasPreset =>
-    !!p &&
-    typeof p === 'object' &&
-    isPageSide((p as CanvasPreset).width) &&
-    isPageSide((p as CanvasPreset).height);
-
-/** Thumbnails are shown in an `<img>`: only an embedded image, never an address to fetch (BUG-157). */
-const isThumbnail = (t: unknown): t is string =>
-    typeof t === 'string' && t.startsWith('data:image/');
-
 /** Canvas slice: THE page size (BUG-007). */
 type PresetPeers = {
     selectedPreset?: CanvasPreset;
     setSelectedPreset?: (preset: CanvasPreset) => void;
 };
-
-const isAnimationData = (a: unknown): a is AnimationData =>
-    !!a &&
-    typeof a === 'object' &&
-    !!(a as AnimationData).tracks &&
-    typeof (a as AnimationData).tracks === 'object';
 
 /** Dialog slice: tell the user when a page cannot be opened. */
 type DialogPeers = {
@@ -133,9 +114,10 @@ type AnimationPeers = {
     pause?: () => void;
 };
 
-const isValidSize = (s: any): s is CustomPageSize => !!s && isPageSide(s.w) && isPageSide(s.h);
+/** A page as read from a file or autosave: every field still unchecked. */
+type RawPage = { [K in keyof Page]?: unknown } | null | undefined;
 
-const normalizePage = (raw: any, index: number, used: Set<string>): Page => {
+const normalizePage = (raw: RawPage, index: number, used: Set<string>): Page => {
     let id = typeof raw?.id === 'string' && raw.id ? raw.id : newId();
     if (used.has(id)) id = newId();
     used.add(id);
@@ -143,7 +125,10 @@ const normalizePage = (raw: any, index: number, used: Set<string>): Page => {
     return {
         id,
         name: typeof raw?.name === 'string' && raw.name.trim() ? raw.name : `Page ${index + 1}`,
-        canvasJSON: raw?.canvasJSON && typeof raw.canvasJSON === 'object' ? raw.canvasJSON : null,
+        canvasJSON:
+            raw?.canvasJSON && typeof raw.canvasJSON === 'object'
+                ? (raw.canvasJSON as Record<string, unknown>)
+                : null,
         thumbnail: isThumbnail(raw?.thumbnail) ? raw.thumbnail : undefined,
         format: (typeof raw?.format === 'string' && raw.format
             ? raw.format
@@ -319,7 +304,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
 
         // FIX: used to copy the current canvas into the new page (so "add page" duplicated
         // content), never saved the page you left, and never loaded the new page.
-        addPage: (afterId) =>
+        addPage: (afterId, seed) =>
             runExclusive(async () => {
                 if (!get().canvas) return null;
                 if (!get().pages.length) get().initPages();
@@ -330,7 +315,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 const refIndex = saved.findIndex((p) => p.id === (afterId ?? get().currentPageId));
                 const ref = saved[refIndex] ?? saved[saved.length - 1];
                 const now = Date.now();
-                const page: Page = {
+                const blank: Page = {
                     id: newId(),
                     name: nextPageName(saved),
                     canvasJSON: null,
@@ -342,6 +327,10 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                     createdAt: now,
                     updatedAt: now,
                 };
+                // a seed comes from storage: every field is checked like a page from a file
+                const page = seed
+                    ? normalizePage({ ...blank, ...seed, updatedAt: now }, saved.length, new Set())
+                    : blank;
 
                 const shown = await showPage(insertAfter(saved, refIndex, page), page.id);
                 return shown ? page.id : null;
@@ -496,6 +485,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 exportedAt: new Date().toISOString(),
                 currentPageId: get().currentPageId,
                 pages: withCurrentSaved(),
+                ...projectExtras(get()),
             }),
 
         captureProject: ({ thumbnail = true } = {}) => {
@@ -507,13 +497,14 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 savedAt: new Date().toISOString(),
                 currentPageId,
                 pages: timed('project:capture', () => withCurrentSaved(thumbnail)),
+                ...projectExtras(get()),
             };
         },
 
         importProject: (json) =>
             runExclusive(async () => {
                 try {
-                    const data = typeof json === 'string' ? JSON.parse(json) : json;
+                    const data = upgradeProject(json, PROJECT_VERSION); // newer: unreadable (P10)
                     const raw = Array.isArray(data) ? data : data?.pages;
                     if (!Array.isArray(raw) || !raw.length) return false;
 
@@ -527,7 +518,9 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                     // be read stays in the project untouched (BUG-154)
                     const wanted = pages.find((p) => p.id === data?.currentPageId) ?? pages[0];
                     for (const page of [wanted, ...pages.filter((p) => p !== wanted)]) {
-                        if (await showPage(pages, page.id)) return true;
+                        if (!(await showPage(pages, page.id))) continue;
+                        loadProjectExtras(get(), data);
+                        return true;
                     }
                     return false;
                 } catch (err) {

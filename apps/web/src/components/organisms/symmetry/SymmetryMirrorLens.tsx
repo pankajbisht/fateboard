@@ -61,7 +61,8 @@ export function SymmetryMirrorLens() {
         return () => cancelAnimationFrame(frame);
     }, [canvas, vertical]);
 
-    const host = canvas?.upperCanvasEl?.parentElement;
+    // the page's own box, not Fabric's wrapper: that one moves with the part of the board being drawn
+    const host = canvas?.wrapperEl?.parentElement;
     if (!canvas || !host) return null;
 
     const clamp = (x: number, y: number) => ({

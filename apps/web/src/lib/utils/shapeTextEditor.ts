@@ -7,19 +7,29 @@
  */
 import { BRAND } from '@/lib/theme';
 import { canvasPxPerCss, windowOf } from '@/lib/canvas/deepZoom';
+import { verticalLayout } from '@/lib/text/verticalText';
+import { applyChange, listKey, moveCaret } from '@/lib/text/textList';
 import * as fabric from 'fabric';
+
+import type { TextShapeGroup, TextShapeText } from './textShape.types';
 
 export interface ShapeTextEditorOptions {
     /** returns the fabric Textbox that lives inside the group */
-    getText: (group: any) => any;
+    getText: (group: TextShapeGroup) => TextShapeText | undefined;
     /** re-wrap the text and grow the shape if needed */
-    fit: (group: any) => void;
+    fit: (group: TextShapeGroup) => void;
     /** editing finished */
     onEnd?: (changed: boolean, reselect: boolean) => void;
+    /** where the text's centre is (scene px); default: the group's centre */
+    center?: () => fabric.Point;
+    /** Tab (`back` = Shift + Tab) outside a list: a table goes to the next cell */
+    onTab?: (back: boolean) => void;
+    /** accessible name of the text field */
+    label?: string;
 }
 
 interface Active {
-    group: any;
+    group: TextShapeGroup;
     ta: HTMLTextAreaElement;
     finish: (commit: boolean, reselect: boolean) => void;
 }
@@ -42,7 +52,11 @@ export function closeShapeTextEditor(commit = true): void {
     active?.finish(commit, false);
 }
 
-export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEditorOptions): void {
+export function openShapeTextEditor(
+    canvas: fabric.Canvas,
+    group: TextShapeGroup,
+    opts: ShapeTextEditorOptions,
+): void {
     const text = opts.getText(group);
     if (!canvas || !text) return;
 
@@ -57,14 +71,18 @@ export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEdit
         canvas.wrapperEl ?? canvas.upperCanvasEl?.parentElement ?? null;
     if (!host) return;
 
-    const startText: string = text.text ?? '';
+    // a vertical text (manga kit v2) is typed horizontally: the textarea shows what was typed
+    const vertical = text as typeof text & { verticalText?: boolean; verticalSource?: string };
+    const startText: string = vertical.verticalText
+        ? (vertical.verticalSource ?? '')
+        : (text.text ?? '');
     const prevOpacity: number = text.opacity ?? 1;
 
     const ta = document.createElement('textarea');
     ta.value = startText;
     ta.rows = 1;
     ta.spellcheck = false;
-    ta.setAttribute('aria-label', 'Shape text');
+    ta.setAttribute('aria-label', opts.label ?? 'Shape text');
 
     Object.assign(ta.style, {
         position: 'absolute',
@@ -99,7 +117,10 @@ export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEdit
         // scene units -> css px
         const s = (zoom * (group.scaleX || 1) * (text.scaleX || 1)) / k;
 
-        const center = fabric.util.transformPoint(group.getCenterPoint(), canvas.viewportTransform);
+        const center = fabric.util.transformPoint(
+            opts.center?.() ?? group.getCenterPoint(),
+            canvas.viewportTransform,
+        );
         const w = Math.max(text.width * s, 20);
 
         // mirror the current text style (the formatting bar changes it while editing)
@@ -143,7 +164,9 @@ export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEdit
         canvas.off('mouse:down', onCanvasDown);
         ta.remove();
 
-        text.set('text', commit ? value : startText);
+        const typed = commit ? value : startText;
+        if (vertical.verticalText) vertical.verticalSource = typed;
+        text.set('text', vertical.verticalText ? verticalLayout(typed) : typed);
         text.set('opacity', prevOpacity);
 
         opts.fit(group);
@@ -171,6 +194,21 @@ export function openShapeTextEditor(canvas: any, group: any, opts: ShapeTextEdit
         if (e.key === 'Escape') {
             e.preventDefault();
             finish(true, true);
+            return;
+        }
+        const list = vertical.verticalText
+            ? null
+            : listKey(e, ta.value, ta.selectionStart, ta.selectionEnd);
+        if (list) {
+            e.preventDefault();
+            const move = (i: number) => list.caret ?? list.passes.reduce(moveCaret, i);
+            const [from, to] = [move(ta.selectionStart), move(ta.selectionEnd)];
+            ta.value = applyChange(ta.value, list);
+            ta.setSelectionRange(from, to);
+            onInput();
+        } else if (e.key === 'Tab' && opts.onTab) {
+            e.preventDefault();
+            opts.onTab(e.shiftKey);
         }
     };
 

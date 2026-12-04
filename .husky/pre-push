@@ -1,0 +1,35 @@
+. "$(dirname -- "$0")/lib/common.sh"
+need_pnpm
+
+# 1. main only changes through pull requests (and CI's required "CI passed" check).
+pushes_code=false
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/main | refs/heads/master)
+            fail "Pushing to ${remote_ref#refs/heads/} directly is not allowed: open a pull request from a branch."
+            ;;
+    esac
+    # a branch deletion pushes the all-zero sha: nothing to check
+    case "$local_sha" in *[!0]*) pushes_code=true ;; *) continue ;; esac
+    # a NEW remote branch must follow the naming rule (branches pushed before the rule keep their names)
+    case "$remote_sha" in
+        *[!0]*) ;;
+        *)
+            name=${remote_ref#refs/heads/}
+            node apps/web/.claude/skills/fate-ship/scripts/validate.mjs branch "$name" ||
+                fail "Branch name \"$name\" breaks the naming rule (✗ lines above)." \
+                    'Rename it: git branch -m <type>/<short-description>   e.g. fix/bug-287-settings-way-out'
+            ;;
+    esac
+done
+[ "$pushes_code" = true ] || exit 0
+
+# 2. The fast gates, for the packages changed since main (Turborepo --affected); unchanged results come from the
+# cache, so this is seconds after a `pnpm check`. Unit and E2E tests stay in CI (sharded there).
+printf 'pre-push: lint, type-check and format of the changed packages…\n'
+if ! pnpm turbo run lint type-check format:check --affected --output-logs=errors-only; then
+    fail 'pre-push checks failed: fix them, then push again.' 'Same checks locally: pnpm check'
+fi
+if ! pnpm exec prettier --check --ignore-unknown --log-level warn '*' '.github/**'; then
+    fail 'Root files are not formatted.' 'Fix: pnpm format'
+fi

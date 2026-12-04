@@ -1,0 +1,55 @@
+. "$(dirname -- "$0")/lib/common.sh"
+need_pnpm
+
+# 1. Never commit straight to the default branch (README "Git workflow"): main only changes through pull requests.
+branch=$(git symbolic-ref --short -q HEAD || true)
+case "$branch" in
+    main | master)
+        fail "You are on $branch: commits go on a branch and reach $branch through a pull request." \
+            'Move this work to a branch:  git switch -c feat/<topic>   (the staged changes come along)'
+        ;;
+esac
+
+staged=$(staged_files)
+[ -n "$staged" ] || exit 0
+
+# 2. pnpm only: a lockfile from npm / yarn / bun means someone ran the wrong package manager.
+foreign=$(printf '%s\n' "$staged" | grep -E '(^|/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$' || true)
+if [ -n "$foreign" ]; then
+    fail 'This repo uses pnpm; another package manager wrote a lockfile:' "$foreign" \
+        "Remove it (git rm --cached <file> && rm <file>) and run: pnpm install"
+fi
+
+# 3. Leftover merge-conflict markers (Prettier and ESLint miss them in Markdown, YAML and JSON).
+markers=$(git diff --cached --check 2> /dev/null | grep 'leftover conflict marker' || true)
+if [ -n "$markers" ]; then
+    fail 'Staged changes still contain merge-conflict markers:' "$markers" 'Resolve the conflict, then stage again.'
+fi
+
+# 4. No `pnpm run <script> -- <args>`: pnpm passes the `--` on to the script (npm swallowed it), and Vitest and
+# Playwright then ignore every argument after it, so a shard or a single spec silently runs the whole suite.
+dashdash=$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -E 'pnpm( [^|;&]*)? run [a-z0-9:_-]+ -- ' || true)
+if [ -n "$dashdash" ]; then
+    fail 'Staged lines pass arguments as `pnpm run <script> -- <args>`; pnpm forwards the `--` and the tools then ignore the arguments:' \
+        "$dashdash" 'Write them without the dashes: pnpm run <script> <args>'
+fi
+
+# 5. The lockfile matches every package.json (CI installs with --frozen-lockfile and would fail later).
+if printf '%s\n' "$staged" | grep -qE '(^|/)package\.json$|^pnpm-workspace\.yaml$|^pnpm-lock\.yaml$'; then
+    if ! pnpm install --frozen-lockfile --lockfile-only --ignore-scripts --reporter=silent > /dev/null 2>&1; then
+        fail 'pnpm-lock.yaml does not match the package.json files.' \
+            'Run pnpm install, then stage pnpm-lock.yaml with your change.'
+    fi
+    if ! git diff --quiet -- pnpm-lock.yaml; then
+        fail 'pnpm-lock.yaml has changes that are not staged.' 'Stage it with the package.json change: git add pnpm-lock.yaml'
+    fi
+    # One YAML document only (pnpm-workspace.yaml pmOnFail): a second "env" document hides dependencies from
+    # GitHub's dependency graph, so Dependabot security alerts would silently stop.
+    if grep -q '^---' pnpm-lock.yaml; then
+        fail 'pnpm-lock.yaml has more than one YAML document.' \
+            'Keep pmOnFail: ignore in pnpm-workspace.yaml, then: rm pnpm-lock.yaml && pnpm install'
+    fi
+fi
+
+# 6. Format + lint the staged files: each package's own `lint-staged` rules in its package.json.
+pnpm exec lint-staged

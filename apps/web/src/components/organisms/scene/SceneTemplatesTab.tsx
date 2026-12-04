@@ -8,6 +8,7 @@ import { TEMPLATES } from '@/scene/templates/registry';
 import { Input } from '../../atoms/Input';
 import { Button } from '../../atoms/Button';
 import { PanelSection } from '../../molecules/PanelSection';
+import { StudioClipboard } from '../library/StudioClipboard';
 import { SceneLibrary } from './SceneLibrary';
 
 const PAGE = 12;
@@ -39,6 +40,7 @@ export function SceneTemplatesTab() {
     const shown = found.slice(0, limit);
     return (
         <div className="flex flex-col gap-4">
+            <StudioClipboard />
             <SceneLibrary />
             <PanelSection
                 title={`Templates (${TEMPLATES.all.length})`}

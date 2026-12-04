@@ -22,6 +22,7 @@ import {
     type DocLayer,
     type LayerBlend,
 } from './docLayers';
+import { drawIsolated, isolates } from './layerIsolate';
 import { planLayers, splitForCache, stepLeaves, type Step } from './layerPlan';
 
 export interface LayerCompositorHost {
@@ -35,6 +36,8 @@ export interface LayerCompositorHost {
     underlay?: () => FabricObject[];
     /** Board-only marks drawn over everything (page guides); never in exports or thumbnails. */
     paintOverlay?: (ctx: CanvasRenderingContext2D) => void;
+    /** The layer whose mask is being painted: its mask shows as a red tint on the board (2026-12-01). */
+    maskEditing?: () => string | null;
 }
 
 type Obj = FabricObject & Record<string, unknown> & { parent?: FabricObject };
@@ -115,7 +118,12 @@ export function installLayerCompositor(
                 leaves.map((id) => [id, isLayerVisible(layers, id) && !isLayerLocked(layers, id)]),
             ),
             steps: planLayers(layers),
-            trivial: !!only && only.visible && only.opacity === 1 && only.blend === 'normal',
+            trivial:
+                !!only &&
+                only.visible &&
+                only.opacity === 1 &&
+                only.blend === 'normal' &&
+                !only.alphaLock,
         };
         return view;
     };
@@ -266,7 +274,7 @@ export function installLayerCompositor(
         const overlay = () => {
             if (host.paintOverlay && ctx.canvas === c.getElement()) host.paintOverlay(ctx);
         };
-        if (v.trivial) {
+        if (v.trivial && !(objects as Obj[]).some(isolates)) {
             dropCache();
             under();
             origRender.call(c, ctx, objects);
@@ -276,7 +284,16 @@ export function installLayerCompositor(
         reorder(v);
         const { buckets, helpers } = bucket(v, objects);
         const draw: Draw = (target, id) => {
-            for (const o of buckets.get(id) ?? []) o.render(target);
+            const list = buckets.get(id) ?? [];
+            if (!list.some(isolates)) {
+                for (const o of list) o.render(target);
+                return;
+            }
+            drawIsolated(target, list, {
+                take,
+                give,
+                tint: ctx.canvas === c.getElement() && host.maskEditing?.() === id,
+            });
         };
         if (!runCached(ctx, v, buckets, draw, under)) {
             dropCache();

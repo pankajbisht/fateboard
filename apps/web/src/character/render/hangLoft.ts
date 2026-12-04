@@ -156,7 +156,15 @@ export function addMangaHanging(
     const dip = look ? look.hemCurve * z.thigh * 0.3 : 0;
     const rings: V3[][] = [
         // just above where the trousers begin (mangaTorso.ts starts the hips at +0.04), so none show across the top
-        ring(ctx, 'spine1', t0 * 0.06, waistHalf * 1.04, z.chestDepth * 0.4, 12, z.belly * 0.5),
+        ring(
+            ctx,
+            'spine1',
+            t0 * 0.06,
+            waistHalf * 1.04,
+            z.chestDepth * 0.4 * z.waistDeep,
+            12,
+            z.belly * 0.5,
+        ),
         // the hips round out from the waist and the side runs straight on to the hem (a ring at the hip joints only
         // 4 cm under a narrower one made a shelf on both sides, on a skirt and on a long top alike)
         ring(ctx, 'pelvis', 0, lerp(waistHalf, hipRingHalf, 0.78), z.hipDepth * 0.52, 12),

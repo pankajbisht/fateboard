@@ -14,6 +14,7 @@ import {
     phoneActiveBar,
     phoneRailBar,
 } from '../../sidebar/sidebar.const';
+import { useT } from '@/hooks/useT';
 
 export type TabConfig = {
     id: string;
@@ -42,6 +43,7 @@ function MoreMenu({
     onSelect: (id: string) => void;
     onRemove: (id: string) => void;
 }) {
+    const t = useT();
     const ref = useRef<HTMLDetailsElement>(null);
 
     useEffect(() => {
@@ -59,7 +61,7 @@ function MoreMenu({
             <summary
                 style={{ width: ITEM_CSS, height: ITEM_CSS }}
                 className="flex cursor-pointer list-none items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-strong/70 hover:text-ink focus:outline-none [&::-webkit-details-marker]:hidden"
-                aria-label="More tabs"
+                aria-label={t('dock.more', 'More tabs')}
             >
                 <Icon name="ellipsis" className="text-[13px]" />
             </summary>
@@ -83,7 +85,7 @@ function MoreMenu({
                             className="flex flex-1 items-center gap-2 truncate text-left"
                         >
                             {tab.icon && <Icon name={tab.icon} className="w-4 text-[12px]" />}
-                            {tab.label}
+                            {t(`dock.tab.${tab.id}`, tab.label)}
                         </button>
 
                         {tab.closable && (
@@ -93,7 +95,9 @@ function MoreMenu({
                                     onRemove(tab.id);
                                 }}
                                 className="ml-2 flex h-5 w-5 items-center justify-center rounded text-ink-subtle opacity-0 hover:bg-surface-strong hover:text-ink group-hover/item:opacity-100 [@media(hover:none)]:opacity-100"
-                                aria-label={`Close ${tab.label}`}
+                                aria-label={t('dock.close', 'Close {name}', {
+                                    name: t(`dock.tab.${tab.id}`, tab.label),
+                                })}
                             >
                                 <Icon name="xmark" className="text-[10px]" />
                             </button>
@@ -121,6 +125,7 @@ export function TabsRail({
     /** Bottom chevron, same as the left rail's collapse button. */
     onTogglePanel?: () => void;
 }) {
+    const t = useT();
     const itemPx = useRailButtonPx();
     const [areaLength, setAreaLength] = useState(0);
     const areaRef = useRef<HTMLDivElement>(null);
@@ -169,7 +174,7 @@ export function TabsRail({
         // tablist may not contain: axe aria-required-children)
         <div
             role="toolbar"
-            aria-label="Dock panels"
+            aria-label={t('dock.panels', 'Dock panels')}
             aria-orientation="vertical"
             style={{ width: railWidthCss() }}
             className={`${sideRail} border-l ${phoneRailBar}`}
@@ -189,11 +194,11 @@ export function TabsRail({
                             className="group relative flex w-full justify-center"
                             style={{ height: ITEM_CSS }}
                         >
-                            <Tooltip content={tab.label} position="left">
+                            <Tooltip content={t(`dock.tab.${tab.id}`, tab.label)} position="left">
                                 <button
                                     type="button"
                                     aria-pressed={isActive}
-                                    aria-label={tab.label}
+                                    aria-label={t(`dock.tab.${tab.id}`, tab.label)}
                                     onClick={() => onSelect(tab.id)}
                                     className={clsx(
                                         railButtonBase,
@@ -218,7 +223,9 @@ export function TabsRail({
                                         onRemove(tab.id);
                                     }}
                                     className="absolute left-0 top-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-line-strong text-[7px] text-ink opacity-0 transition-opacity hover:bg-danger hover:text-white group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-                                    aria-label={`Close ${tab.label}`}
+                                    aria-label={t('dock.close', 'Close {name}', {
+                                        name: t(`dock.tab.${tab.id}`, tab.label),
+                                    })}
                                 >
                                     <Icon name="xmark" />
                                 </button>
@@ -243,7 +250,11 @@ export function TabsRail({
                 <button
                     type="button"
                     title={panelOpen ? 'Collapse dock panel' : 'Expand dock panel'}
-                    aria-label={panelOpen ? 'Collapse dock panel' : 'Expand dock panel'}
+                    aria-label={
+                        panelOpen
+                            ? t('dock.collapse', 'Collapse dock panel')
+                            : t('dock.expand', 'Expand dock panel')
+                    }
                     aria-expanded={panelOpen}
                     disabled={tabs.length === 0}
                     onClick={onTogglePanel}

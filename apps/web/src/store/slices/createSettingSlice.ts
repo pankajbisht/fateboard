@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import { LANGUAGES, type Language } from '@/lib/i18n/i18n';
 import { settingsStorage } from '@/lib/storage';
 import {
     CANVAS_ORIENTATIONS,
@@ -68,6 +69,8 @@ export interface Settings {
     customCanvasSize: CustomCanvasSize;
     /** Top bar > Grid options: style and cell size per board mode (the Notebook slice reads it). */
     grid: Record<GridMode, GridPrefs>;
+    /** Settings > Language (lib/i18n): 'system' follows the browser. */
+    language: Language;
 }
 
 export type CustomCanvasSize = { width: number; height: number };
@@ -97,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
     canvasOrientation: 'landscape',
     customCanvasSize: { width: 1920, height: 1080 },
     grid: DEFAULT_GRID_PREFS,
+    language: 'system',
 };
 
 /* -------------------------------------------------------------------------- */
@@ -136,6 +140,8 @@ export function sanitizeSettings(raw: unknown): Settings {
         ),
         customCanvasSize: sanitizeCustomSize(r.customCanvasSize),
         grid: sanitizeGridPrefs(r.grid),
+        // last, like DEFAULT_SETTINGS: `commit` compares the JSON, so key order matters
+        language: pick(r.language, LANGUAGES, DEFAULT_SETTINGS.language),
     };
 }
 
@@ -244,6 +250,7 @@ export interface SettingsSlice {
     setIconSize: (size: IconSize) => void;
     setColorTheme: (theme: ColorTheme) => void;
     setUnit: (unit: Unit) => void;
+    setLanguage: (language: Language) => void;
     setFreehand: (freehand: boolean) => void;
     toggleFreehand: () => void;
     /** Settings > Canvas size: a `CANVAS_PRESETS` id or `'custom'` (anything else is ignored). */
@@ -329,6 +336,7 @@ export const createSettingSlice: StateCreator<SettingsSlice, [], [], SettingsSli
         setIconSize: (iconSize) => commit({ iconSize }),
         setColorTheme: (colorTheme) => commit({ colorTheme }),
         setUnit: (unit) => commit({ unit }),
+        setLanguage: (language) => commit({ language }),
 
         setFreehand: (freehand) => commit({ freehand }),
         toggleFreehand: () => commit({ freehand: !get().settings.freehand }),

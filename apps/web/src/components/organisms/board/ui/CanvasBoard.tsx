@@ -12,22 +12,18 @@ import type { CanvasPreset } from '@/components/organisms/board/board.type';
 import { DEFAULT_CANVAS_PRESET } from '../board.config';
 import Ruler, { RULER_HIDDEN, RULER_SIZE, createPointerSource, type RulerUnit } from './Ruler';
 import { isTextFloatTarget } from '@/lib/textTargets';
-import { useDesignCanvasSize } from '@/hooks/board/useDesignCanvasSize';
+import { useDesignCanvasSize, useKeepBoardView } from '@/hooks/board/useDesignCanvasSize';
+import { usePageShown } from '@/hooks/board/usePageShown';
 import { sceneToClient } from '@/lib/canvas/deepZoom';
-import { fitGap, fitStage, pageFitScale } from '@/lib/canvas/pageFit';
+import { fitStage, pageFitScale, stageMargin } from '@/lib/canvas/pageFit';
 import { pageFrameExtent } from '@/lib/document/printMarks';
-import { PageFrame } from './PageFrame';
+import { PageOverlays } from './PageOverlays';
 import NotePins from '@/components/organisms/notes/NotePins';
 
 export type CanvasMode = 'design' | 'whiteboard';
 
 /** The mode used when nothing says otherwise. */
 const DEFAULT_MODE: CanvasMode = 'design';
-
-// const TOOLBAR_GAP = 10; // space between toolbar and text
-// const TOOLBAR_HEIGHT = 48; // used to decide above / below
-// const TOOLBAR_EDGE = 4; // keep this far from the container edge
-// const TOOLBAR_FALLBACK_WIDTH = 340;
 
 // floating text toolbar placement
 const TOOLBAR_GAP = 10; // gap when the toolbar is BELOW the text
@@ -94,8 +90,8 @@ export function CanvasBoard({
     mode?: CanvasMode;
     pageSize?: CanvasPreset | null;
 }) {
-    const freehand = useStore((s: any) => s.settings?.freehand);
-    const storePreset = useStore((s: any) => s.selectedPreset);
+    const freehand = useStore((s) => s.settings?.freehand);
+    const storePreset = useStore((s) => s.selectedPreset);
 
     // the Editor passes the mode; without it, follow Settings > Freehand (boolean)
     const resolved: CanvasMode = mode ?? (freehand ? 'whiteboard' : DEFAULT_MODE);
@@ -114,14 +110,14 @@ export default CanvasBoard;
 function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: CanvasPreset | null }) {
     const isWhiteboard = mode === 'whiteboard';
 
-    const canvas = useStore((s: any) => s.canvas);
-    const openMenu = useStore((s: any) => s.openMenu);
-    const selectedObject = useStore((s: any) => s.selectedObject);
-    const nodeMode = useStore((s: any) => s.nodeMode as boolean);
-    const nodePath = useStore((s: any) => s.activePath);
-    const userZoom = useStore((s: any) => (typeof s.zoom === 'number' ? s.zoom : 1));
-    const rulerUnit = useStore((s: any) => s.settings?.unit ?? 'px') as RulerUnit;
-    const setBoardMode = useStore((s: any) => s.setBoardMode);
+    const canvas = useStore((s) => s.canvas);
+    const openMenu = useStore((s) => s.openMenu);
+    const selectedObject = useStore((s) => s.selectedObject);
+    const nodeMode = useStore((s) => s.nodeMode as boolean);
+    const nodePath = useStore((s) => s.activePath);
+    const userZoom = useStore((s) => (typeof s.zoom === 'number' ? s.zoom : 1));
+    const rulerUnit = useStore((s) => s.settings?.unit ?? 'px') as RulerUnit;
+    const setBoardMode = useStore((s) => s.setBoardMode);
     const themeVersion = useThemeVersion();
 
     /* selection handles take the current brand color (on mount and on theme change) */
@@ -173,7 +169,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
             }
             c.requestRenderAll();
 
-            openMenu(e.clientX, e.clientY, contextMenuRegistry, target);
+            openMenu(e.clientX, e.clientY, contextMenuRegistry);
         };
         c.on('contextmenu', onContextMenu);
 
@@ -253,6 +249,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
     const rafRef = useRef(0);
     const insideRef = useRef(false);
 
+    const shown = usePageShown(); // invisible until the saved page size is known (BUG-291)
     const presetSize = getPresetSize(pageSize);
     const sizeW = presetSize?.width;
     const sizeH = presetSize?.height;
@@ -309,31 +306,13 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
         if (!isWhiteboard) useStore.setState({ scale: fitScale } as any);
     }, [isWhiteboard, fitScale]);
 
-    /* keep the view centred on the same spot when the zoom changes */
-    const prevDisplay = useRef(displaySize);
+    /* ------------------------------------------------------------------ */
+    /* DESIGN: scroll + viewport measuring (layout effect: before paint)  */
+    /* ------------------------------------------------------------------ */
     useLayoutEffect(() => {
-        const el = scrollRef.current;
-        const prev = prevDisplay.current;
-        prevDisplay.current = displaySize;
-        if (isWhiteboard || !el || !prev || !displaySize || prev.width === displaySize.width)
-            return;
-        const k = displaySize.width / prev.width;
-        const cx = el.scrollLeft + el.clientWidth / 2;
-        const cy = el.scrollTop + el.clientHeight / 2;
-        el.scrollLeft = Math.max(0, cx * k - el.clientWidth / 2);
-        el.scrollTop = Math.max(0, cy * k - el.clientHeight / 2);
-    }, [displaySize?.width, displaySize?.height, isWhiteboard]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    /* ------------------------------------------------------------------ */
-    /* DESIGN: scroll + viewport measuring                                */
-    /* ------------------------------------------------------------------ */
-    useEffect(() => {
         if (isWhiteboard) return;
         const el = scrollRef.current;
         if (!el) return;
-
-        el.scrollLeft = 0;
-        el.scrollTop = 0;
 
         const onScroll = () => setScrollPos({ x: el.scrollLeft, y: el.scrollTop });
         const measure = () => setViewport({ w: el.clientWidth, h: el.clientHeight });
@@ -355,26 +334,32 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
     /* ------------------------------------------------------------------ */
     /* Stage geometry (design): where the artboard sits inside the stage  */
     /* ------------------------------------------------------------------ */
-    const margin =
-        fitGap(viewport) + (size && displaySize ? extent * (displaySize.width / size.width) : 0);
-    const stageWidth = fitStage(viewport.w, displaySize?.width ?? 0, margin);
-    const stageHeight = fitStage(viewport.h, displaySize?.height ?? 0, margin);
-    const artboardLeft = (stageWidth - (displaySize?.width ?? 0)) / 2;
-    const artboardTop = (stageHeight - (displaySize?.height ?? 0)) / 2;
-
-    /* DESIGN: canvas = the page (W x H), shown scaled; deep zoom draws only the visible part (BUG-221) */
-    useDesignCanvasSize(canvas, {
+    // screen px per document px, exactly as drawn (display size is rounded)
+    const rulerScale = size && displaySize ? displaySize.width / size.width : fitScale;
+    const shownPage = { w: displaySize?.width ?? 0, h: displaySize?.height ?? 0 };
+    const margin = stageMargin(viewport, shownPage, extent * rulerScale); // the pasteboard (BUG-234)
+    const stageWidth = fitStage(viewport.w, shownPage.w, margin);
+    const stageHeight = fitStage(viewport.h, shownPage.h, margin);
+    const artboardLeft = Math.round((stageWidth - shownPage.w) / 2);
+    const artboardTop = Math.round((stageHeight - shownPage.h) / 2);
+    const board = {
         isWhiteboard,
         size,
-        display: displaySize,
-        scroll: scrollPos,
         scroller: scrollRef.current,
         view: viewport,
         art: { x: artboardLeft, y: artboardTop },
+    };
+    useKeepBoardView({ ...board, scale: rulerScale }); // before the next hook: it reads the scroll
+
+    /* DESIGN: canvas = the page (W x H), shown scaled; its buffer = the board in view (BUG-221, BUG-234) */
+    useDesignCanvasSize(canvas, {
+        ...board,
+        display: displaySize,
+        scroll: scrollPos,
+        stage: { w: stageWidth, h: stageHeight },
     });
 
-    // screen px per document px, exactly as drawn (display size is rounded)
-    const rulerScale = size && displaySize ? displaySize.width / size.width : fitScale;
+    const tickScale = shown ? rulerScale : 0; // 0: the rulers stay blank, like the page
 
     const onMouseMove = (e: React.MouseEvent) => {
         insideRef.current = true;
@@ -397,7 +382,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
     // right-clicks AROUND the canvas (Fabric handles the ones on it)
     const onOutsideContextMenu = (e: React.MouseEvent) => {
         e.preventDefault();
-        openMenu(e.clientX, e.clientY, contextMenuRegistry, null);
+        openMenu(e.clientX, e.clientY, contextMenuRegistry);
     };
 
     // Fabric v6 types are 'Textbox'
@@ -545,7 +530,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
                     orientation="horizontal"
                     length={viewport.w}
                     origin={artboardLeft - scrollPos.x}
-                    scale={rulerScale}
+                    scale={tickScale}
                     extent={size?.width ?? 0}
                     pointer={pointer}
                     unit={rulerUnit}
@@ -557,7 +542,7 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
                     orientation="vertical"
                     length={viewport.h}
                     origin={artboardTop - scrollPos.y}
-                    scale={rulerScale}
+                    scale={tickScale}
                     extent={size?.height ?? 0}
                     pointer={pointer}
                     unit={rulerUnit}
@@ -566,14 +551,22 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
                 <div
                     ref={scrollRef}
                     data-board-scroll // the Hand tool scrolls this in design (createCanvasSlice pan)
-                    className="relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto [scrollbar-gutter:stable]"
+                    role="region"
+                    aria-label="Board"
+                    tabIndex={0} // it always scrolls (pasteboard), so the keyboard must reach it
+                    // ring only when reached by Tab: after a click, any key would turn :focus-visible on
+                    onFocus={({ currentTarget: el }) =>
+                        el.toggleAttribute('data-tabbed', el.matches(':focus-visible'))
+                    }
+                    onBlur={(e) => e.currentTarget.removeAttribute('data-tabbed')}
+                    className="relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto not-data-tabbed:outline-none [scrollbar-gutter:stable] data-tabbed:outline-2 data-tabbed:-outline-offset-2 data-tabbed:outline-primary-600"
                     style={{ backgroundColor: THEME.workspace }}
                     onMouseMove={onMouseMove}
                     onMouseLeave={onMouseLeave}
                     onContextMenu={onOutsideContextMenu}
                 >
                     <div
-                        className="relative"
+                        className={shown ? 'relative' : 'relative opacity-0'}
                         style={{
                             width: stageWidth,
                             height: stageHeight,
@@ -581,17 +574,18 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
                             minHeight: '100%',
                         }}
                     >
-                        {/* The artboard is the preset scaled to fit; document pixels stay W x H. */}
+                        {/* The artboard is the preset scaled to fit; document pixels stay W x H. The canvas in it
+                            reaches past its edges (pasteboard), so it must not clip. */}
                         {size && displaySize && (
                             <div
-                                className="absolute overflow-hidden border"
+                                data-artboard
+                                className="absolute"
                                 style={{
                                     left: artboardLeft,
                                     top: artboardTop,
                                     width: displaySize.width,
                                     height: displaySize.height,
                                     backgroundColor: THEME.artboard,
-                                    borderColor: THEME.artboardBorder,
                                     boxShadow: THEME.artboardShadow,
                                 }}
                             >
@@ -600,21 +594,24 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
                                     className="relative"
                                     style={{ width: displaySize.width, height: displaySize.height }}
                                 />
+                                {/* page edge, over shapes that cross it */}
+                                <div
+                                    className="pointer-events-none absolute inset-0 outline outline-1"
+                                    style={{ outlineColor: THEME.artboardBorder }}
+                                />
                             </div>
                         )}
 
-                        {size && pageSetup && (
-                            <PageFrame
+                        {size && (
+                            <PageOverlays
                                 left={artboardLeft}
                                 top={artboardTop}
                                 scale={rulerScale}
-                                width={size.width}
-                                height={size.height}
-                                setup={pageSetup}
+                                size={size}
                             />
                         )}
                         <NotePins />
-                        {/* Outside the artboard (it clips with overflow-hidden), same stage coordinates */}
+                        {/* above the artboard, same stage coordinates */}
                         {renderToolbar(artboardLeft, artboardTop, stageWidth)}
                     </div>
                 </div>

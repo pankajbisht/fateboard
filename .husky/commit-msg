@@ -1,0 +1,18 @@
+. "$(dirname -- "$0")/lib/common.sh"
+
+# Conventional Commits, with the SAME rules Claude's /fate-ship applies: one implementation, no dependencies
+# (apps/web/docs/CONVENTIONS.md "Git: branches and commits"; tested by apps/web/src/__tests__/gitConventions.test.ts).
+validator=apps/web/.claude/skills/fate-ship/scripts/validate.mjs
+
+# git's own messages for merges, reverts and autosquash pass; fixup!/squash! must be squashed before pushing.
+header=$(grep -v '^#' "$1" | sed -n '/[^[:space:]]/{p;q;}')
+case "$header" in
+    'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+
+if ! node "$validator" message "$1"; then
+    fail 'The commit message does not follow the conventions (✗ lines above).' \
+        'Format: type(scope): subject   e.g.  fix(canvas): keep the selection on zoom' \
+        'Header ≤ 72 chars, subject lowercase + imperative ("add", not "added"), no final period.' \
+        'Your message is kept: git commit --edit --file .git/COMMIT_EDITMSG'
+fi

@@ -3,6 +3,7 @@ import * as fabric from 'fabric';
 import { useStore } from '@store';
 import { SHAPES, getShapeDef, type ShapeDef } from './shapeCatalog';
 import type { ConnectorMode } from '@/lib/utils/shapeConnectors';
+import type { ShapeOptions } from '@/store/slices/createShapeSlice';
 
 /** Built-in shapes only (kept for old imports). The hook's `shapesList` also has custom ones. */
 export { SHAPES as shapesList };
@@ -19,16 +20,21 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 /* Module state also survives the panel closing right after enabling.          */
 /* -------------------------------------------------------------------------- */
 
+type PointerOpt = fabric.TPointerEventInfo<fabric.TPointerEvent>;
+
+/** A line drawn with the line tool: a shape connectors can attach to. */
+type ShapeLine = fabric.Line & { shapeId?: string; __instances?: fabric.FabricObject[] };
+
 interface LineSession {
     canvas: fabric.Canvas;
-    down: (opt: any) => void;
-    move: (opt: any) => void;
+    down: (opt: PointerOpt) => void;
+    move: (opt: PointerOpt) => void;
     up: () => void;
     key: (e: KeyboardEvent) => void;
 }
 
 let session: LineSession | null = null;
-let currentLine: fabric.Line | null = null;
+let currentLine: ShapeLine | null = null;
 
 export interface LineStyle {
     stroke?: string;
@@ -63,11 +69,12 @@ function enableLineDrawing(canvas: fabric.Canvas | null, style: LineStyle = {}) 
     canvas.selection = false;
     canvas.defaultCursor = 'crosshair';
 
-    const pointOf = (opt: any) => opt.scenePoint ?? canvas.getScenePoint(opt.e);
+    const pointOf = (opt: PointerOpt) => opt.scenePoint ?? canvas.getScenePoint(opt.e);
 
-    const down = (opt: any) => {
+    const down = (opt: PointerOpt) => {
         // primary button only
-        if (opt?.e?.button !== undefined && opt.e.button !== 0) return;
+        const button = (opt?.e as MouseEvent | undefined)?.button;
+        if (button !== undefined && button !== 0) return;
 
         const p = pointOf(opt);
         currentLine = new fabric.Line([p.x, p.y, p.x, p.y], {
@@ -80,11 +87,11 @@ function enableLineDrawing(canvas: fabric.Canvas | null, style: LineStyle = {}) 
             selectable: true,
             evented: true,
         });
-        (currentLine as any).shapeId = uid(); // lets connectors attach to the line
+        currentLine.shapeId = uid(); // lets connectors attach to the line
         canvas.add(currentLine);
     };
 
-    const move = (opt: any) => {
+    const move = (opt: PointerOpt) => {
         if (!currentLine) return;
         const p = pointOf(opt);
         currentLine.set({ x2: p.x, y2: p.y });
@@ -104,8 +111,8 @@ function enableLineDrawing(canvas: fabric.Canvas | null, style: LineStyle = {}) 
             return;
         }
 
-        const state = useStore.getState() as any;
-        (line as any).__instances = [];
+        const state = useStore.getState();
+        line.__instances = [];
         canvas.setActiveObject(line);
         state.setToolbar?.({ target: line });
         state.updateFromFabric?.(line);
@@ -136,18 +143,18 @@ export const useShapeFactory = () => {
     const canvas = useStore((state) => state.canvas);
     const addShape = useStore((state) => state.addShape);
 
-    const customShapes: ShapeDef[] = useStore((s: any) => s.customShapes) ?? EMPTY;
-    const addConnectorAction = useStore((s: any) => s.addConnector);
-    const saveSelectionAsShape = useStore((s: any) => s.saveSelectionAsShape);
-    const saveCustomPath = useStore((s: any) => s.saveCustomPath);
-    const removeCustomShape = useStore((s: any) => s.removeCustomShape);
+    const customShapes: ShapeDef[] = useStore((s) => s.customShapes) ?? EMPTY;
+    const addConnectorAction = useStore((s) => s.addConnector);
+    const saveSelectionAsShape = useStore((s) => s.saveSelectionAsShape);
+    const saveCustomPath = useStore((s) => s.saveCustomPath);
+    const removeCustomShape = useStore((s) => s.removeCustomShape);
 
     /** Built-in + user-made shapes. */
     const shapesList = useMemo(() => [...SHAPES, ...customShapes], [customShapes]);
 
     /** Add a catalog (or custom) shape. Size/geometry come from the catalog. */
     const add = useCallback(
-        (type: string, options: Record<string, any> = {}) => {
+        (type: string, options: ShapeOptions = {}) => {
             if (!canvas || !getShapeDef(type)) return;
             addShape(type, options);
         },

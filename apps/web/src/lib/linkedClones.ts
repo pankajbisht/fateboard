@@ -23,6 +23,7 @@ const LOOK = [
     'strokeMiterLimit',
     'strokeUniform',
     'paintFirst',
+    'paintStack',
     'fillRule',
     'opacity',
     'shadow',
@@ -93,15 +94,20 @@ const linkOf = (o: Obj | null | undefined) =>
 /** Deep copy for plain data (arrays, path commands, styles); Fabric instances get their own copy. */
 function copyValue(v: unknown): unknown {
     if (v instanceof fabric.Shadow) return new fabric.Shadow(v.toObject());
+    if (v instanceof fabric.Gradient) return new fabric.Gradient(v.toObject()); // BUG-295
+    if (v instanceof fabric.Pattern) return v; // an image: shared on purpose
     if (v instanceof fabric.Point) return new fabric.Point(v.x, v.y);
     if (v && typeof v === 'object') return JSON.parse(JSON.stringify(v));
     return v;
 }
 
+/** A gradient without the number Fabric gives each one: two equal ones must compare equal. */
+const plain = (v: unknown) => (v instanceof fabric.Gradient ? v.toObject() : v);
+
 const same = (a: unknown, b: unknown) => {
     if (a === b) return true;
     try {
-        return JSON.stringify(a) === JSON.stringify(b);
+        return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
     } catch {
         return false;
     }

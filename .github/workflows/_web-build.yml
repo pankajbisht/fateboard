@@ -8,7 +8,7 @@ on:
 permissions:
     contents: read
 
-# Every `run:` step works inside the web app (its own package.json, lockfile and .nvmrc).
+# Every `run:` step works inside the web app; dependencies come from the root pnpm workspace install.
 defaults:
     run:
         working-directory: apps/web
@@ -27,15 +27,13 @@ jobs:
             - name: Setup Node and dependencies
               uses: ./.github/actions/setup-node-deps
               with:
-                  app-dir: apps/web
+                  filter: fateboard...
 
             # --ignore-scripts skips `prebuild` (type-check already runs in _web-quality.yml);
             # `build` itself still runs `tsc -b && vite build`.
             - name: Build
-              run: npm run build --ignore-scripts
+              run: pnpm run build
               env:
-                  # Google Analytics id (repo Settings > Variables); empty = analytics off (BUG-131)
-                  VITE_GA_ID: ${{ vars.VITE_GA_ID }}
                   # Public site origin (repo Settings > Variables, required): canonical, Open Graph, sitemap, robots.txt
                   VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
 

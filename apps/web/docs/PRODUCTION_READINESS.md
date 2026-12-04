@@ -1,65 +1,63 @@
 # Production readiness — fateboard
 
-**Review 2026-11-25** (skill `fate-readiness`, branch `chore/monorepo-scaffold`: 5 commits not pushed + 91 changed
-files not committed: repo restructure only, `apps/web` is now the whole app, one CI pipeline per app). Evidence
-produced in this run: `npm run check`, unit tests with coverage, the production build, a full Playwright run on
-Chromium + Firefox (457 tests) with reruns of every failure, a dependency audit, code metrics, a byte comparison of
-this branch's build with `main`'s, and the newest `main` pipeline read from the GitHub API.
+**Review 2026-12-04** (skill `fate-readiness`, branch `feat/next-plan`: 43 commits ahead of `main`, 652 files,
++46k / −9.4k lines; 3 commits not pushed, no PR and no CI run yet; working tree clean after 778199d "add acting
+clips and bake clips off the main thread"). Evidence produced in this run: lint + type-check + format, unit tests
+with coverage, the production build and `bundle-report.mjs`, a full Playwright run on Chromium + Firefox (665 tests),
+a dependency audit, code metrics, and the newest `main` pipeline read from the GitHub API.
 
 Earlier reviews, short: 2026-11-09 first pipeline red (missing `VITE_SITE_URL`, coverage gate BUG-153), fixed.
 2026-11-11 storage review fixed BUG-152 to 158, 162, 173. 2026-11-13 no blocker. 2026-11-17 BUG-243 (unsaved style
-changes lost on reload) found and fixed before deploy.
+changes lost on reload) found and fixed before deploy. 2026-11-25 monorepo restructure: deployable after its first
+green CI run (it was: `main` 62b8714, 2026-11-28).
 
-## Verdict: **the live site is safe to keep; the restructure branch may be deployed only after its first green CI run on GitHub**
+## Verdict: **the live site is safe to keep; `feat/next-plan` may be deployed only after a PR to `main` shows CI passed**
 
-- **Live site** (`main` cdb05a6, merge of PR #24, CI run 45442892623, 2026-11-24): all 11 jobs passed (static
-  analysis, unit tests + coverage, web build, container image, E2E Chromium + Firefox in 2 shards each, CI passed)
-  and the GitHub Pages deploy succeeded. No new blocker found.
-- **Local branch** (`chore/monorepo-scaffold`): the app itself is unchanged. Its build equals `main`'s apart from
-  chunk hashes and 467 CSS rules that `main` only had because Tailwind scanned doc text; none of those classes is used
-  by the app. 5 unreferenced source files moved to the git-ignored `deadcode/`. What changed is where things live
-  and how CI runs (`working-directory: apps/web`, per-app change detection, Docker context `apps/web`, Dependabot
-  `/apps/web`). That new CI layout has **never run on GitHub**, so it is not deployable until a PR shows `CI passed`.
+- **Live site** (`main` 62b8714, merge of PR #46, CI run 46171393330, 2026-11-28): all 17 jobs passed (static
+  analysis, unit tests in 3 shards + coverage, web bundle, container image, E2E Chromium + Firefox in 3 shards each,
+  E2E report, CI passed) and the GitHub Pages deploy succeeded. No new blocker found.
+- **Local branch** (`feat/next-plan`): every local gate is green (below), no High or Major bug is open, but 43
+  commits of features (next-plan editor tools, i18n, desktop D0–D3, storage fixes, acting clips) have **never run
+  in CI**, and the container image was not built here. Not deployable until a PR shows `CI passed`.
 
-## Scorecard (2026-11-25)
+## Scorecard (2026-12-04)
 
 | Area               | Status | Evidence |
 | ------------------ | ------ | -------- |
-| Core editing flows | ✅     | Full E2E, 457 tests (Chromium + Firefox): 404 passed on the first run, which took 6.9 h because the machine slept / ran at load 15–28; the 53 failures were timeouts (52 Firefox). Rerun: 41 passed; the last 12 passed run one at a time (`--workers=1`). Every test passed at least once; no assertion failure points at the code. |
-| Data safety        | ⚠️     | No new issue. Still open: **BUG-174 (High)** no persistent-storage request (the browser may clear boards), BUG-187 (Medium) startup save race, BUG-159 (Medium). |
-| Architecture       | ✅     | Guard tests green (store keys, store API baseline, storage boundary, file budget, Claude setup, guardrails). Import-graph check: every `src` file reachable from `main.tsx` or a test after 5 dead files moved out. |
-| Robustness         | ✅     | Error boundary with autosave download / reset; failed chunk loads land there (unchanged). |
-| Performance        | ✅     | Startup 133.3 KB gzip (every route); editor route chunk +336 KB (own 87.8 KB); CSS smaller than `main` (doc words no longer scanned). |
-| Accessibility      | ⚠️     | axe specs pass on Chromium + Firefox (light + dark); BUG-201 (dark-mode danger button contrast) still open. |
+| Core editing flows | ✅     | Full E2E, 665 tests (Chromium + Firefox, `--workers=2`, 20.1 min at load 12–18): 659 passed. The 6 failures were all Firefox (symmetry, text, text-tools: timeouts, one console-guard flake as BUG-205); those 3 specs rerun alone on Firefox: 13 / 13 passed. `e2e/acting.spec.ts` passed on both browsers. |
+| Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39). Still open: BUG-159 (Medium, load / data loss). |
+| Architecture       | ✅     | Guard tests green in the unit run (store keys, store API baseline with the new `placeActingClip`, storage boundary, file budget, guardrails). Clip slices load the scene code with `import()`, not statically. |
+| Robustness         | ✅     | Error boundary with autosave download / reset; failed chunk loads land there. Clips now bake in a worker (`scene/clips/clips.worker.ts`), so a long clip no longer hangs the page. |
+| Performance        | ⚠️     | Startup 136.4 KB gzip in 13 files (+3.1 KB since 11-25). Editor route +401.9 KB (own 75.8 KB) vs +336 KB on 11-25; the `store` chunk is 207.6 KB gzip own (631 kB raw); the build warns about chunks over 500 kB (`store`, `clips.worker` 462 kB raw). Growth over 43 commits, not attributed to one change (`main`'s build not compared). |
+| Accessibility      | ⚠️     | axe specs pass on Chromium + Firefox in the run above; BUG-201 (dark-mode danger button contrast) still open (`known-bugs.spec`). |
 | Browsers / devices | ⚠️     | Chromium + Firefox locally and on `main` CI; WebKit / Safari still not in CI. |
-| Tests              | ✅     | 2548 unit tests (307 files) pass, 1 skipped; coverage 75 % lines / 73.5 % statements / 73.6 % functions / 65.1 % branches vs ratchet 54 / 52 / 54 / 45. |
-| Code quality       | ⚠️     | Lint 0 errors, 246 `any` warnings = the cap; Prettier + type-check clean; metrics flag 45 of 106 hotspot files (size / `any`). |
-| Security           | ✅     | `npm audit --omit=dev`: 0 vulnerabilities; CSP meta + nginx headers unchanged. Accepted: BUG-160, BUG-161 (Q13). |
-| Operations         | ⚠️     | `main` pipeline + Pages deploy green (2026-11-24); rollback = revert the merge. Branch CI layout unproven on GitHub; Docker image not built locally (daemon off). No remote error reporting. |
-| Docs               | ✅     | Root `README.md` (full guide), `CLAUDE.md`, PLATFORMS, DECISIONS updated for the restructure. Bug IDs BUG-234 … 237 still used twice in BUGS.md (owner to decide). |
+| Tests              | ✅     | 3728 unit tests (433 files) pass, 1 skipped; coverage 79.9 % lines / 78.4 % statements / 79.0 % functions / 69.8 % branches vs ratchet 54 / 52 / 54 / 45. |
+| Code quality       | ✅     | Lint 0 errors, 1 warning = the ratchet (the `any` in `SliceCreator`); Prettier + type-check clean; metrics flag 46 of 154 hotspot files (size / `any`), none of them new. |
+| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-160, BUG-161 (Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
+| Operations         | ⚠️     | `main` pipeline + Pages deploy green (2026-11-28); rollback = revert the merge. Branch: its first CI run failed every E2E shard before a test ran (the E2E build wrote into a fixed `dist/`, BUG-306, fixed 2026-12-04; local runs had hidden it because `dist/` existed), so CI must be rerun; the Dockerfile changed but the image was not built here (Docker daemon off). No remote error reporting (owner: local log only). |
+| Docs               | ⚠️     | Acting clips documented (COMBAT_PACK §10, STATE, COMPONENTS, DECISIONS, CHARACTER_STUDIO). New: BUG-304 (§10 names files that do not exist). |
 
 ## Before the next deploy (checklist)
 
-1. Commit the local work on `chore/monorepo-scaffold`, push, open a PR to `main`.
-2. Wait for **CI passed**. This is the first run of the new layout: check that Quality, the 4 E2E shards, Web bundle
-   and Container image all ran (none skipped) and passed.
+1. Push `feat/next-plan` (3 commits are local only) and open a PR to `main`.
+2. Wait for **CI passed**: Quality (static analysis, 3 unit shards, coverage), the 6 E2E shards, Web bundle and
+   Container image all ran (none skipped) and passed. This is the first CI run for 43 commits.
 3. Merge: the deploy job publishes `apps/web/dist` to GitHub Pages. Rollback: revert the merge commit.
 4. After the deploy: the deploy job's **live smoke test** must be green (routes 200, unknown page 404, every
-   `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there.
-5. Contributors: run commands and open Claude Code in `apps/web` from now on (root README).
+   `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the
+   Character Studio, Animate, place a walk clip and play it on the timeline.
 
-Should fix soon (not blocking): **BUG-174** (ask the browser to keep saved boards), **BUG-187** (startup save race),
-**BUG-234** (Major: stylus pressure never reaches a brush). Then BUG-159, BUG-201 and remote error reporting.
+Should fix soon (not blocking): **BUG-159** (load / data loss), a `fate-perf` pass on the editor route (+66 KB gzip
+since 11-25, `store` chunk 208 KB gzip), BUG-302 / 303 (acting and fight clip details). Then BUG-201, BUG-304.
 
 ## Known limits (accepted, documented)
 
 - **Share** is removed until there is a backend (decision Q6); Save Board (`.fateboard`) hands a board over.
 - **Phones / tablets**: the full editor with touch gestures (2026-11-14); tested in Chromium emulation, not on devices.
-- **Bleed / slug content**: the board draws the bleed / slug frames around the page, but art past the trim is only
-  visible in exports (decision Q2 kept, BUG-234).
-- **TypeScript `any`**: 246 remain (decision Q10); the lint ratchet stops new ones.
+- **TypeScript `any`**: 1 remains in app code (`SliceCreator`, decision Q10: 242 typed out 2026-11-30); the lint
+  ratchet (`--max-warnings 1`) stops new ones. Tests and `src/types` may still use `any`.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
-- **Remote error reporting**: none; the error boundary logs to the console only.
+- **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.
 - **Opened files are trusted for image addresses** (BUG-160, decision Q13) and have no size limit (BUG-161).
 - **Storage can be cleared by the browser** (BUG-174): no persistent-storage request yet; Save Board is the backup.
 - **opendb-store hides failures by design**: our adapter (`lib/storage/adapters/opendbIndexed.ts`) turns them back
@@ -73,11 +71,11 @@ Ask Claude "can we deploy?" or run `/fate-readiness`: it runs everything below, 
 answers in the same Deploy YES / NO format. By hand:
 
 ```
-npm run check          # lint (ratchet) + type-check (incl. e2e) + format:check
-npm run test:coverage  # unit tests + coverage ratchet
-npm run e2e            # Playwright; E2E_FIREFOX=1 adds Firefox (npx playwright install chromium firefox)
-npm run build          # needs VITE_SITE_URL in .env (see .env.example)
-npm audit --omit=dev
+pnpm run check          # lint (ratchet) + type-check (incl. e2e) + format:check
+pnpm run test:coverage  # unit tests + coverage ratchet
+pnpm run e2e            # Playwright; E2E_FIREFOX=1 adds Firefox (pnpm exec playwright install chromium firefox)
+pnpm run build          # needs VITE_SITE_URL in .env (see .env.example)
+pnpm audit --prod
 ```
 
 `e2e/known-bugs.spec.ts` holds BUG-200 and BUG-201 as `test.fail`; a new known bug gets one there, removed together with the fix.

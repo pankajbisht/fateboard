@@ -16,14 +16,10 @@ import type { SymmetryMode } from '@/lib/canvas/symmetry';
 import type { VariationSettings } from '@/lib/canvas/symmetryVariation';
 import { objectBox, symmetryPlanOf, type SymmetryStateView } from './symmetry/symmetrySetup';
 import { resolveStamp, type StampParams } from '@/lib/brushes/stamp/stampParams';
+import { loadToolPrefs, watchToolPrefs } from './paintTools/toolPrefs';
 import type { Pt } from '@/lib/canvas/lasso';
 import type { Unit } from '@/lib/units';
-import {
-    DEFAULT_SPRAY_STYLE,
-    sanitizeSprayStyle,
-    sprayToolFor,
-    type SprayStyle,
-} from '../sprayStyle';
+import { sanitizeSprayStyle, sprayToolFor, type SprayStyle } from '../sprayStyle';
 import { copiesForPlan, type CopyPlan } from '../brushes/symmetryCopies';
 import { linkCopies } from './symmetry/symmetryLinks';
 import { bucketFill, isHelperObject, type BucketResult } from './paintTools/bucketFill';
@@ -32,9 +28,6 @@ import { attachGeometry } from './paintTools/geometryTool';
 import { geometryObject } from './paintTools/geometryObjects';
 import { createCopySpray, type CopySprayActions } from './paintTools/copySprayActions';
 import {
-    DEFAULT_BUCKET_STYLE,
-    DEFAULT_GEOMETRY_STYLE,
-    DEFAULT_LASSO_STYLE,
     sanitizeBucketStyle,
     sanitizeGeometryStyle,
     sanitizeLassoStyle,
@@ -99,6 +92,8 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
         symmetryCount?: number;
     };
     const peers = () => get() as unknown as Peers;
+    const saved = loadToolPrefs(); // BUG-222: tool settings survive a reload
+    watchToolPrefs(store as Parameters<typeof watchToolPrefs>[0]);
     const screen = () => {
         const c = peers().canvas;
         return c ? screenScale(c) : 1;
@@ -154,24 +149,24 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
 
     return {
         ...copySpray.state,
-        bucketStyle: DEFAULT_BUCKET_STYLE,
+        bucketStyle: saved.bucketStyle,
         setBucketStyle: (patch) =>
             set(
                 { bucketStyle: sanitizeBucketStyle(get().bucketStyle, patch) },
                 false,
                 'paint/bucket',
             ),
-        lassoStyle: DEFAULT_LASSO_STYLE,
+        lassoStyle: saved.lassoStyle,
         setLassoStyle: (patch) =>
             set({ lassoStyle: sanitizeLassoStyle(get().lassoStyle, patch) }, false, 'paint/lasso'),
-        geometryStyle: DEFAULT_GEOMETRY_STYLE,
+        geometryStyle: saved.geometryStyle,
         setGeometryStyle: (patch) =>
             set(
                 { geometryStyle: sanitizeGeometryStyle(get().geometryStyle, patch) },
                 false,
                 'paint/geometry',
             ),
-        sprayStyle: DEFAULT_SPRAY_STYLE,
+        sprayStyle: saved.sprayStyle,
         setSprayStyle: (patch) => {
             const prevMode = get().sprayStyle.mode;
             set({ sprayStyle: sanitizeSprayStyle(get().sprayStyle, patch) }, false, 'paint/spray');
@@ -183,7 +178,7 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
             else if (s.activeTool === 'spray') s.updateBrush?.({}); // the open Spray draws with it now
         },
 
-        stampOverrides: {},
+        stampOverrides: saved.stampOverrides,
         setStampOverride: (brushId, patch) => {
             const prev = get().stampOverrides[brushId] ?? {};
             const merged = { ...prev, ...patch };

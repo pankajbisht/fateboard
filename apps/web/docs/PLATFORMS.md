@@ -158,10 +158,10 @@ One `vite.config.ts` reading `VITE_TARGET` (`web` default). Per target: the `@/p
 and web-only plugins. Planned scripts (names to confirm, exact pinned versions per CLAUDE.md):
 
 ```
-npm run build                      # web (today, unchanged)
-npm run dev:extension / build:extension     # WXT, outputs dist-extension/<browser>/
-npm run tauri dev / tauri build             # desktop installers
-npm run tauri android dev|build / tauri ios dev|build
+pnpm run build                      # web (today, unchanged)
+pnpm run dev:extension / build:extension     # WXT, outputs dist-extension/<browser>/
+pnpm run tauri dev / tauri build             # desktop installers
+pnpm run tauri android dev|build / tauri ios dev|build
 ```
 
 ### 3.5 Document format (decide before native apps)
@@ -232,7 +232,10 @@ active, its own build pipeline). WXT runs on Vite like this repo.
 
 ### Phase 0: foundation in this repo (no new product yet)
 
-1. **WebKit in CI**: add a Playwright `webkit` project (desktop Safari) and a tablet project (iPad viewport,
+1. ~~**WebKit in CI**~~ Done 2026-12-01: `desktop-webkit` (core flows, `WEBKIT_CORE`) and `ipad-webkit` (touch, layout)
+   projects, opt-in locally with `E2E_WEBKIT=1`, a `webkit` job in `_web-e2e.yml`; first run 94 / 95 (the last one
+   is `file.spec` expecting the old JSON file, test pass). It found WebKit's font-stylesheet errors on leaving a page.
+   Original: add a Playwright `webkit` project (desktop Safari) and a tablet project (iPad viewport,
    `hasTouch`, `isMobile`). Fix what fails or file bugs. Exit: core flows + axe green on WebKit.
 2. **Platform port** (`src/platform/`, section 3.1) with the web adapter only; migrate the inventory; add
    `platformBoundary.test.ts`. No behaviour change on the web. Exit: guard test green, E2E unchanged.
@@ -249,6 +252,16 @@ active, its own build pipeline). WXT runs on Vite like this repo.
    runs under a hash-only `script-src`. Reuse `src/app/seo/csp.ts` for the extension and Tauri policies.
 
 ### Phase 1: PWA
+
+**Done 2026-12-01 (first version, tests pending):** hand-written `public/sw.js` (Workbox failed the supply-chain
+check) + build-time `sw-precache.js` (`src/app/pwa/precache.ts`, `vite.config.ts`): every JS / CSS chunk and the app
+pages stored on install, pages network-first with the stored page offline, hashed files cache-first, other files
+stale-while-revalidate (gallery / template images, font files on first use). Registered on editor routes only
+(`lib/pwa/serviceWorker.ts`; off in dev, E2E builds and `app://`); a new version waits for the update toast's
+Reload. Install button + offline + storage status in Settings > App and storage; manifest `file_handlers` +
+`launch_handler` open `.fateboard` files (`lib/pwa/fileLaunch.ts`). Fonts self-hosted (`lib/fonts`, @fontsource,
+woff2 only), Google Fonts removed from `index.html` and both CSPs. Smoke-checked: offline reload of `/draw` and
+`/setting` in Chromium. Left: Lighthouse run, chunk-load error path test.
 
 Service worker (precache the app shell and route chunks, runtime cache for gallery / template images), offline
 page, install prompt, manifest `file_handlers` for `.fateboard` (Chromium), `launch_handler`, update toast
@@ -271,6 +284,10 @@ Exit: Chrome Web Store + Edge Add-ons listings approved; `e2e-extension/` covers
 save / reopen.
 
 ### Phase 3: desktop (Tauri 2)
+
+**Owner decision 2026-11-30: Electron first, Tauri 2 later** (DECISIONS.md Q14); this replaces the
+"Tauri first" rows in section 1 and 5 for desktop. Full plan (Electron phases D0–D8, Tauri switch criteria
+and migration, security, tests, releases, download page): [DESKTOP.md](DESKTOP.md).
 
 **Spike first (2–3 days, throwaway branch)**: run the current build in Tauri on macOS (WebKit) and Windows
 (WebView2), and Linux if Linux matters. Measure: 1500-object board frame time (same as the existing many-objects
@@ -304,7 +321,7 @@ Q15, Q16, Q18, Q19. The AI proxy (5a) can ship before cloud sync.
 
 | Target            | Automated                                                                                                                                           | Manual                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Web (all engines) | Vitest (unchanged), Playwright Chromium + Firefox (today) + **WebKit + tablet** (Phase 0)                                                           | `npm run dev`                                                             |
+| Web (all engines) | Vitest (unchanged), Playwright Chromium + Firefox (today) + **WebKit + tablet** (Phase 0)                                                           | `pnpm run dev`                                                             |
 | PWA               | Playwright: offline reload, update flow                                                                                                             | install on Android + desktop                                              |
 | Extension         | Playwright persistent Chromium context with `--load-extension=dist-extension/chrome` (`e2e-extension/`)                                             | Firefox temporary add-on                                                  |
 | Platform adapters | contract tests in `src/platform/__tests__/` run against every adapter with a faked shell                                                            | n/a                                                                       |
@@ -325,15 +342,25 @@ Q15, Q16, Q18, Q19. The AI proxy (5a) can ship before cloud sync.
   Microsoft Partner Center (Edge Add-ons, free), Firefox AMO (free), Apple Developer Program (yearly), Google
   Play Console (one-time), a Windows code-signing option.
 
-## 9. When to become a monorepo
+## 9. Monorepo (pnpm workspace + Turborepo)
 
-Stay one package until one of these is true: a package must be published or versioned on its own (e.g. a
-`@fateboard/diagram-spec` used by the MCP server and the backend), a backend lives in this repo, or builds of
-one target are slowed by another. Then: npm workspaces with `apps/web`, `apps/extension`, `apps/native`,
-`apps/mcp`, `packages/editor` (today's `src/`), `packages/diagram-spec`. Move guard tests and `.claude/rules`
-paths in the same change (`claudeSetup.test.ts` checks rule paths exist).
+**Now (2026-12-01).** One pnpm workspace: `apps/web` (`fateboard`), `apps/desktop` (`fateboard-desktop`),
+`packages/core` (`@fateboard/core`) and `packages/tsconfig` (`@fateboard/tsconfig`). One `pnpm install` at the root,
+one single-document `pnpm-lock.yaml`, shared tool versions in the `catalog` of `pnpm-workspace.yaml`, the pnpm
+version pinned by `packageManager` + `engines.pnpm`. `turbo.json` orders and caches the tasks (`pnpm check`,
+`pnpm build`, `pnpm package:desktop`: web build → `web:copy` → package). Git hooks live in the root `.husky/`.
 
-**Status 2026-11-25 (owner): `apps/web` is a standalone project; one CI/CD pipeline per app.** `apps/web`
+Kept separate on purpose: each app has its own `package.json`, configs, docs, `.claude/` and CI pipeline (the web
+pipeline's required check stays `CI passed`); desktop has no dependency on the web package and uses only its
+build output. Shared code goes into `packages/*`, never across apps.
+
+New apps (`apps/extension`, `apps/native`, `apps/mcp`) join the same way: a folder under `apps/` with its own
+`package.json` (shared tools as `catalog:`, tsconfig extending `@fateboard/tsconfig`), an `<app>-ci.yml` pipeline
+with `filter: <package-name>` in the setup action, and its tasks in `turbo.json` only where the defaults do not
+fit. Next code moves into `@fateboard/core`: `props`, then `character`, then `scene` (packages/core/README.md).
+Why and what was rejected: DECISIONS 2026-11-30 "Monorepo tooling" and 2026-12-01 "Monorepo follow-ups".
+
+History: **Status 2026-11-25 (owner): `apps/web` is a standalone project; one CI/CD pipeline per app.** `apps/web`
 holds the app, configs, docs, `.claude/`, `.husky/`, its own `package.json`, lockfile and `node_modules`
 (husky installed with `cd ../.. && husky apps/web/.husky`). The git root keeps `apps/`, `packages/`, `.github/`,
 `.gitignore`, `README.md` (full project guide) and the git-ignored `deadcode/`. CI/CD is back at the root
@@ -341,7 +368,7 @@ holds the app, configs, docs, `.claude/`, `.husky/`, its own `package.json`, loc
 setup action with `app-dir`, Docker context `apps/web`, Dependabot npm entry `/apps/web`. The change detector
 skips every web job for PRs that only touch another app. A new app adds `<app>-ci.yml` + `_<app>-*.yml` and its
 own required check. `apps/desktop` and `packages/core` stay README-only placeholders. Open: shell choice for
-desktop, agent location.
+desktop, agent location. Superseded on 2026-11-30 by the workspace above.
 
 ## 10. Claude and MCP
 
@@ -382,6 +409,14 @@ API practices (from the current Claude API guidance; re-check the live docs when
 
 ### 10.2 Fateboard MCP server (Claude Desktop, Claude Code and other MCP clients)
 
+**Done 2026-12-01 (desktop, first version, tests pending except E2E):** Electron (not Tauri, Q14) runs a local
+Streamable HTTP server (`apps/desktop/src/main/mcp.ts`, `@modelcontextprotocol/sdk` 1.32.2, stateless) that is **off
+until File > Connect Claude (MCP)…** turns it on: 127.0.0.1 only, a per-install secret key (Bearer), requests with an
+`Origin` refused (`mcpPolicy.ts`). Tools `get_board`, `list_pages`, `add_diagram`, `get_board_image`; each call is
+relayed to the page over the bridge and answered with the editor's own actions (`boardTools.ts`,
+`createDiagramSlice`: one undo step). The menu copies the `claude mcp add --transport http …` command. Not done: stdio
+(`fateboard --mcp`), reading / writing closed `.fateboard` files.
+
 What it offers:
 
 - **Resources**: boards (list, read as summary + SVG / PNG).
@@ -404,6 +439,9 @@ paths outside the user's documents.
 
 ### 10.3 One schema for both
 
+**Done 2026-12-01:** `src/lib/diagramSpec/spec.ts` (`parseDiagramSpec`: caps, repair, errors; `layoutDiagram`:
+layered top-down / left-right; node shapes → text-shape catalog types). Round-trip (board → spec) not done.
+
 `diagram-spec` (JSON Schema + TypeScript types + a `specToObjects()` function in `lib/`): nodes (shape, text,
 style), edges (connector, arrowheads), groups, layout hint. Used by the AI tools, the MCP server, template
 generation and import. Unit-tested like `serialization.ts`; round-trip tests (spec → board → spec).
@@ -417,7 +455,7 @@ generation and import. Unit-tested like `serialization.ts`; round-trip tests (sp
   scoped to `src/platform/**`, `extension/**`, `src-tauri/**`.
 - MCP for development, only where there is a concrete need (AGENT_WORKFLOW "Extending the framework"): a
   **Playwright MCP server** would let Claude drive and screenshot the running app for the Definition of done's
-  "manually checked in `npm run dev`" step. Nothing else is needed now.
+  "manually checked in `pnpm run dev`" step. Nothing else is needed now.
 
 ## 11. Other things that would grow the app
 

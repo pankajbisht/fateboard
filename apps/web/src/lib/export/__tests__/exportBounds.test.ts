@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as fabric from 'fabric';
 import { createFakeCanvas } from '@/test/fakeCanvas';
 import { CROP_MARK } from '@/lib/document/printMarks';
-import { cropMarksSvg, exportSceneBounds, paintCropMarks } from '../exportBounds';
+import { cropMarksSvg, exportSceneBounds, paintCropMarks, withOnlyExported } from '../exportBounds';
 
 const rect = (left: number, top: number, extra: Record<string, unknown> = {}) =>
     new fabric.Rect({
@@ -67,6 +67,16 @@ describe('exportSceneBounds', () => {
     });
 });
 
+describe('extra strokes', () => {
+    it('are inside the box when cropping to content', () => {
+        const layer = { id: 's', opacity: 1, color: '#000000', gradient: null, width: 20 };
+        const paintStack = { fills: [], strokes: [layer], inner: null };
+        const o = new fabric.Rect({ width: 30, height: 10, strokeWidth: 0, paintStack } as object);
+        const box = exportSceneBounds(page([o]), { cropToContent: true, cropMarks: false })!;
+        expect(box).toMatchObject({ width: 50, height: 30 });
+    });
+});
+
 describe('crop marks in files', () => {
     it('raster: marks map from page px to the output box', () => {
         const c = page([rect(0, 0)], { bleed: 10 });
@@ -97,5 +107,43 @@ describe('crop marks in files', () => {
         expect(svg).toMatch(/^<path /);
         expect(svg.match(/M/g)).toHaveLength(8);
         expect(svg).toContain(`M${-10 - CROP_MARK.length} 0L-10 0`);
+    });
+});
+
+describe('only the selection', () => {
+    it('covers the selected objects and hides the rest, helpers included', () => {
+        const box = (left: number, more = {}) => ({
+            visible: true,
+            getBoundingRect: () => ({ left, top: 0, width: 10, height: 10 }),
+            ...more,
+        });
+        const [a, b, helper, hidden] = [
+            box(0),
+            box(100),
+            box(0, { excludeFromExport: true }),
+            box(0, { visible: false }),
+        ];
+        const c = {
+            getObjects: () => [a, b, helper, hidden],
+            getActiveObjects: () => [b],
+        } as never;
+        const o = { cropToContent: true, cropMarks: false };
+        expect(exportSceneBounds(c, { ...o, selection: true })).toMatchObject({
+            left: 100,
+            width: 10,
+        });
+        expect(exportSceneBounds(c, o)).toMatchObject({ left: 0, width: 110 });
+        const drawn = () => [a, b, helper, hidden].filter((x) => x.visible);
+        const before = JSON.stringify([a, b, helper, hidden]);
+        expect(withOnlyExported(c, true, drawn)).toEqual([b]);
+        expect(withOnlyExported(c, false, drawn)).toEqual([a, b]);
+        // left out of an SVG too, not just invisible in it
+        expect(withOnlyExported(c, true, () => 'excludeFromExport' in a)).toBe(true);
+        expect(() =>
+            withOnlyExported(c, true, () => {
+                throw new Error('render failed');
+            }),
+        ).toThrow();
+        expect(JSON.stringify([a, b, helper, hidden])).toBe(before); // put back, also after an error
     });
 });

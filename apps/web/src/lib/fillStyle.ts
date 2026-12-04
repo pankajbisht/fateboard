@@ -3,21 +3,22 @@
  * plain shape the UI can edit. Pure helpers: store actions apply the Fabric values they build.
  */
 import * as fabric from 'fabric';
+import { conicGradient, isConic } from './canvas/conicGradient';
 
 export type GradientStop = { offset: number; color: string };
 
 export type GradientFill = {
-    type: 'linear' | 'radial';
-    /** Linear direction in degrees (0 = left -> right, 90 = top -> bottom). */
+    type: 'linear' | 'radial' | 'conic';
+    /** Linear direction, or where a conic sweep starts, in degrees (0 = left -> right, 90 = top -> bottom). */
     angle: number;
-    /** Radial center as a fraction of the object box (0..1). */
+    /** Radial / conic center as a fraction of the object box (0..1). */
     center: { x: number; y: number };
     /** Radial size as a fraction of the object box (0.5 = touches the edges). */
     radius: number;
     stops: GradientStop[];
 };
 
-export type FillKind = 'none' | 'solid' | 'linear' | 'radial';
+export type FillKind = 'none' | 'solid' | GradientFill['type'];
 
 export type FillSnapshot = { kind: FillKind; color?: string; gradient?: GradientFill };
 
@@ -193,11 +194,24 @@ export const gradientCss = (g: Pick<GradientFill, 'stops'>, angle = 90) =>
         .map((s) => `${s.color} ${Math.round(s.offset * 100)}%`)
         .join(', ')})`;
 
+/** The gradient a paint turns into when its type changes: its own one re-shaped, or a new one from its color. */
+export function gradientOfKind(
+    type: GradientFill['type'],
+    from: { color?: string; gradient?: GradientFill | null },
+): GradientFill {
+    if (from.gradient) return { ...from.gradient, type };
+    const stops = from.color
+        ? [{ offset: 0, color: from.color }, DEFAULT_GRADIENT.stops[1]]
+        : DEFAULT_GRADIENT.stops;
+    return { ...DEFAULT_GRADIENT, type, stops };
+}
+
 /** Fabric gradient in percentage units (follows the object when it is resized). */
 export function toFabricGradient(g: GradientFill) {
     const colorStops = sortStops(g.stops);
+    const rad = (g.angle * Math.PI) / 180;
+    if (g.type === 'conic') return conicGradient(g.center, rad, colorStops);
     if (g.type === 'linear') {
-        const rad = (g.angle * Math.PI) / 180;
         return new fabric.Gradient({
             type: 'linear',
             gradientUnits: 'percentage',
@@ -228,9 +242,12 @@ export function toFabricGradient(g: GradientFill) {
 const isGradient = (v: unknown): v is fabric.Gradient<'linear' | 'radial'> =>
     !!v && typeof v === 'object' && Array.isArray((v as { colorStops?: unknown }).colorStops);
 
-/** What the object's fill is, in an editable shape. */
-export function readFill(obj: fabric.FabricObject | null | undefined): FillSnapshot {
-    const fill = obj?.fill;
+/** What the object's fill (or stroke) is, in an editable shape. */
+export function readFill(
+    obj: fabric.FabricObject | null | undefined,
+    paint: 'fill' | 'stroke' = 'fill',
+): FillSnapshot {
+    const fill = obj?.[paint];
     if (isGradient(fill)) {
         const w = obj?.width || 1;
         const h = obj?.height || 1;
@@ -242,19 +259,21 @@ export function readFill(obj: fabric.FabricObject | null | undefined): FillSnaps
             offset: clamp01(s.offset),
             color: parseColor(s.color).hex,
         }));
+        const conic = isConic(fill);
         const gradient: GradientFill = {
-            type: fill.type === 'radial' ? 'radial' : 'linear',
+            type: conic ? 'conic' : fill.type === 'radial' ? 'radial' : 'linear',
             angle:
                 fill.type === 'radial'
                     ? 90
                     : ((Math.atan2(fy(c.y2) - fy(c.y1), fx(c.x2) - fx(c.x1)) * 180) / Math.PI +
                           360) %
                       360,
-            // radial geometry only exists on radial fills; a linear fill switched to radial starts centered
-            center:
-                fill.type === 'radial'
-                    ? { x: fx(c.x2 ?? 0.5), y: fy(c.y2 ?? 0.5) }
-                    : { x: 0.5, y: 0.5 },
+            // a linear fill has no center: switched to radial or conic it starts centered
+            center: conic
+                ? { x: fx(c.x1), y: fy(c.y1) }
+                : fill.type === 'radial'
+                  ? { x: fx(c.x2 ?? 0.5), y: fy(c.y2 ?? 0.5) }
+                  : { x: 0.5, y: 0.5 },
             radius:
                 fill.type === 'radial' ? (px ? (c.r2 ?? 0) / Math.max(w, h) : (c.r2 ?? 0.5)) : 0.5,
             stops: sortStops(stops),

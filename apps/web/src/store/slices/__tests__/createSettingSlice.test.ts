@@ -25,6 +25,7 @@ describe('settings defaults', () => {
                 design: { style: 'lines', size: 20 },
                 whiteboard: { style: 'dots', size: 20 },
             },
+            language: 'system',
         });
     });
 });
@@ -65,6 +66,7 @@ describe('sanitizeSettings', () => {
             canvasOrientation: 'landscape',
             customCanvasSize: { width: 1920, height: 1080 },
             grid: DEFAULT_SETTINGS.grid,
+            language: 'system',
         });
     });
 

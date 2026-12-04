@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
+import { readSavedProject } from './savedFile';
 
 test.describe('Save / Open (top bar, whole project)', () => {
     test('Save downloads all pages; Open restores them', async ({ editor, page }) => {
@@ -15,7 +16,7 @@ test.describe('Save / Open (top bar, whole project)', () => {
         ]);
         expect(download.suggestedFilename()).toMatch(/\.fateboard$/);
         const file = await download.path();
-        const project = JSON.parse(readFileSync(file, 'utf8'));
+        const project = readSavedProject(file); // a .fateboard zip (Q17)
         expect(project.app).toBe('fateboard');
         expect(project.pages).toHaveLength(2);
 

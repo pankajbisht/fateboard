@@ -49,7 +49,7 @@ export function PageLayersSection() {
         const out = new Map<string, number>();
         for (const item of objects ?? []) {
             if (item.parentId) continue; // inside a group: counted with the group
-            const id = item.object?.layerId;
+            const id = (item.object as { layerId?: unknown } | undefined)?.layerId;
             const leaf = typeof id === 'string' && leaves.has(id) ? id : bottom;
             out.set(leaf, (out.get(leaf) ?? 0) + 1);
         }

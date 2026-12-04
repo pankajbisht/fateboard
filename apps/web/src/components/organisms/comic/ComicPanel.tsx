@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from '@store';
 import { Button } from '@/components/atoms/Button';
 import { PanelSection } from '@/components/molecules/PanelSection';
@@ -50,6 +51,7 @@ export default function ComicPanel() {
     const setStyle = useStore((s) => s.setComicStyle);
     const addLayout = useStore((s) => s.addPanelLayout);
     const split = useStore((s) => s.splitComicPanel);
+    const [slant, setSlant] = useState(0); // slanted cuts (manga kit v2)
     const addShape = useStore((s) => s.addShape);
     const fitToPanel = useStore((s) => s.fitToPanel);
     const zoomInPanel = useStore((s) => s.zoomInPanel);
@@ -97,12 +99,20 @@ export default function ComicPanel() {
                     checked={style.panelsLocked}
                     onChange={(panelsLocked) => setStyle({ panelsLocked })}
                 />
+                <SliderField
+                    label="Cut angle"
+                    min={-60}
+                    max={60}
+                    unit="%"
+                    value={slant}
+                    onChange={setSlant}
+                />
                 <div className="grid grid-cols-2 gap-2">
                     <Button
                         variant="secondary"
                         size="sm"
                         disabled={!hasSelection}
-                        onClick={() => split('horizontal')}
+                        onClick={() => split('horizontal', slant / 100)}
                     >
                         Split top / bottom
                     </Button>
@@ -110,7 +120,7 @@ export default function ComicPanel() {
                         variant="secondary"
                         size="sm"
                         disabled={!hasSelection}
-                        onClick={() => split('vertical')}
+                        onClick={() => split('vertical', slant / 100)}
                     >
                         Split left / right
                     </Button>

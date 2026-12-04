@@ -1688,6 +1688,34 @@ export const HELP_EXAMPLES: Record<string, HelpExample[]> = {
         },
     ],
 
+    library: [
+        {
+            id: 'reuse-a-logo',
+            title: 'Reuse a logo on every page',
+            brief: 'Copy a logo once, then add it to any page from the Library, even after a reload.',
+            icon: 'library',
+            steps: [
+                s('Select your logo and press Ctrl+C', 'the board', [80, 60]),
+                s(
+                    'Open the Library: the logo is in the Clipboard',
+                    'Library › Clipboard',
+                    [230, 50],
+                ),
+                s('Pin it so it stays', 'Pin under the card', [250, 90]),
+                s('On another page, drag the card onto the page', 'drag onto the page', [120, 130]),
+            ],
+            result: 'The same logo on every page, from one copy.',
+            scene: [
+                ...at(0, rect(20, 14, 280, 152, { fill: 'page', stroke: 'line', w: 1 })),
+                ...at(0, ...badge(50, 40, 'LOGO')),
+                ...at(1, rect(200, 24, 90, 120, { fill: 'page', stroke: 'line', w: 1 })),
+                ...at(1, ...badge(212, 40, 'LOGO')),
+                ...at(2, rect(276, 30, 8, 8, { fill: 'primary', stroke: 'ink', w: 1 })),
+                ...at(3, ...badge(90, 120, 'LOGO')),
+            ],
+            uses: ['scene-objects'],
+        },
+    ],
     'scene-objects': [
         {
             id: 'park-backdrop',
@@ -2016,6 +2044,78 @@ export const HELP_EXAMPLES: Record<string, HelpExample[]> = {
         },
     ],
 
+    styles: [
+        {
+            id: 'rebrand-in-one-click',
+            title: 'Rebrand a flyer in one click',
+            brief: 'The shop changed its color. Change it once, not on every shape.',
+            icon: 'palette',
+            steps: [
+                s('Select a shape in the old brand color', 'Click the shape', [52, 60]),
+                s('Press From selection in Styles', 'Styles › Colors'),
+                s('Select the other shapes and click the style name', 'Click Color 1'),
+                s('Click the swatch of the style and pick the new color', 'Palette'),
+            ],
+            result: 'Every shape that uses the style has the new color, on all pages.',
+            scene: [
+                ...during(0, 5, rect(236, 30, 64, 64, { fill: '#8d99ae', rx: 4 })),
+                ...during(0, 1, rect(20, 30, 64, 64, { fill: '#118ab2', rx: 4 })),
+                ...during(
+                    1,
+                    4,
+                    rect(20, 30, 64, 64, { fill: '#118ab2', rx: 4 }),
+                    rect(16, 26, 72, 72, { stroke: 'primary', w: 2, rx: 6 }),
+                ),
+                ...during(2, 4, rect(20, 112, 40, 14, { fill: '#118ab2', rx: 3 })),
+                ...during(0, 3, rect(128, 30, 64, 64, { fill: '#8d99ae', rx: 4 })),
+                ...during(3, 4, rect(128, 30, 64, 64, { fill: '#118ab2', rx: 4 })),
+                ...during(
+                    4,
+                    5,
+                    rect(20, 30, 64, 64, { fill: '#ef476f', rx: 4 }),
+                    rect(128, 30, 64, 64, { fill: '#ef476f', rx: 4 }),
+                    rect(20, 112, 40, 14, { fill: '#ef476f', rx: 3 }),
+                ),
+            ],
+        },
+    ],
+    components: [
+        {
+            id: 'one-button-many-pages',
+            title: 'One button, every page',
+            brief: 'A button with another word on each page. Change its color once.',
+            icon: 'component',
+            steps: [
+                s('Group the box and the word, then press From selection', 'Components', [60, 60]),
+                s('Click the component to add a copy, and change its word', 'Click Component 1'),
+                s('Change the color of one copy and press Update component', 'Selected copy'),
+            ],
+            result: 'Every copy has the new color and keeps its own word.',
+            scene: [
+                ...during(
+                    0,
+                    3,
+                    rect(20, 44, 80, 32, { fill: '#118ab2', rx: 8 }),
+                    text(60, 65, 'Buy', { size: 13, anchor: 'middle', fill: '#ffffff' }),
+                ),
+                ...during(1, 2, rect(16, 40, 88, 40, { stroke: 'primary', w: 2, rx: 10 })),
+                ...during(
+                    2,
+                    3,
+                    rect(130, 44, 80, 32, { fill: '#118ab2', rx: 8 }),
+                    text(170, 65, 'Sell', { size: 13, anchor: 'middle', fill: '#ffffff' }),
+                ),
+                ...during(
+                    3,
+                    4,
+                    rect(20, 44, 80, 32, { fill: '#ef476f', rx: 8 }),
+                    text(60, 65, 'Buy', { size: 13, anchor: 'middle', fill: '#ffffff' }),
+                    rect(130, 44, 80, 32, { fill: '#ef476f', rx: 8 }),
+                    text(170, 65, 'Sell', { size: 13, anchor: 'middle', fill: '#ffffff' }),
+                ),
+            ],
+        },
+    ],
     templates: [
         {
             id: 'instagram-post',

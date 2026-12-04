@@ -99,7 +99,7 @@ export function useImageFilters() {
         }
         flush();
         // adapt to your undo slice API
-        (useStore.getState() as any).saveState?.();
+        useStore.getState().saveState?.();
     }, [flush]);
 
     useEffect(
@@ -113,11 +113,11 @@ export function useImageFilters() {
 
     const reset = useCallback(
         (keys?: (keyof FilterState)[]) => {
-            const patch: any = {};
+            const patch: Record<string, unknown> = {};
             (keys ?? (Object.keys(DEFAULT_FILTER_STATE) as (keyof FilterState)[])).forEach(
                 (k) => (patch[k] = DEFAULT_FILTER_STATE[k]),
             );
-            update(patch);
+            update(patch as Partial<FilterState>);
             commit();
         },
         [update, commit],

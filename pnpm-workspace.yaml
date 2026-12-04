@@ -1,0 +1,79 @@
+# pnpm workspace: one install and one lockfile (pnpm-lock.yaml) for every app and package.
+# Settings live here, not in .npmrc; pnpm rejects a key it does not know, so typos fail loudly.
+packages:
+    - apps/*
+    - packages/*
+
+# One version of each tool shared by several packages. A package opts in with "<name>": "catalog:".
+# Bump the version here (never in an app), then run `pnpm install`.
+catalog:
+    '@eslint/js': 10.0.1
+    '@playwright/test': 1.65.0
+    '@types/node': 26.6.6
+    '@vitest/coverage-v8': 5.1.0
+    eslint: 10.14.0
+    globals: 17.14.0
+    prettier: 3.9.10
+    typescript: 6.0.3
+    typescript-eslint: 8.72.1
+    vitest: 5.1.0
+
+# Exact versions only (was .npmrc save-exact) and the pinned Node only (was .npmrc engine-strict).
+saveExact: true
+engineStrict: true
+
+# Write pnpm-lock.yaml as ONE YAML document. With a pinned pnpm, pnpm 12 otherwise prepends an "env" document, which
+# GitHub's dependency graph does not fully read: Dependabot security alerts/updates go missing or misclassify
+# dev vs runtime (dependabot-core#15904). Cost: pnpm no longer switches itself to the pinned version, so the pin is
+# enforced instead by root package.json engines.pnpm (+ engineStrict), and CI installs exactly `packageManager`.
+pmOnFail: ignore
+
+# Supply chain: fail an install whose package lost the provenance/trust evidence an earlier version had
+# (replaces CI's `npm audit signatures`).
+trustPolicy: no-downgrade
+# Reviewed exceptions, exact versions only, so every new version is looked at again:
+# - paper@0.17.0 (reviewed 2026-12-01): up to 0.15.0 each release waited for a maintainer's 2FA approval on npm
+#   ("staged publishing"); upstream commit paperjs/paper.js@33463c31 (2026-10-21, "Publish releases to npm directly
+#   through trusted publishing") removed that step. Releases still come from their CI with provenance, so this is a
+#   weaker process, not a takeover. On every paper bump: check the release on GitHub, then replace this entry.
+trustPolicyExclude:
+    - paper@0.17.0
+
+# Optional packages nobody here uses:
+# - @napi-rs/canvas (pdfjs-dist, for PDFs in Node): the browser has a canvas. Installed, jsdom picks it up and every unit
+#   test gets a real 2D context instead of none.
+ignoredOptionalDependencies:
+    - '@napi-rs/canvas'
+
+# Install scripts are denied unless listed: true runs it, false silences the warning.
+allowBuilds:
+    canvas: true # node-canvas for Fabric in web's unit tests (prebuilt binary)
+    electron-winstaller: false # Windows installer tooling; not needed to build or test
+    esbuild: true # native bundler binary (apps/desktop main process)
+# Audit advisories accepted on purpose (exact IDs: a new advisory still fails `pnpm audit` in CI).
+# - tar < 8 (19 advisories, reviewed 2026-12-04, BUG-305): dev only. electron-builder 26.18 / app-builder-lib and
+#   node-gyp (via @electron/rebuild) unpack archives on the build machine; nothing ships in the app. The only fix is
+#   tar 8.x, a major released 2026-11-28 (9 releases in 6 days) that no stable electron-builder or node-gyp accepts
+#   yet (they ask for ^7.5.7): toolchain rule, no days-old releases (as BUG-136). Remove these IDs when
+#   electron-builder and node-gyp depend on tar >= 8.0.2, then run `pnpm run audit` in apps/desktop.
+auditConfig:
+    ignoreGhsas:
+        - GHSA-25mm-r35j-6hgm
+        - GHSA-3wwj-8j6r-q339
+        - GHSA-4pf9-5fpx-xmr6
+        - GHSA-6wwr-g865-f46r
+        - GHSA-72fp-85cc-g945
+        - GHSA-7c32-79xj-j3jp
+        - GHSA-98v3-7xjr-fg83
+        - GHSA-9hmx-4f52-v64x
+        - GHSA-ffhw-4r4q-5cwv
+        - GHSA-gvrf-jx37-rjv5
+        - GHSA-hqgx-p3r3-2cfg
+        - GHSA-jmj2-9c5q-vw73
+        - GHSA-mhqm-9wj8-w7r4
+        - GHSA-mpg7-vg3p-wc3m
+        - GHSA-p96f-8xj2-g85p
+        - GHSA-qv2w-fc3h-pm27
+        - GHSA-rgjp-p5j7-w36x
+        - GHSA-wpwg-r92p-fjjh
+        - GHSA-xm6h-2993-3ch9

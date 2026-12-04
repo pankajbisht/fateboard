@@ -1,10 +1,13 @@
 import {
     createLatestWriter,
+    editorTabs,
+    keepStoredData,
     projectStorage,
     type ProjectDoc,
     type StoredBoard,
 } from '@/lib/storage';
 import { timed } from '@/lib/perf/perfMarks';
+import { platform } from '@/platform';
 import type { ConfirmDialogOptions } from '../createDialogSlice';
 
 /**
@@ -53,6 +56,8 @@ export function createPersistence(get: () => PersistPeers) {
     // A failed autosave was shown; shown again only after a save works in between (BUG-162).
     let saveFailureShown = false;
     let unloadHandler: (() => void) | null = null;
+    // The unload copy was written and nothing changed since (BUG-292: one copy per unload).
+    let rescued = false;
 
     /** The autosave failed (storage full, blocked, private mode): say so once (BUG-162). */
     const reportSaveFailure = () => {
@@ -74,6 +79,8 @@ export function createPersistence(get: () => PersistPeers) {
     const writer = createLatestWriter((doc: ProjectDoc) => projectStorage.save(doc), {
         onSaved: () => {
             saveFailureShown = false;
+            // the first saved change asks the browser to keep the boards (BUG-174; once per session)
+            void keepStoredData();
         },
         onError: (error) => {
             console.error('[canvas] failed to save the project:', error);
@@ -108,6 +115,8 @@ export function createPersistence(get: () => PersistPeers) {
 
     /** Debounced save of the whole project. */
     const schedule = () => {
+        platform().window.setDirty(true); // not saved to a file since (the desktop asks before closing)
+        rescued = false; // a new change: the next unload copies again
         if (state.lock > 0) {
             state.dropped = true;
             return;
@@ -141,6 +150,46 @@ export function createPersistence(get: () => PersistPeers) {
     };
 
     /**
+     * The page is unloading (reload, tab closed): BUG-292. The IndexedDB write started now may never
+     * commit, so the same capture also goes to the synchronous rescue copy, which the next load
+     * prefers when it is newer. Covers a change still waiting for its save and a save still being
+     * written. A reload fires `beforeunload` and `pagehide`: only the first one copies.
+     */
+    const saveOnUnload = () => {
+        if (rescued || (timer === undefined && !writer.busy())) return;
+        cancel();
+        if (state.lock > 0 || state.unread || get().isPageSwitching || !get().canvas) return;
+        try {
+            const doc = get().captureProject?.({ thumbnail: false });
+            if (!doc) return;
+            rescued = true;
+            projectStorage.rescue(doc);
+            writer.flush(doc);
+        } catch (error) {
+            console.error('[canvas] failed to save the project on unload:', error);
+        }
+    };
+
+    /**
+     * Become the one tab that saves (BUG-163), before the saved board is read. When another tab takes
+     * over later, this one saves its waiting change (when it still may), waits for the write, and
+     * never saves again: the lock is never released, only a reload ("Use here") saves again.
+     */
+    const claimTab = () =>
+        editorTabs.claim(async ({ save }) => {
+            if (save) flush();
+            cancel();
+            state.lock++;
+            await writer.idle();
+        });
+
+    /** The saved board, read once this tab is the one that saves (BUG-163). Rejects like `load()`. */
+    const loadProject = async (): Promise<StoredBoard | null> => {
+        await claimTab();
+        return projectStorage.load();
+    };
+
+    /**
      * The saved board could not be opened (BUG-154). The editor starts empty and the next
      * autosave would replace the only copy, so it is kept under its own key first and the user
      * is offered the file.
@@ -167,7 +216,7 @@ export function createPersistence(get: () => PersistPeers) {
 
     const attachUnload = () => {
         if (typeof window === 'undefined' || unloadHandler) return;
-        unloadHandler = () => flush();
+        unloadHandler = () => saveOnUnload();
         window.addEventListener('beforeunload', unloadHandler);
         window.addEventListener('pagehide', unloadHandler);
     };
@@ -179,5 +228,16 @@ export function createPersistence(get: () => PersistPeers) {
         unloadHandler = null;
     };
 
-    return { state, cancel, schedule, flush, keepUnreadableBoard, attachUnload, detachUnload };
+    return {
+        state,
+        cancel,
+        schedule,
+        flush,
+        saveOnUnload,
+        claimTab,
+        loadProject,
+        keepUnreadableBoard,
+        attachUnload,
+        detachUnload,
+    };
 }

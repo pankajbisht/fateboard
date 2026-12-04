@@ -10,6 +10,7 @@ import {
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
 import { PROP_DRAG_TYPE } from '@/props/dragType';
+import { CLIP_DRAG_TYPE } from '@/library/clip';
 import { makeView, screenToGround } from '@/scene/camera/projection';
 import { sceneGuides } from '@/scene/render/guides';
 import { renderScene } from '@/scene/render/renderScene';
@@ -34,6 +35,7 @@ export function SceneStage() {
     const selectedPropId = useStore((s) => s.sceneSelectedProp);
     const selectProp = useStore((s) => s.selectSceneProp);
     const addProp = useStore((s) => s.addSceneProp);
+    const applyClip = useStore((s) => s.applyClip);
     const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
     const svg = useRef<SVGSVGElement>(null);
     const drag = useRef<{
@@ -179,12 +181,19 @@ export function SceneStage() {
     };
 
     const onDragOver = (e: DragEvent) => {
-        // only prop cards: files and other drags keep the browser's behaviour
-        if (!e.dataTransfer.types.includes(PROP_DRAG_TYPE)) return;
+        // only prop and Library cards: files and other drags keep the browser's behaviour
+        const types = e.dataTransfer.types;
+        if (!types.includes(PROP_DRAG_TYPE) && !types.includes(CLIP_DRAG_TYPE)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
     };
     const onDrop = (e: DragEvent) => {
+        const clip = e.dataTransfer.getData(CLIP_DRAG_TYPE);
+        if (clip) {
+            e.preventDefault();
+            void applyClip(clip); // a Library card: cast, prop or scene (docs/LIBRARY.md L4)
+            return;
+        }
         const id = e.dataTransfer.getData(PROP_DRAG_TYPE);
         if (!id) return;
         e.preventDefault();

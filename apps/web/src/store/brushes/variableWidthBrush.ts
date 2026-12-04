@@ -32,7 +32,7 @@ export function smoothSamples(pts: Sample[], passes: number): Sample[] {
     return cur;
 }
 
-export class VariableWidthBrush extends (fabric.PencilBrush as any) {
+export class VariableWidthBrush extends fabric.PencilBrush {
     mode: 'ink' | 'calligraphy' = 'ink';
     smoothing = 2;
     taper = 4; // 0..10, ink only
@@ -190,7 +190,7 @@ export class VariableWidthBrush extends (fabric.PencilBrush as any) {
                       offsetY: this.shadow.offsetY,
                   })
                 : null,
-        } as any);
+        });
         canvas.fire('before:path:created', { path });
         canvas.add(path);
         canvas.requestRenderAll();
@@ -198,15 +198,15 @@ export class VariableWidthBrush extends (fabric.PencilBrush as any) {
         canvas.fire('path:created', { path });
     }
 
-    onMouseDown(_pointer: Pt, ctx?: any) {
+    onMouseDown(_pointer: Pt, ctx?: { e?: MouseEvent | TouchEvent }) {
         this.samples = [];
-        if (ctx?.e && ctx.e.button > 0) return; // primary button only
+        if (ctx?.e && (ctx.e as MouseEvent).button > 0) return; // primary button only
         this.lastT = performance.now();
         this.factor = 0.7;
         this.addSample(_pointer, ctx?.e);
         this.drawPreview();
     }
-    onMouseMove(pointer: Pt, ctx?: any) {
+    onMouseMove(pointer: Pt, ctx?: { e?: MouseEvent | TouchEvent }) {
         if (!this.samples.length) return;
         if (ctx?.e?.shiftKey) this.samples = this.samples.slice(0, 1); // Shift = straight line
         if (this.addSample(pointer, ctx?.e)) this.drawPreview();

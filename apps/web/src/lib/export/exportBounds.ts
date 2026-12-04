@@ -5,24 +5,55 @@
  */
 import type * as fabric from 'fabric';
 import { normalizePageSetup } from '@/lib/document/pageSetup';
+import { strokeOverflow } from '@/lib/paintStack';
 import { cropMarkLines, pageFrameExtent } from '@/lib/document/printMarks';
 
 export type Box = { left: number; top: number; width: number; height: number };
 type Out = { x: number; y: number; w: number; h: number };
 
-/** Objects an export draws: visible, not helpers (`excludeFromExport`), not left out of the crop. */
-export const exportableObjects = (canvas: fabric.Canvas): fabric.FabricObject[] =>
-    canvas
-        .getObjects()
-        .filter(
-            (o) =>
-                o.visible &&
-                !(o as typeof o & { excludeFromCrop?: boolean }).excludeFromCrop &&
-                !o.excludeFromExport,
-        );
+/**
+ * Objects an export draws: visible, not helpers (`excludeFromExport`), not left out of the crop. `selection`: only the
+ * selected ones.
+ */
+export const exportableObjects = (
+    canvas: fabric.Canvas,
+    selection = false,
+): fabric.FabricObject[] =>
+    (selection ? canvas.getActiveObjects() : canvas.getObjects()).filter(
+        (o) =>
+            o.visible &&
+            !(o as typeof o & { excludeFromCrop?: boolean }).excludeFromCrop &&
+            !o.excludeFromExport,
+    );
 
 const setupOf = (canvas: fabric.Canvas) =>
     normalizePageSetup((canvas as { pageSetup?: unknown }).pageSetup);
+
+/**
+ * Runs `draw` with only what belongs in the file: helpers, and with `selection` everything not selected, are hidden and
+ * left out (Fabric writes a merely hidden object into an SVG as `visibility: hidden`). Synchronous, then put back.
+ */
+export function withOnlyExported<T>(canvas: fabric.Canvas, selection: boolean, draw: () => T): T {
+    const picked = selection ? new Set(canvas.getActiveObjects()) : null;
+    const left = canvas
+        .getObjects()
+        .filter((o) => o.excludeFromExport || (picked && !picked.has(o)))
+        .map((o) => ({ o, visible: o.visible, excludeFromExport: o.excludeFromExport }));
+    try {
+        left.forEach(({ o }) => Object.assign(o, { visible: false, excludeFromExport: true }));
+        return draw();
+    } finally {
+        left.forEach(({ o, ...before }) => Object.assign(o, before));
+    }
+}
+
+/** How far the extra strokes of an object, or of a group's parts, reach out of its box (scene px). */
+function overflowOf(o: fabric.FabricObject): number {
+    const parts = ((o as fabric.Group)._objects ?? []) as fabric.FabricObject[];
+    const own = strokeOverflow(o) / 2;
+    const { x, y } = own && !o.strokeUniform ? o.getObjectScaling() : { x: 1, y: 1 };
+    return Math.max(own * Math.max(x, y), ...parts.map(overflowOf));
+}
 
 /**
  * Null when nothing is exportable. Crop to content: the objects' box. The page: the page + its bleed. With crop
@@ -30,9 +61,9 @@ const setupOf = (canvas: fabric.Canvas) =>
  */
 export function exportSceneBounds(
     canvas: fabric.Canvas,
-    o: { cropToContent: boolean; cropMarks: boolean },
+    o: { cropToContent: boolean; cropMarks: boolean; selection?: boolean },
 ): Box | null {
-    const objects = exportableObjects(canvas);
+    const objects = exportableObjects(canvas, o.selection);
     if (!objects.length) return null;
     if (!o.cropToContent) {
         const s = setupOf(canvas);
@@ -50,10 +81,11 @@ export function exportSceneBounds(
     let maxY = -Infinity;
     for (const object of objects) {
         const b = object.getBoundingRect(); // Fabric 6+: always absolute, no arguments
-        minX = Math.min(minX, b.left);
-        minY = Math.min(minY, b.top);
-        maxX = Math.max(maxX, b.left + b.width);
-        maxY = Math.max(maxY, b.top + b.height);
+        const more = overflowOf(object); // extra strokes reach out of Fabric's box
+        minX = Math.min(minX, b.left - more);
+        minY = Math.min(minY, b.top - more);
+        maxX = Math.max(maxX, b.left + b.width + more);
+        maxY = Math.max(maxY, b.top + b.height + more);
     }
     if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
     return {

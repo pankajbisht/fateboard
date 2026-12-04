@@ -222,7 +222,7 @@ export function addHoodieDetail(ctx: Ctx, skel: Skeleton, facing: number) {
     const t = skel.offset.spine2[1] / 0.26;
     const torso = depthOf(ctx, 'torso');
     const w = z.waistW * 0.4;
-    const front = z.chestDepth * 0.45 + z.belly * 0.4;
+    const front = z.chestDepth * 0.45 * z.waistDeep + z.belly * 0.4;
     const xy = (j: 'spine1' | 'chest', p: V3): P2 => {
         const s = toScreen(ctx, on(ctx, j, p));
         return [s[0], s[1]];

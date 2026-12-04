@@ -1,3 +1,4 @@
+import type { SliceCreator } from '../types';
 /** A runnable command (keyboard shortcut / command palette entry). */
 export interface CommandEntry {
     id: string;
@@ -11,6 +12,8 @@ export interface CommandEntry {
     enabled?: () => boolean;
     /** Also runs while typing on the canvas (Fabric's hidden textarea), e.g. ⌘B (BUG-096). */
     allowWhileTyping?: boolean;
+    /** The browser's own event runs it, not the keydown (Ctrl+V = `paste` event, `useBoardFiles`). */
+    browserEvent?: boolean;
     /** May return a promise (duplicate, paste, undo…): Macro playback waits for it. */
     handler: () => unknown;
     /** false = never part of a Macro (file new / open / save would replay downloads and dialogs). */
@@ -25,12 +28,19 @@ export interface CommandSlice {
     loadCommands: () => Promise<void>;
 }
 
+type SliceSet = Parameters<SliceCreator<CommandSlice>>[0];
+type SliceGet = Parameters<SliceCreator<CommandSlice>>[1];
+
 type ConfigCommand = {
     id: string;
-    handler: (ctx: { get: () => any; set: (partial: any) => void }) => unknown;
+    handler: (ctx: { get: SliceGet; set: SliceSet }) => unknown;
 };
 
-export const createCommandSlice = (set: any, get: any, _store?: unknown): CommandSlice => {
+export const createCommandSlice = (
+    set: SliceSet,
+    get: SliceGet,
+    _store?: unknown,
+): CommandSlice => {
     const build = (registry: ConfigCommand[]): CommandEntry[] =>
         registry.map((cmd) => ({
             ...(cmd as unknown as Record<string, unknown>),

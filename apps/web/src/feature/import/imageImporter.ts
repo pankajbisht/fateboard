@@ -42,8 +42,13 @@ function readAsDataURL(file: Blob): Promise<string> {
  * The image is loaded from a `data:` URL (BUG-121): Fabric saves `src` with the object, and a
  * `blob:` URL dies with the tab, so autosave, project files and undo could not bring the photo back.
  * The data URL lives in the project in IndexedDB (no localStorage quota, Q5).
+ * `at`: the picture's centre (a drop); else the middle of the view.
  */
-export async function importImage(canvas: fabric.Canvas, file: File) {
+export async function importImage(
+    canvas: fabric.Canvas,
+    file: File,
+    at?: { x: number; y: number },
+) {
     if (!canvas || !file) return;
 
     try {
@@ -56,7 +61,7 @@ export async function importImage(canvas: fabric.Canvas, file: File) {
         // the middle of what is shown: the page centre on a design page (identity viewport), the
         // view centre on a whiteboard. Before, the page centre was multiplied by the fit scale, so
         // pictures landed in the upper left of a design page.
-        const center = canvas.getVpCenter();
+        const center = at ?? canvas.getVpCenter();
         img.set({
             left: center.x,
             top: center.y,

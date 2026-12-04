@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '@store';
 import { renderCharacter } from '@/character/render/renderCharacter';
+import type { ClipRecipe } from '@/scene/clips/recipe';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { CharacterView } from './CharacterView';
+import { ClipPreview } from './ClipPreview';
+import { StudioAnimateTab } from './StudioAnimateTab';
+import { StudioPreview } from './studioPreview';
 import { StudioBodyTab } from './StudioBodyTab';
 import { StudioCameraBar } from './StudioCameraBar';
 import { StudioCastTab } from './StudioCastTab';
@@ -17,7 +21,7 @@ import { STUDIO_ROOT, focusStudio } from './studioFocus';
 import { SceneStage } from '../scene/SceneStage';
 import { SceneTabs } from '../scene/SceneTabs';
 
-type Tab = 'cast' | 'body' | 'look' | 'wardrobe' | 'face' | 'poses' | 'effects';
+type Tab = 'cast' | 'body' | 'look' | 'wardrobe' | 'face' | 'poses' | 'effects' | 'animate';
 const TABS = [
     { value: 'cast', label: 'Cast' },
     { value: 'body', label: 'Body' },
@@ -26,12 +30,14 @@ const TABS = [
     { value: 'face', label: 'Face' },
     { value: 'poses', label: 'Poses' },
     { value: 'effects', label: 'Effects' },
+    { value: 'animate', label: 'Animate' },
 ] as const;
 
 /**
  * The Character Studio: a full-screen workspace over the editor (a modal dialog, so the board's shortcuts are
  * off while it is open). Tabs on the left, the character in the middle with the camera bar, the selected part
- * on the right. ⌘Z / ⌘⇧Z undo the studio's own changes; Esc closes it.
+ * on the right. ⌘Z / ⌘⇧Z undo the studio's own changes; Esc closes it. The Animate tab (both modes) previews its
+ * clip in the stage (`ClipPreview`).
  */
 export default function CharacterStudio() {
     const c = useStore((s) => s.studioCharacter);
@@ -48,6 +54,7 @@ export default function CharacterStudio() {
     const undo = scene ? sceneUndo : characterUndo;
     const redo = scene ? sceneRedo : characterRedo;
     const [tab, setTab] = useState<Tab>('body');
+    const [clip, setClip] = useState<ClipRecipe | null>(null);
     const root = useRef<HTMLDivElement>(null);
     const model = useMemo(() => (c ? renderCharacter(c, camera) : null), [c, camera]);
 
@@ -80,76 +87,87 @@ export default function CharacterStudio() {
 
     if (!c || !model) return null;
     return (
-        <div
-            ref={root}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Character Studio"
-            tabIndex={-1}
-            {...{ [STUDIO_ROOT]: '' }}
-            onKeyDown={onKeyDown}
-            onBlur={(e) => {
-                if (!e.relatedTarget) focusStudio();
-            }}
-            className="fixed inset-0 z-50 flex flex-col bg-surface-muted outline-none"
-        >
-            <StudioTopBar />
-            <div className="flex min-h-0 flex-1 max-md:flex-col">
-                <aside
-                    aria-label="Character settings"
-                    className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-md:order-2 max-md:h-[45%] max-md:w-full max-md:border-r-0 max-md:border-t"
-                >
-                    {scene ? (
-                        <SceneTabs />
-                    ) : (
-                        <>
-                            <div className="shrink-0 p-2">
-                                <SegmentedControl<Tab>
-                                    aria-label="Studio tabs"
-                                    value={tab}
-                                    onChange={setTab}
-                                    options={[...TABS]}
-                                />
-                            </div>
-                            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-                                {tab === 'cast' && <StudioCastTab />}
-                                {tab === 'body' && <StudioBodyTab />}
-                                {tab === 'look' && <StudioLookTab />}
-                                {tab === 'wardrobe' && <StudioWardrobeTab />}
-                                {tab === 'face' && <StudioFaceTab />}
-                                {tab === 'poses' && <StudioPosesTab />}
-                                {tab === 'effects' && <StudioEffectsTab />}
-                            </div>
-                        </>
-                    )}
-                </aside>
-                <section
-                    aria-label={scene ? 'Scene preview' : 'Character preview'}
-                    className="flex min-h-0 min-w-0 flex-1 flex-col max-md:order-1"
-                >
-                    <div className="min-h-0 flex-1 p-4">
-                        {scene ? (
-                            <SceneStage />
-                        ) : (
-                            <CharacterView
-                                model={model}
-                                label={`${c.name}, ${c.rig.pose.name.toLowerCase()}`}
-                                selected={selected}
-                                onSelect={select}
-                            />
-                        )}
-                    </div>
-                    {!scene && <StudioCameraBar />}
-                </section>
-                {!scene && (
+        <StudioPreview.Provider value={setClip}>
+            <div
+                ref={root}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Character Studio"
+                tabIndex={-1}
+                {...{ [STUDIO_ROOT]: '' }}
+                onKeyDown={onKeyDown}
+                onBlur={(e) => {
+                    if (!e.relatedTarget) focusStudio();
+                }}
+                className="fixed inset-0 z-50 flex flex-col bg-surface-muted outline-none"
+            >
+                <StudioTopBar />
+                <div className="flex min-h-0 flex-1 max-md:flex-col">
                     <aside
-                        aria-label="Selected part"
-                        className="w-64 shrink-0 overflow-y-auto border-l border-line bg-surface p-3 max-md:hidden"
+                        aria-label="Character settings"
+                        className="flex w-80 shrink-0 flex-col border-r border-line bg-surface max-md:order-2 max-md:h-[45%] max-md:w-full max-md:border-r-0 max-md:border-t"
                     >
-                        <StudioPartPanel />
+                        {scene ? (
+                            <SceneTabs />
+                        ) : (
+                            <>
+                                <div className="shrink-0 p-2">
+                                    <SegmentedControl<Tab>
+                                        aria-label="Studio tabs"
+                                        wrap
+                                        value={tab}
+                                        onChange={setTab}
+                                        options={[...TABS]}
+                                    />
+                                </div>
+                                <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+                                    {tab === 'cast' && <StudioCastTab />}
+                                    {tab === 'body' && <StudioBodyTab />}
+                                    {tab === 'look' && <StudioLookTab />}
+                                    {tab === 'wardrobe' && <StudioWardrobeTab />}
+                                    {tab === 'face' && <StudioFaceTab />}
+                                    {tab === 'poses' && <StudioPosesTab />}
+                                    {tab === 'effects' && <StudioEffectsTab />}
+                                    {tab === 'animate' && <StudioAnimateTab mode="character" />}
+                                </div>
+                            </>
+                        )}
                     </aside>
-                )}
+                    <section
+                        aria-label={scene ? 'Scene preview' : 'Character preview'}
+                        className="flex min-h-0 min-w-0 flex-1 flex-col max-md:order-1"
+                    >
+                        <div className="min-h-0 flex-1 p-4">
+                            {clip ? (
+                                <ClipPreview
+                                    recipe={clip}
+                                    label={
+                                        scene ? 'Animation preview' : `${c.name}, animation preview`
+                                    }
+                                />
+                            ) : scene ? (
+                                <SceneStage />
+                            ) : (
+                                <CharacterView
+                                    model={model}
+                                    label={`${c.name}, ${c.rig.pose.name.toLowerCase()}`}
+                                    selected={selected}
+                                    onSelect={select}
+                                />
+                            )}
+                        </div>
+                        {!scene && !clip && <StudioCameraBar />}
+                    </section>
+                    {!scene && (
+                        <aside
+                            aria-label="Selected part"
+                            className="w-64 shrink-0 overflow-y-auto border-l border-line bg-surface p-3 max-md:hidden"
+                        >
+                            <StudioPartPanel />
+                        </aside>
+                    )}
+                </div>
             </div>
-        </div>
+        </StudioPreview.Provider>
     );
 }

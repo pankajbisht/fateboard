@@ -9,6 +9,7 @@ import { SliderField } from '../../molecules/LabeledSlider';
 import { SelectField } from '../../molecules/SelectField';
 import { PanelAction } from '../../molecules/PanelAction';
 import { EmptyState } from '../../molecules/EmptyState';
+import { SavedMacros } from './SavedMacros';
 
 const nameOf = (c: { id: string; label?: string; title?: string }) => c.label || c.title || c.id;
 
@@ -131,6 +132,8 @@ export function MacroPanel() {
                     Play macro
                 </PanelAction>
             </PanelSection>
+
+            <SavedMacros />
         </>
     );
 }

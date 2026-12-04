@@ -1,6 +1,7 @@
 import type { Canvas } from 'fabric';
-import { applyTimelineAt } from './clips';
+import { applyTimelineAt, clipsReady } from './clips';
 import type { Tracks } from './engine';
+import type { AudioClip } from './audio/audioClip';
 import { GIF_DEFAULTS, type GifSettings } from './gif/gifSettings';
 import {
     WEBCODECS_UNSUPPORTED,
@@ -9,6 +10,7 @@ import {
     renderRealtime,
     renderStill,
     type ContainerFormat,
+    type ExportFit,
     type ExportMode,
 } from './exportVideo';
 
@@ -30,6 +32,10 @@ export interface ExportSettings {
     fps?: number;
     bitrate: number;
     background: string;
+    /** 'cover' fills a frame of other proportions (crops); default 'contain' (letterbox) */
+    fit?: ExportFit;
+    /** the page's sound clips (audio track), mixed into MP4 / WebM */
+    audio?: readonly AudioClip[];
     fileName?: string;
     gif?: GifSettings;
 }
@@ -65,9 +71,13 @@ export async function runExport(o: {
         ...exportSize(canvas, settings.width, settings.height),
         bitrate: settings.bitrate,
         background: settings.background,
+        fit: settings.fit,
+        audio: settings.audio,
         onProgress: o.onProgress,
         renderFrame: (t: number) => applyTimelineAt(canvas, tracks, t, false),
     };
+    // clips draw their frames a little at a time; a frame drawn once cannot wait for them
+    await clipsReady(canvas);
 
     if (settings.mode === 'png') {
         base.renderFrame(o.still);

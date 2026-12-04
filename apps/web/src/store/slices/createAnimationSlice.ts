@@ -126,11 +126,8 @@ export interface AnimationSlice {
     /** `keepHistory`: a page switch keeps the keyframe history of each page (Q7, BUG-141). */
     loadAnimationData: (data: AnimationData, options?: { keepHistory?: boolean }) => void;
 
-    /**
-     * Always-on canvas listeners (registered by the canvas slice with its other events): an
-     * object edited while shown at rest updates its track's rest state, so mute / clear track /
-     * saving never bring back a stale position (BUG-011).
-     */
+    /** Always-on canvas listeners (registered by the canvas slice): an object edited at rest updates its track's
+     *  rest state, so mute / clear track / saving never bring back a stale position (BUG-011). */
     registerAnimationEvents: (canvas: fabric.Canvas) => void;
     unregisterAnimationEvents: (canvas: fabric.Canvas) => void;
 }
@@ -154,8 +151,7 @@ export const createAnimationSlice: StateCreator<
     let offRestEvents: (() => void) | null = null;
     let preview: [number, number] | null = null; // span of a running previewRange
 
-    // Track edits are document changes: autosave the project (pages keep the tracks, BUG-010).
-    // Keyframe history per page (Q7, BUG-141): park the page you leave, bring back the one you open.
+    // Track edits autosave the project (BUG-010); keyframe history per page (Q7, BUG-141): park / bring back.
     const pageHistory = new Map<string, { past: Snapshot[]; future: Snapshot[] }>();
     store?.subscribe?.((next, prev) => {
         const nextPage = (next as unknown as { currentPageId?: string | null }).currentPageId;
@@ -772,6 +768,7 @@ export const createAnimationSlice: StateCreator<
             workIn: get().workIn,
             workOut: get().workOut,
             tracks: get().tracks,
+            ...(get() as unknown as { getAudioData?: () => object }).getAudioData?.(), // sound (audio track)
         }),
         loadAnimationData: (data, { keepHistory = false } = {}) => {
             get().pause();
@@ -785,6 +782,9 @@ export const createAnimationSlice: StateCreator<
                 selectedKeyframes: [],
                 ...(keepHistory ? {} : { past: [], future: [] }),
             });
+            (get() as unknown as { loadAudioClips?: (a: unknown) => void }).loadAudioClips?.(
+                (data as { audio?: unknown }).audio,
+            );
             applyAt(0);
         },
 

@@ -27,7 +27,7 @@ fixed twice.
 
 ## 1. Reproduce before touching code
 
-Run from `apps/web` (a stray `cd ../../..` runs commands at the monorepo root; `npx tsc` there is the wrong package).
+Run from `apps/web` (a stray `cd ../../..` runs commands at the monorepo root; `pnpm exec tsc` there is the wrong package).
 Match the owner's screenshot: same character (or outfit), same angle (3/4 views are usually 15–25° or 335°), same pose.
 
 ```
@@ -94,6 +94,15 @@ Use `parts` mode to get keys, depths (draw order: higher = nearer), roles and bb
   inside pokes out at 3/4. Put the limbs' own circles into the ring at the join (`jointRing` in the hips).
 - **Hairline seams**: two fills meeting exactly on a line leave a sliver at large zoom: overlap by a hair (the crew
   opening's top reaches `t * 0.012` over the shirt's edge).
+
+### Strong builds (heavy, muscular; BUG-299, 2026-12-03)
+- **All builds look the same**: fat and muscle scaled a slim reference in a straight line. `rig/anatomy.ts` `heavyOf`
+  (fat > 0.35) and `strongOf` (muscle > 0.55) add to it; below those nothing may change (compare slim / lean / average).
+- **Step from the shoulder down to the sleeve**: a big arm reaches past the shoulder ring. The sleeve head also takes the
+  end of the slope ring into its hull (`mangaShoulder.ts`, `size.deltoid`), bare shoulders too.
+- **Heavy profile: flat waist pushed forward, then a step**: everything round the waist multiplies its depth by
+  `size.waistDeep` (torso, skirt, coat, belt, gear); use it for any new ring at `spine1`. The pelvis ring carries the belly.
+- **Fingers over a boxing glove** (BUG-300): hand parts have their own depths; a cover goes over the highest of them.
 
 ### Neck, chest, bust
 - **Neck and head look like separate pieces / neck covered by the dress**: neighbouring skin parts (neck, face,
@@ -190,7 +199,7 @@ Use `parts` mode to get keys, depths (draw order: higher = nearer), roles and bb
 - **The 15° pose sweep timed out on CI** (`render.test.ts`, 30 s): path text is the cost (`fmt` runs for every number,
   ~60 ns each). Two Chaikin passes on every contour quadrupled its points; dense chains now take one pass, and
   `inkRibbon` drops points closer together than the line is wide. After adding parts or smoothing, compare the sweep
-  with `main` (`npx vitest run src/character/__tests__/render.test.ts --reporter=verbose`); never raise its limit.
+  with `main` (`pnpm exec vitest run src/character/__tests__/render.test.ts --reporter=verbose`); never raise its limit.
 
 ### Colour, style, small pieces
 - **Trim colours**: details (kurta placket with buttons, borders, jersey stripes, badges) in a deeper shade of the
@@ -230,7 +239,7 @@ reference, `accessories` passed through by `fromRecipe`), tagged `reference`. Te
    shoulder/neck change, all bottoms for hips/legs, coats/kurta over skirts and trousers for hangs), and `poses`
    with sit-chair, sit-floor, squat-low, kneel, lunge, star-jump, front-kick, punch. A fix that makes another
    garment worse is not done: say so and iterate.
-4. From `apps/web`: `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint <files>`, `npx prettier --write <files>`.
+4. From `apps/web`: `pnpm exec tsc --noEmit -p tsconfig.app.json`, `pnpm exec eslint <files>`, `pnpm exec prettier --write <files>`.
 5. Report: cause → fix per marked spot, what is still not right, tests likely to need new expected values (do not
    run them), files changed, image paths. Add any new cause to §3.
 
@@ -243,10 +252,10 @@ Keep files under 400 lines (`src/__tests__/fileBudget.test.ts`): put a new piece
 Run from `apps/web`, summary output only:
 
 ```
-npm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "
-npm run check 2>&1 | grep -E "error|✖|problems|warning" | tail -5      # lint ratchet: --max-warnings 246, never raise it
-npm run build 2>&1 | grep -E "error|built in" | tail -3
-npm run e2e -- --reporter=line --workers=2                              # machine is often loaded: 2 workers
+pnpm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "
+pnpm run check 2>&1 | grep -E "error|✖|problems|warning" | tail -5      # lint ratchet: --max-warnings 246, never raise it
+pnpm run build 2>&1 | grep -E "error|built in" | tail -3
+pnpm run e2e --reporter=line --workers=2                              # machine is often loaded: 2 workers
 ```
 
 - Look tests failing after a redraw are of two kinds: **real regressions** (fix the code: bust profile, missing part
@@ -255,7 +264,8 @@ npm run e2e -- --reporter=line --workers=2                              # machin
 - Tests that pin look details: `mangaLook`, `mangaStrokes`, `genderBody` (`under-bust` keys), `clothDetail`
   (`upperArmL-sleeve-sil*`, `legL-contour-hem`), `render`, `outfits`, `garments`, `cast`, `hair`, the style test.
 - E2E failures outside the character (e.g. `doc-layers.spec.ts` "layers survive a reload" is flaky): rerun the spec
-  alone and with `--repeat-each=3`; if needed compare on a clean `main` worktree (link `node_modules` and the `.env`
+  alone and with `--repeat-each=3`; if needed compare on a clean `main` worktree (never run pnpm there with a linked `node_modules`:
+  it rewrote this repo's links into the worktree, 2026-12-02; link `node_modules` and the `.env`
   files, or the web server fails on `VITE_SITE_URL`). Many unrelated timeouts → check `uptime`.
 - Commit and push with the `fate-ship` skill (branch `feat/character-…`, scope `character`), through the hooks,
   never `--no-verify`. Update `docs/CHARACTER_STUDIO.md` (status row) and `docs/DECISIONS.md` (dated row) for a

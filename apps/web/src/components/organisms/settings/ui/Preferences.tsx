@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useStore } from '@/store';
 import {
     CUSTOM_CANVAS_ID,
@@ -15,6 +15,9 @@ import {
 } from '@/components/organisms/board/board.config';
 import { formatSize, fromUnit, toUnit, unitPrecision } from '@/lib/units';
 import { ColorThemePicker } from './ColorThemePicker';
+import { Row, Section } from './SettingsLayout';
+import { useT } from '@/hooks/useT';
+import { LANGUAGES, LANGUAGE_LABELS, type Language } from '@/lib/i18n/i18n';
 import { Button } from '@/components/atoms/Button';
 import { Input } from '@/components/atoms/Input';
 import { Select, type SelectOption } from '@/components/atoms/Select';
@@ -57,50 +60,6 @@ const ICON_PREVIEW_PX: Record<IconSize, number> = { sm: 16, md: 19, lg: 23 };
 /* -------------------------------------------------------------------------- */
 
 type Option<T extends string> = SegmentOption<T>;
-
-function Section({
-    title,
-    description,
-    children,
-}: {
-    title: string;
-    description?: string;
-    children: ReactNode;
-}) {
-    return (
-        <section className="rounded-xl border border-line bg-surface">
-            <div className="border-b border-line px-5 py-4">
-                <h2 className="text-base font-semibold text-ink">{title}</h2>
-                {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
-            </div>
-            <div className="divide-y divide-line px-5">{children}</div>
-        </section>
-    );
-}
-
-function Row({
-    title,
-    description,
-    children,
-    labelId,
-}: {
-    title: string;
-    description?: string;
-    children: ReactNode;
-    labelId?: string;
-}) {
-    return (
-        <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-            <div className="min-w-0 sm:max-w-xs">
-                <p id={labelId} className="text-sm font-medium text-ink">
-                    {title}
-                </p>
-                {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
-            </div>
-            <div className="shrink-0">{children}</div>
-        </div>
-    );
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Custom canvas size                                                         */
@@ -197,6 +156,8 @@ function Preferences() {
     const setCustomCanvasSize = useStore((s) => s.setCustomCanvasSize);
     const resetSettings = useStore((s) => s.resetSettings);
     const confirmDialog = useStore((s) => s.confirmDialog);
+    const setLanguage = useStore((s) => s.setLanguage);
+    const t = useT();
 
     const freehandLabelId = useId();
     const canvasSizeLabelId = useId();
@@ -248,14 +209,33 @@ function Preferences() {
     return (
         <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
             <header>
-                <h1 className="text-2xl font-semibold text-ink">Settings</h1>
+                <h1 className="text-2xl font-semibold text-ink">
+                    {t('settings.title', 'Settings')}
+                </h1>
                 <p className="mt-1 text-sm text-ink-muted">
-                    Changes are saved automatically on this device.
+                    {t('settings.saved', 'Changes are saved automatically on this device.')}
                 </p>
             </header>
 
-            <Section title="Appearance">
-                <Row title="Theme" description="System follows your device setting.">
+            <Section title={t('settings.appearance', 'Appearance')}>
+                <Row
+                    title={t('settings.language', 'Language')}
+                    description={t(
+                        'settings.language.hint',
+                        'The language of the app. Parts not translated yet show in English.',
+                    )}
+                >
+                    <Select<Language>
+                        aria-label={t('settings.language', 'Language')}
+                        value={settings.language}
+                        onChange={setLanguage}
+                        options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
+                    />
+                </Row>
+                <Row
+                    title={t('settings.theme', 'Theme')}
+                    description={t('settings.theme.hint', 'System follows your device setting.')}
+                >
                     <SegmentedControl
                         block={false}
                         aria-label="Theme"

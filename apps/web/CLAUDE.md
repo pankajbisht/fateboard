@@ -4,28 +4,33 @@ Browser canvas editor (design pages + whiteboard) built on **Fabric.js 7.1** (co
 TypeScript, Tailwind 4, zustand 5 slices, opendb-store. Static SPA on GitHub Pages (`BrowserRouter` + build-time page per route, see docs ARCHITECTURE "SEO"). Editor route: `/draw`.
 Goal: production grade (no known bugs, docs, unit + E2E tests). Details live in `docs/`; this file stays short.
 
-**Layout.** This folder (`apps/web`) is the whole project: app, configs, docs, `.claude/`, `.husky/`.
-**Open Claude Code and run every command here, in `apps/web`.** The git root is two levels up (`fate/`) and only
-holds `apps/`, `packages/`, `.github/` (one separate CI/CD pipeline per app; the web one is `web-ci.yml` +
-`_web-*.yml`, every step runs in `apps/web`), `.gitignore`, the root README and the git-ignored `deadcode/`.
-`apps/desktop` and `packages/core` are empty placeholders. CI details: root README "CI/CD and deployment".
+**Layout.** This folder (`apps/web`, package `fateboard`) holds the app, its configs, docs and `.claude/`.
+**Open Claude Code and run this app's commands here, in `apps/web`.** The git root two levels up (`fate/`) is a
+**pnpm workspace + Turborepo**: root `package.json` (workspace scripts: `pnpm check`, `pnpm build`), the one
+`pnpm-lock.yaml`, `pnpm-workspace.yaml` (members, shared tool versions in `catalog`, install and supply-chain
+settings), `turbo.json` (task graph + cache), `.husky/` (git hooks, README "Git workflow and hooks"), `.github/`
+(one CI/CD pipeline per app; the web one is `web-ci.yml` + `_web-*.yml`, every step runs in `apps/web`), the root
+README and the git-ignored `deadcode/`. `apps/desktop` is the separate Electron app (own package and `CLAUDE.md`;
+it copies this app's `dist/`, never its source, and nothing here may import Electron). `packages/core`
+(`@fateboard/core`) holds pure shared code (import e.g. `@fateboard/core/random`, never a web alias inside it; its
+purity test enforces this); `packages/tsconfig` holds the compiler baselines this app extends.
 
 ### Commands (from package.json)
 
 | Task | Command | Notes |
 |---|---|---|
-| Install | `npm ci` | Node 26.13.0 exactly (`.nvmrc`, `engines`, `engine-strict`); husky installs on `prepare`. All versions exact; never add `^`/`~` |
-| Dev | `npm run dev` | Vite dev server |
-| Build | `npm run build` | `prebuild` runs type-check, then `tsc -b && vite build`. Needs `VITE_SITE_URL` in `.env` (see `.env.example`); fails without it |
-| Build (no type-check) | `npm run build:no-check` | `vite build` only; CI uses `npm run build` |
-| Preview | `npm run preview` | serves `dist/` on 0.0.0.0 |
-| Lint | `npm run lint` | ESLint flat config; `--max-warnings 243` ratchet (only `any` warnings left, Q10): never raise it, lower it when you remove `any`s |
-| Format | `npm run format` / `npm run format:check` | Prettier, `src/**` |
-| Typecheck | `npm run type-check` | app + strict island (`tsconfig.strict.json`) + node + e2e configs, must be 0 errors |
-| All checks | `npm run check` | lint + type-check + format:check |
-| Unit tests | `npm run test:run` · `npm test` (watch) · `npm run test:changed` (only what uncommitted changes touch) | Vitest, files in parallel; jsdom by default, `// @vitest-environment node` for pure logic; CI shards it (docs/TESTING.md "Speed") |
-| Coverage | `npm run test:coverage` | HTML at `coverage/index.html`; `npm run report` = coverage + E2E (docs/TESTING.md "Health report") |
-| E2E | `npm run e2e` (report: `npm run e2e:report`) | Playwright 1.64.1, Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `npx playwright install chromium` |
+| Install | `pnpm install` **at the repo root** (CI: `--frozen-lockfile`) | pnpm workspace: one root `pnpm-lock.yaml`; Node 26.13.0 exactly (root `.nvmrc`, `engines`, `engineStrict`); husky installs on the root `prepare`. All versions exact; never add `^`/`~`. Shared tools (TypeScript, ESLint, Prettier, Vitest, Playwright, `@types/node`) are `catalog:`: bump them in the root `pnpm-workspace.yaml`, never here. Add a dependency: `pnpm add <pkg>` in `apps/web` |
+| Dev | `pnpm run dev` | Vite dev server |
+| Build | `pnpm run build` | `tsc -b && vite build` (pnpm runs no `pre*` scripts; the full `type-check` is its own gate). Needs `VITE_SITE_URL` in `.env` (see `.env.example`); fails without it |
+| Build (no type-check) | `pnpm run build:no-check` | `vite build` only; CI uses `pnpm run build` |
+| Preview | `pnpm run preview` | serves `dist/` on 0.0.0.0 |
+| Lint | `pnpm run lint` | ESLint flat config; `--max-warnings 1` ratchet (Q10): the one warning left is the `any` in `SliceCreator` (`src/store/types.ts`); never raise it |
+| Format | `pnpm run format` / `pnpm run format:check` | Prettier, `src/**` |
+| Typecheck | `pnpm run type-check` | app + strict island (`tsconfig.strict.json`) + node + e2e configs, must be 0 errors |
+| All checks | `pnpm run check` | lint + type-check + format:check |
+| Unit tests | `pnpm run test:run` = `pnpm test` (once) · `pnpm run test:watch` · `pnpm run test:changed` (only what uncommitted changes touch) | Vitest, files in parallel; jsdom by default, `// @vitest-environment node` for pure logic; CI shards it (docs/TESTING.md "Speed") |
+| Coverage | `pnpm run test:coverage` | HTML at `coverage/index.html`; `pnpm run report` = coverage + E2E (docs/TESTING.md "Health report") |
+| E2E | `pnpm run e2e` (report: `pnpm run e2e:report`) | Playwright 1.65.0 (root catalog), Chromium (+ Firefox in CI or with `E2E_FIREFOX=1`); builds `--mode e2e` and runs `e2e/` against `vite preview`. First time: `pnpm exec playwright install chromium` |
 
 ## Folder map
 
@@ -51,7 +56,7 @@ src/
 e2e/, public/, index.html                Playwright specs, static assets, HTML entry
 docs/                                     all docs: ARCHITECTURE, STATE, CANVAS, COMPONENTS, CONVENTIONS, TESTING, BUGS, ROADMAP, DECISIONS, PLATFORMS, …
 scripts/guardrails/                       ratchet checks shared by CI, the guard hook and guardrails.test.ts
-Dockerfile, docker/                       self-hosting image (build context: this folder)
+Dockerfile, docker/                       self-hosting image (build context: the repo root; ignore: Dockerfile.dockerignore)
 ```
 
 Dead code was deleted in batch 1. Every file under `src/` is now reachable from `main.tsx` (or is a test/helper); keep it that way.
@@ -61,8 +66,9 @@ Dead code was deleted in batch 1. Every file under `src/` is now reachable from 
 Area rules load by themselves when you touch those files (`.claude/rules/`: components + hooks, store, canvas,
 tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serialization, slice rules. Always:
 
-- Prettier: 4 spaces, single quotes, width 100, trailing commas. Run `npm run format` on touched files.
-- Dependencies: exact versions in this `package.json` (`npm install <pkg>` here); one `package-lock.json` here.
+- Prettier: 4 spaces, single quotes, width 100, trailing commas. Run `pnpm run format` on touched files.
+- Dependencies: exact versions in this `package.json` (`pnpm add <pkg>` here); the one `pnpm-lock.yaml` is at the
+  repo root; shared tools are `catalog:` (bump them in the root `pnpm-workspace.yaml`).
   Dead code goes to the git-ignored `../../deadcode/` (same path inside), never into the repo.
 - Import the store via `import { useStore } from '@store'`; aliases `@/`, `@components/`, `@lib/`, `@hooks/`.
 - One store: new slices go in `combinedSlice` (`src/store/index.ts`) **before** `createAnimationSlice`; keys unique
@@ -75,7 +81,7 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - Docs are large: read **sections**, not files (`grep -n '^## ' docs/X.md`, then Read with offset / limit). Bugs:
   `grep -n "BUG-0xx" docs/BUGS*.md` (open bugs in BUGS.md, fixed ones in BUGS_ARCHIVE.md). Never read DECISIONS.md
   or BUGS_ARCHIVE.md whole.
-- Print summaries, not logs: `npm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "`, the same for `check`,
+- Print summaries, not logs: `pnpm run test:run 2>&1 | grep -E "FAIL|×|Test Files|Tests "`, the same for `check`,
   `build`, `e2e` (`--reporter=line`); rerun only a failing file for its full message. Run E2E for the touched specs;
   the full suite only before a PR.
 - Subagents start cold and re-read context: use `fate-reviewer` / `fate-verifier` for multi-area or risky changes
@@ -99,13 +105,14 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - [ ] Root cause fixed; related issues listed, not silently fixed.
 - [ ] No file over its size ceiling (`fileBudget.test.ts`); new code in focused modules.
 - [ ] Failing test written first, now passing (unit/RTL and, for user flows, Playwright).
-- [ ] `npm run lint` (0 errors), `npm run type-check`, `npm run test:run`, `npm run build` all pass.
+- [ ] `pnpm run lint` (0 errors), `pnpm run type-check`, `pnpm run test:run`, `pnpm run build` all pass.
 - [ ] Matching `docs/` file updated; bug marked `fixed (<ref>)` and moved to `docs/BUGS_ARCHIVE.md`; decisions logged in `docs/DECISIONS.md`.
-- [ ] Manually checked in `npm run dev` for UI changes (state what you checked).
+- [ ] Manually checked in `pnpm run dev` for UI changes (state what you checked).
 - [ ] Final report lists files changed.
 
 ## Docs
 
+- [Commands](../../COMMANDS.md): every command in the repo with what it does (root, apps, tests, deps, git, CI, skills)
 - [Architecture](docs/ARCHITECTURE.md): layers, data flow, canvas ownership, save/load
 - [State](docs/STATE.md): every slice, key collisions
 - [Canvas](docs/CANVAS.md): Fabric lifecycle, events, serialization, history, zoom/pan, perf
@@ -120,6 +127,7 @@ tests): selectors, panels, tokens, icons, keys, units, Fabric origins / serializ
 - [Agent workflow](docs/AGENT_WORKFLOW.md): skills `fate-task` / `fate-review` / `fate-refactor` / `fate-readiness` / `fate-new-slice` / `fate-seo` / `fate-perf` / `fate-ship` / `fate-character`, agents `fate-reviewer` / `fate-architect` / `fate-verifier` / `fate-debugger` / `fate-character-inspector`; hooks (guard, format + lint per edit, type-check + related tests at the end of a turn) and path-scoped rules in `.claude/`
 - [Agent guide](docs/AGENT_GUIDE.md): how to use every skill, agent, hook and built-in command, with example prompts
 - [Platforms](docs/PLATFORMS.md): plan for PWA, browser extension (WXT), desktop + mobile (Tauri 2), platform adapters, Claude / MCP; phases + working rules (section 12), owner questions Q14–Q18
+- [Desktop](docs/DESKTOP.md): Electron now, Tauri 2 later; Windows / macOS / Linux app plan (expands PLATFORMS Phase 3): phases D0–D8, security, performance budgets, tests, signed releases + updates, download page + version history, enterprise, agent flow
 - [Backend](docs/BACKEND.md): local-first backend plan (Supabase + Hono API: accounts, sync, sharing, AI proxy, remote MCP), data model, API, rules (section 12)
 - [Limitations](docs/LIMITATIONS.md): browser version vs a native C++ editor (canvas size, zoom, memory, colour, input, files), with this app's real limits
 - [Design](docs/DESIGN.md): brand tokens (colors from the logo), text styles, radius, contrast rules, dark mode, panel rules

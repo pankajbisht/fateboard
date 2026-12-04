@@ -67,7 +67,8 @@ export function FloatingTextToolbar({ target }: Props) {
     } | null;
 
     const fontValue = t ? matchFontValue(t.fontFamily) : '';
-    const options = useMemo(() => fontOptionsWith(fontValue), [fontValue]);
+    const userFonts = useStore((s) => s.userFonts);
+    const options = useMemo(() => fontOptionsWith(fontValue, userFonts), [fontValue, userFonts]);
 
     if (!target || !t) return null;
 

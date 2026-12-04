@@ -21,7 +21,7 @@ Facts (docs/ARCHITECTURE.md "Bundles and assets"; read that section, not the fil
 ## 1. Measure first (before editing)
 
 ```
-npm run build 2>&1 | grep -iE "error|built in"
+pnpm run build 2>&1 | grep -iE "error|built in"
 node .claude/skills/fate-perf/scripts/bundle-report.mjs --save <scratchpad>/bundle-before.json
 ```
 
@@ -60,7 +60,7 @@ Accepted exceptions are listed in docs ARCHITECTURE "Bundles and assets"; changi
 ## 4. Measure after and report
 
 ```
-npm run build 2>&1 | grep -iE "error|built in"
+pnpm run build 2>&1 | grep -iE "error|built in"
 node .claude/skills/fate-perf/scripts/bundle-report.mjs --compare <scratchpad>/bundle-before.json | tail -15
 ```
 

@@ -1,6 +1,7 @@
 import { BRAND } from '@/lib/theme';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { cssToken, useThemeVersion } from '@hooks/useThemeVersion';
+import { useStore } from '@store';
 export const RULER_SIZE = 20;
 /** Rulers give their room to the page on phones (narrow, or short in landscape). */
 export const RULER_HIDDEN = 'max-sm:hidden [@media(max-height:500px)]:hidden';
@@ -142,21 +143,20 @@ export function Ruler({
     unit = 'px',
 }: RulerProps) {
     const ref = useRef<HTMLCanvasElement | null>(null);
+    const horizontal = orientation === 'horizontal';
     const themeVersion = useThemeVersion(); // repaint when light / dark switches
+    const startGuideDrag = useStore((s) => s.startRulerGuideDrag);
 
     useEffect(() => {
         const cv = ref.current;
         if (!cv || length <= 0 || scale <= 0) return;
 
-        const horizontal = orientation === 'horizontal';
         const dpr = window.devicePixelRatio || 1;
         const w = horizontal ? length : RULER_SIZE;
         const h = horizontal ? RULER_SIZE : length;
 
         cv.width = Math.round(w * dpr);
         cv.height = Math.round(h * dpr);
-        cv.style.width = `${w}px`;
-        cv.style.height = `${h}px`;
 
         const ctx = cv.getContext('2d');
         if (!ctx) return;
@@ -221,11 +221,31 @@ export function Ruler({
         }
         ctx.stroke();
         // the pointer marker is a separate element (RulerMarker): ticks only redraw on geometry change
-    }, [orientation, length, origin, scale, extent, unit, themeVersion]);
+    }, [horizontal, length, origin, scale, extent, unit, themeVersion]);
 
     return (
-        <div className={`relative shrink-0 ${orientation === 'vertical' ? RULER_HIDDEN : ''}`}>
-            <canvas ref={ref} className="block" aria-hidden="true" />
+        <div
+            data-ruler={orientation}
+            title="Drag a guide out of the ruler"
+            // a guide runs along its ruler: the top ruler gives horizontal ones
+            onPointerDown={(e) => {
+                if (e.button) return;
+                e.preventDefault();
+                startGuideDrag(horizontal ? 'y' : 'x', null);
+            }}
+            className={`relative shrink-0 touch-none ${horizontal ? 'cursor-row-resize' : 'cursor-col-resize'} ${orientation === 'vertical' ? RULER_HIDDEN : ''}`}
+        >
+            {/* CSS size in the markup, not the effect: an unsized canvas is 300 px wide, and the board next
+                to it was measured that much too narrow on every load (BUG-291) */}
+            <canvas
+                ref={ref}
+                className="block"
+                style={{
+                    width: horizontal ? length : RULER_SIZE,
+                    height: horizontal ? RULER_SIZE : length,
+                }}
+                aria-hidden="true"
+            />
             <RulerMarker orientation={orientation} length={length} pointer={pointer} />
         </div>
     );

@@ -40,18 +40,17 @@ const DATA_FILES = new Set([
 
 /** Over budget on 2026-11-11: current size = ceiling. Split them (skill `fate-refactor`), never grow them. */
 const LEGACY_CEILINGS: Record<string, number> = {
-    '/src/store/slices/createNodeEditorSlice.ts': 1710, // -8: screenScale moved to lib/canvas
+    '/src/store/slices/createNodeEditorSlice.ts': 1549, // was 1710: outline model → nodeEditor/pathModel.ts (several nodes, 2026-12-03)
     '/src/lib/utils/GradientTool.ts': 1319,
-    '/src/store/slices/createCanvasSlice.ts': 1068, // was 1223: autosave → slices/canvas/persistence.ts (P2, 2026-11-27); was 1257: CanvasTool type → store/canvasTools.ts, size setting → store/pagePreset.ts (2026-11-17); 1224 → 1223: empty select case folded (notes, 2026-11-17)
+    '/src/store/slices/createCanvasSlice.ts': 1060, // was 1223: autosave → slices/canvas/persistence.ts (P2, 2026-11-27); was 1257: CanvasTool type → store/canvasTools.ts, size setting → store/pagePreset.ts (2026-11-17); 1224 → 1223: empty select case folded (notes, 2026-11-17)
     '/src/components/organisms/effects/ui/ExportCanvas.tsx': 1150, // was 1183: export bounds moved to lib/export/exportBounds.ts (2026-11-17)
-    '/src/store/slices/createLayersSlice.ts': 1024,
+    '/src/store/slices/createLayersSlice.ts': 1018, // was 1024: align boxes, lock badges → lib/canvas (2026-12-03)
     '/src/store/slices/templateSlice.ts': 933,
     '/src/store/slices/createAnimationSlice.ts': 806, // was 861: export runner → animation/exportRun.ts (GIF export, 2026-11-17)
     '/src/lib/utils/shapeConnectors.ts': 851,
     '/src/components/organisms/effects/ui/TemplateGallery.tsx': 818,
     '/src/components/organisms/layer/LayersPanel.tsx': 791, // -23: key labels moved to layer/layerKeys.ts (2026-11-13)
     '/src/store/slices/createNotebookSlice.ts': 756,
-    '/src/store/slices/createBrushSlice.ts': 458, // was 502: symmetry copies moved to store/brushes/symmetryCopies.ts, preset key table replaced by isBrushId (2026-11-16)
     '/src/store/slices/advanceOperationSlice.ts': 726,
     '/src/animation/engine.ts': 647, // was 725: preset catalogue → animation/presets.ts, ambient presets → ambientPresets.ts (2026-11-26)
     '/src/store/slices/createShapeSlice.ts': 699,
@@ -59,14 +58,13 @@ const LEGACY_CEILINGS: Record<string, number> = {
     '/src/components/pages/web/WhiteboardMarketingSite.tsx': 558, // -2: gallery nav map (2026-11-12)
     '/src/components/organisms/effects/ui/RepeatAlongPath.tsx': 572,
     '/src/store/slices/createPagesSlice.ts': 540, // was 549: makeThumbnail → store/pageThumbnail.ts (P11, 2026-11-27)
-    '/src/components/organisms/ShapePanel.tsx': 534,
-    '/src/components/organisms/FillShadowPanel.tsx': 437, // was 458: opacity moved to LayerEffectsSection (2026-11-16)
+    '/src/components/organisms/ShapePanel.tsx': 468, // was 534: connector settings → organisms/shapes/ (2026-12-03)
     '/src/components/organisms/effects/ui/PathEffects.tsx': 512,
     '/src/store/slices/createShapeStyleSlice.ts': 466,
     '/src/components/organisms/ColorPicker.tsx': 465,
     '/src/components/organisms/filter/ui/filterEngine.ts': 465,
     '/src/components/pages/web/MiniWhiteboard.tsx': 415,
-    '/src/components/organisms/TextPanel.tsx': 394,
+    '/src/components/organisms/TextPanel.tsx': 346, // was 394: shadow controls → organisms/text/TextShadowControls.tsx (2026-12-02)
     '/src/components/organisms/filter/ui/Filters.tsx': 389,
     '/src/components/organisms/fonts/FontTemplatePanel.tsx': 387,
     '/src/components/organisms/settings/ui/Preferences.tsx': 378,

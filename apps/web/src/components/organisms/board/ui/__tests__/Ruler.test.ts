@@ -1,5 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { rulerColors } from '../Ruler';
+import { RULER_SIZE, Ruler, rulerColors } from '../Ruler';
 
 afterEach(() => {
     document.documentElement.removeAttribute('style');
@@ -21,5 +23,22 @@ describe('Ruler colors (BUG-063)', () => {
             tick: '#8c98ad',
             text: '#a3adc2',
         });
+    });
+});
+
+describe('Ruler size (BUG-291)', () => {
+    // server markup = the first render, before any effect: the board is measured next to it
+    const firstRender = (orientation: 'horizontal' | 'vertical') => {
+        const host = document.createElement('div');
+        host.innerHTML = renderToStaticMarkup(
+            createElement(Ruler, { orientation, length: 0, origin: 0, scale: 1, extent: 1920 }),
+        );
+        return host.querySelector('canvas')!.style;
+    };
+
+    it('has its size from the first render, never the 300 × 150 default of a canvas', () => {
+        expect(firstRender('vertical').width).toBe(`${RULER_SIZE}px`);
+        expect(firstRender('horizontal').height).toBe(`${RULER_SIZE}px`);
+        expect(firstRender('horizontal').width).toBe('0px');
     });
 });

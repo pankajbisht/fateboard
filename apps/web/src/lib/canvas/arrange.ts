@@ -23,8 +23,10 @@ export interface ArrangeCanvas {
 const isLocked = (o: unknown) => (o as Obj | null | undefined)?._locked === true;
 
 // fabric v6+ types are PascalCase ("ActiveSelection"), so compare with instanceof.
-export const isSelection = (o: unknown): boolean => o instanceof fabric.ActiveSelection;
-export const isGroup = (o: unknown): boolean => o instanceof fabric.Group && !isSelection(o);
+export const isSelection = (o: unknown): o is fabric.ActiveSelection =>
+    o instanceof fabric.ActiveSelection;
+export const isGroup = (o: unknown): o is fabric.Group =>
+    o instanceof fabric.Group && !isSelection(o);
 
 /** The Fabric flags a lock sets: no move, scale, rotate, skew, no handles. */
 const lockFlags = (locked: boolean) => ({
@@ -70,6 +72,27 @@ export interface Rect {
     w: number;
     h: number;
 }
+
+/** An object's box on the page, rotation included. */
+export function rectOf(o: fabric.FabricObject): Rect {
+    o.setCoords();
+    const c = o.aCoords;
+    const xs = [c.tl.x, c.tr.x, c.bl.x, c.br.x];
+    const ys = [c.tl.y, c.tr.y, c.bl.y, c.br.y];
+    const l = Math.min(...xs);
+    const r = Math.max(...xs);
+    const t = Math.min(...ys);
+    const b = Math.max(...ys);
+    return { l, t, r, b, w: r - l, h: b - t };
+}
+
+export const unionRect = (rs: Rect[]): Rect => {
+    const l = Math.min(...rs.map((r) => r.l));
+    const t = Math.min(...rs.map((r) => r.t));
+    const r = Math.max(...rs.map((r) => r.r));
+    const b = Math.max(...rs.map((r) => r.b));
+    return { l, t, r, b, w: r - l, h: b - t };
+};
 
 /**
  * Frame a single object aligns to: the part of the scene the canvas shows. Design: the viewport is the

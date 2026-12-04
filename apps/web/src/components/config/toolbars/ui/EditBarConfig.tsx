@@ -31,6 +31,7 @@ export const EditBarConfig = [
         title: 'Paste object',
         description: 'Paste object',
         shortcut: shortcut('⌘V', 'Ctrl+v'),
+        browserEvent: true, // the `paste` event also sees pictures copied outside (useBoardFiles)
         icon: <Icon name="paste" />,
         // pasting needs something copied, not a selection (BUG-033)
         when: () => !!useStore.getState().clipboard,

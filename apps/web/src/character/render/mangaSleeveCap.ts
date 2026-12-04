@@ -3,7 +3,7 @@ import { project } from './camera';
 import type { Skeleton } from '../rig/skeleton';
 import type { PartGroup } from '../schema/types';
 import { addHem, depthOf, inkLine, ringAround } from './clothDetail';
-import { mangaShoulderRing } from './mangaTorso';
+import { mangaShoulderRing, mangaSlopeRing } from './mangaShoulder';
 import { mangaLook } from './mangaVariants';
 import { addSurface, on, toScreen, type Ctx, type Material } from './parts';
 import { chaikin, hull, smoothClosed, type P2 } from './shapes';
@@ -67,6 +67,17 @@ export function addCapSleeve(ctx: Ctx, skel: Skeleton, o: CapSleeve) {
         const q = toScreen(ctx, p);
         pts.push([q[0], q[1]]);
     });
+    // A big arm (heavy, muscular) reaches well past that ring, so the shoulder line stepped down onto the sleeve's corner:
+    // then the head starts on the slope of the shoulder, and its top runs from there into the deltoid (BUG-299)
+    const big = skel.size.deltoid;
+    if (big > 0) {
+        const slope = mangaSlopeRing(ctx, skel, o.fit);
+        const point = mangaShoulderRing(ctx, skel, o.fit);
+        const at = sx > 0 ? 0 : 1;
+        const a = toScreen(ctx, point[at * 6]);
+        const b = toScreen(ctx, slope[at * 5]);
+        pts.push([a[0] + (b[0] - a[0]) * big, a[1] + (b[1] - a[1]) * big]);
+    }
     const poly = hull(pts);
     if (poly.length < 3) return;
     // A bare shoulder lies over the torso's (bare) shoulder even on the far side, so the round point of the shoulder

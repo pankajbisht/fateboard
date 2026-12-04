@@ -1,4 +1,4 @@
-import { seeded, type Rand } from '@/lib/seededRandom';
+import { seeded, type Rand } from '@fateboard/core/random';
 import { BOTTOM_DEFS, CAST_BOTTOM_IDS, CAST_TOP_IDS, TOP_DEFS, suited } from './garments';
 import { hairPool, hasTips } from './hairStyles';
 import { HAIR_COLORS, SKIN_TONES, type Build, type CharacterRecipe } from './recipes';

@@ -11,7 +11,7 @@ import { coalescedScenePoints, penSample } from '@/lib/canvas/penInput';
 import { DabWalker, dabBounds, strokeDabs, type StrokePoint } from './dabs';
 import { newSeed } from './rng';
 import { applyStrokeTexture, renderDabs } from './renderDabs';
-import { StampStroke, packPoints } from './StampStroke';
+import { StampStroke, packOrient, packPoints } from './StampStroke';
 import type { StampParams } from './stampParams';
 
 export type StampBrushOptions = {
@@ -55,7 +55,10 @@ export class StampBrush extends BaseBrush {
     private raf = 0;
     private smoothed: { x: number; y: number } | null = null;
     private pressure = 1;
+    private orient: { a?: number; l?: number } = {};
     private layer: HTMLCanvasElement | null = null;
+    /** Size and transform `layer` was drawn with. */
+    private layerAt = '';
 
     constructor(canvas: Canvas, options: StampBrushOptions) {
         super(canvas);
@@ -64,7 +67,13 @@ export class StampBrush extends BaseBrush {
 
     /** Pen pressure behind Fabric's mouse / touch event (BUG-234, lib/canvas/penInput); 1 otherwise. */
     private pressureOf(e: unknown) {
-        return penSample(this.canvas.upperCanvasEl, e).pressure;
+        const s = penSample(this.canvas.upperCanvasEl, e);
+        // the pen's turn and tilt go with the samples (tilt size, pen angle; stampOrient)
+        this.orient = {
+            ...(s.angle !== null ? { a: s.angle } : {}),
+            ...(s.tilt > 0 ? { l: s.tilt } : {}),
+        };
+        return s.pressure;
     }
 
     /** Layer in the top canvas's device pixels; its transform maps scene units like the canvas. */
@@ -83,6 +92,18 @@ export class StampBrush extends BaseBrush {
         // the top context's own transform (retina, and the deep zoom window on the design board) × viewport
         const m = sceneToDevice(top, this.canvas.viewportTransform);
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        // the board scrolled or zoomed under the stroke (its window moved): the dabs so far, at their new place
+        const at = [w, h, m.a, m.b, m.c, m.d, m.e, m.f].join();
+        if (this.layerAt !== at && this.points.length) {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            ctx.restore();
+            const { points, params, width, color, seed } = this;
+            const k = this.canvas.getRetinaScaling() * this.canvas.getZoom();
+            renderDabs(ctx, strokeDabs(points, params, width, color, seed), params, k);
+        }
+        this.layerAt = at;
         return ctx;
     }
 
@@ -170,14 +191,15 @@ export class StampBrush extends BaseBrush {
             y: Math.round(next.y * 100) / 100,
             p: Math.round(pressure * 1000) / 1000,
             t,
+            ...this.orient,
         });
     }
 
     /** Store a sample and paint its dabs into the layer; true when there were dabs. */
     private push(pt: StrokePoint): boolean {
+        const ctx = this.layerContext(); // before the new point: it may redraw the ones so far
         this.points.push(pt);
         const dabs = this.walker?.push(pt) ?? [];
-        const ctx = this.layerContext();
         if (!ctx || !dabs.length) return false;
         renderDabs(ctx, dabs, this.params, this.canvas.getRetinaScaling() * this.canvas.getZoom());
         return true;
@@ -187,6 +209,7 @@ export class StampBrush extends BaseBrush {
     _render(): void {
         const top = this.canvas.contextTop;
         if (!top || !this.layer) return;
+        this.layerContext();
         this.canvas.clearContext(top);
         top.save();
         top.setTransform(1, 0, 0, 1, 0, 0);
@@ -232,6 +255,7 @@ export class StampBrush extends BaseBrush {
             originY: 'top',
             name: this.label,
             stampPoints: packPoints(local),
+            stampOrient: packOrient(local),
             stampParams: this.params,
             stampColor: this.color,
             stampSize: this.width,

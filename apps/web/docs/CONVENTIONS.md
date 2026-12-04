@@ -10,7 +10,8 @@ existing code to match unless that is the task.
   touch.
 - ESLint 9 flat config (`eslint.config.js`): `js.recommended` + `typescript-eslint` recommended. `no-explicit-any`
   and `no-unused-vars` are **warnings** in `src/**`; react-hooks and react-refresh presets are commented out.
-- Pre-commit: husky → `lint-staged` (prettier + eslint --fix on staged `src/**`).
+- Git hooks (root `.husky/`, README "Git workflow and hooks"): pre-commit runs `lint-staged` (Prettier + ESLint
+  `--fix` on staged `src/**` here) after the repo checks; commit-msg and pre-push apply the rules below.
 
 ## Naming
 
@@ -148,9 +149,11 @@ A tool is a value of `activeTool` (Canvas slice) that changes pointer behaviour.
 
 ## Git: branches and commits
 
-Applied by skill `fate-ship` and checked by `.claude/skills/fate-ship/scripts/validate.mjs`
-(`src/__tests__/gitConventions.test.ts`). Not yet enforced by a git hook for humans (no commitlint): UNKNOWN -
-verify whether the owner wants a `commit-msg` hook.
+One implementation, `.claude/skills/fate-ship/scripts/validate.mjs` (tested by
+`src/__tests__/gitConventions.test.ts`), used by skill `fate-ship` **and** by the repo's git hooks (owner,
+2026-12-01): `.husky/commit-msg` checks every message, `.husky/pre-push` checks the name of every new remote
+branch and refuses pushes to `main`. Git's own `Merge …` / `Revert "…"` messages and local `fixup!` / `squash!`
+commits pass the hook.
 
 - **Work on a branch, never on `main`.** Changes reach `main` through a pull request and the `CI passed` check.
 - **Branch**: `<type>/<ticket>-<short-description>`, lowercase kebab-case, ≤ 60 chars, ticket optional:
@@ -178,3 +181,18 @@ verify whether the owner wants a `commit-msg` hook.
 
 - **Never**: `--no-verify`, force push (`--force-with-lease` only with the owner's OK), committing `.env*`
   (except `.env.example`), keys, build output or `CLAUDE.local.md`.
+
+## Translations (i18n, 2026-12-01)
+
+- Settings > Language (`settings.language`: System, English, 日本語). In-house: `src/lib/i18n/` (no dependency).
+- In a component: `const t = useT();` then `t('area.key', 'English text', { name })`. The English text stays in the code
+  (source and fallback); `src/lib/i18n/ja.ts` holds Japanese by key. A key without a translation shows English.
+- Keys follow the screen: `rail.*` (left rail), `dock.*` (right dock), `settings.*`, `tabs.*`. Move strings a screen at a
+  time. Accessible names change with the language, so E2E specs run in English (the default for an English browser).
+- **Japanese is partial** (owner, 2026-12-03: mark partial, translate screen by screen later). Translated (67 entries):
+  left-rail tool and panel names, dock tab names and their Close buttons, Settings (title, search, sections,
+  Appearance theme and language, App and storage; some rows such as Icon size are still English) and the "open in
+  another tab" dialog. Everything else is English: toolbars, panel contents, menus, dialogs, toasts, Help, the site.
+- Guard `src/lib/i18n/__tests__/i18nCoverage.test.ts`: every literal `t('key', …)` has Japanese, every left-rail item,
+  dock tab and Settings section has Japanese (a new one fails the test until it gets its entry), and no Japanese
+  entry is left unused. Translating a new screen: add its `t()` calls and `ja.ts` entries in the same change.

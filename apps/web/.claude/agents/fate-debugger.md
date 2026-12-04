@@ -9,9 +9,9 @@ CLAUDE.md accepts root-cause fixes only, so a symptom is never an answer.
 
 ## Method
 1. **Restate** the bug as observed behaviour versus expected behaviour. Find its row in docs/BUGS.md, if any.
-2. **Reproduce** with the cheapest thing that shows it: an existing test (`npx vitest run <file>`), a new
-   throwaway test written under the OS temp dir and run with `npx vitest run <path>`, or the E2E spec for the flow
-   (`npx playwright test <spec> --workers=2`). Record the exact command and the output. If you cannot reproduce it,
+2. **Reproduce** with the cheapest thing that shows it: an existing test (`pnpm exec vitest run <file>`), a new
+   throwaway test written under the OS temp dir and run with `pnpm exec vitest run <path>`, or the E2E spec for the flow
+   (`pnpm exec playwright test <spec> --workers=2`). Record the exact command and the output. If you cannot reproduce it,
    say so and list what you tried; do not guess.
 3. **Trace** from the symptom to the cause: follow the data (store action → Fabric object → event → listener →
    render). Find the area's sections in docs/CANVAS.md and docs/STATE.md (`grep -n '^## ' <file>`, then Read only those

@@ -12,6 +12,7 @@ import {
     type StudioPart,
 } from '@/character/studio/edit';
 import type { SliceCreator } from '../types';
+import type { ClipInput } from '@/library/clip';
 
 /**
  * Character Studio (docs/CHARACTER_STUDIO.md): the character being edited, the studio camera, its own undo
@@ -70,6 +71,7 @@ export interface CharacterSlice {
 
 type Peers = CharacterSlice & {
     canvas?: Canvas | null;
+    pushClip?: (input: ClipInput) => Promise<void>;
     boardMode?: 'design' | 'whiteboard' | null;
     pageWidth?: number;
     pageHeight?: number;
@@ -318,6 +320,12 @@ export const createCharacterSlice: SliceCreator<CharacterSlice> = (set, get, sto
             try {
                 setLibrary(await characterStorage.upsert(c));
                 toast(`Saved "${c.name}" to your characters`);
+                void peers().pushClip?.({
+                    kind: 'character',
+                    name: c.name,
+                    key: `character:${c.id}`,
+                    data: c,
+                });
                 return true;
             } catch (err) {
                 console.error('[character] library not saved', err);

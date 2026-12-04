@@ -52,7 +52,7 @@ test.describe('undo / redo', () => {
         editor,
         page,
     }) => {
-        await editor.openPanel('Text'); // the rail's Text click adds a text box of its own
+        await editor.openPanel('Text');
         await settle(editor);
         const before = await count(editor);
         await page.getByRole('button', { name: /Add body text/ }).click();

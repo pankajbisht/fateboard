@@ -44,7 +44,7 @@ test('Layer blur blurs the object itself and exports as an SVG blur filter', asy
     const svg = await page.evaluate(() => (window.__fateboard!.state('canvas') as any).toSVG());
     expect(svg).toContain('feGaussianBlur');
     // the shadow keeps its own, clearly named blur
-    await page.getByRole('switch', { name: 'Shadow' }).click();
+    await page.getByRole('switch', { name: 'Shadow', exact: true }).click();
     await expect(page.getByRole('slider', { name: 'Shadow blur' })).toBeVisible();
 });
 
@@ -278,9 +278,10 @@ test('Deep zoom: 3200 % draws only the visible window, sharp, and clicks still h
     await expect.poll(async () => (await editor.selection()).length).toBe(1);
 
     await page.evaluate(() => (window.__fateboard!.state('setZoom') as (z: number) => void)(1));
+    // back at the fit: the buffer is the board in view again, at the screen's density
     await expect
-        .poll(() => page.evaluate(() => !!(window.__fateboard!.state('canvas') as any).__fbWindow))
-        .toBe(false);
+        .poll(() => page.evaluate(() => (window.__fateboard!.state('canvas') as any).__fbWindow.scale))
+        .toBeLessThan(1.01);
 });
 
 test('Spray in Copy mode sprays the selection along a drag as one group; one undo removes it', async ({

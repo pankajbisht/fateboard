@@ -89,7 +89,7 @@ const mulberry32 = (seed: number) => {
 };
 
 export const isClosedPath = (p: fabric.Path) => {
-    const last = (p.path as any[]).at(-1);
+    const last = (p.path as unknown as (string | number)[][]).at(-1);
     return String(last?.[0] ?? '').toUpperCase() === 'Z';
 };
 
@@ -171,7 +171,8 @@ export const toGuidePath = (obj: fabric.Object): fabric.Path | null => {
 
 /* ------------------------------ guide presets ------------------------------ */
 export const GUIDE_FLAG = 'alongPathGuide';
-export const isPanelGuide = (o?: fabric.Object | null) => !!(o as any)?.data?.[GUIDE_FLAG];
+export const isPanelGuide = (o?: fabric.Object | null) =>
+    !!(o as { data?: Record<string, unknown> } | null | undefined)?.data?.[GUIDE_FLAG];
 
 const spiralPath = () => {
     const parts: string[] = [];
@@ -222,7 +223,7 @@ export const createGuide = (presetId: string, center: fabric.Point) => {
         objectCaching: false,
         excludeFromExport: true,
         data: { [GUIDE_FLAG]: true },
-    } as any);
+    } as Partial<fabric.PathProps> & { data: Record<string, unknown> });
     path.setPositionByOrigin(center, 'center', 'center');
     path.setCoords();
     return path;

@@ -1,0 +1,13 @@
+{
+    "extends": "@fateboard/tsconfig/strict.json",
+    "compilerOptions": {
+        "target": "ES2023",
+        "lib": ["ES2023", "DOM"],
+        "types": ["node"],
+        "noUncheckedIndexedAccess": true,
+        "noImplicitOverride": true,
+        "exactOptionalPropertyTypes": false,
+        "isolatedModules": true
+    },
+    "include": ["src", "e2e", "playwright.config.ts", "vitest.config.ts"]
+}

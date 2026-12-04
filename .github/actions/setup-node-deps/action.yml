@@ -1,28 +1,55 @@
-# Shared setup used by every app's CI jobs: Node from the app's .nvmrc (npm cache keyed on the app's lockfile),
-# then `npm ci` inside the app folder. Each app is its own npm project (apps/web, later apps/desktop, …).
+# Shared setup used by every CI job. The repo is one pnpm workspace (root pnpm-workspace.yaml + pnpm-lock.yaml):
+# Node from the root .nvmrc, pnpm at the exact version the root package.json pins ("packageManager"), the pnpm
+# store cached on the lockfile, then one frozen install. `filter` installs only the projects a job needs.
 # Run actions/checkout first (a local action is read from the checked-out repo).
 name: Setup Node and dependencies
-description: Install Node from <app-dir>/.nvmrc with the npm cache, then run npm ci in <app-dir>.
+description: Install Node (.nvmrc) and pnpm (packageManager), restore the pnpm store, then pnpm install --frozen-lockfile.
 
 inputs:
-    app-dir:
-        description: App folder that holds package.json, package-lock.json and .nvmrc (e.g. apps/web).
-        required: true
+    filter:
+        description: >-
+            pnpm --filter selector of the projects to install: `fateboard...` is the web app plus the workspace
+            packages it uses; `fateboard-desktop` is the desktop app alone. Empty installs the whole workspace.
+        required: false
+        default: ''
 
 runs:
     using: composite
     steps:
-        - name: Set up Node.js (${{ inputs.app-dir }}/.nvmrc)
+        - name: Set up Node.js (.nvmrc)
           uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
           with:
-              node-version-file: ${{ inputs.app-dir }}/.nvmrc
-              cache: npm
-              cache-dependency-path: ${{ inputs.app-dir }}/package-lock.json
+              node-version-file: .nvmrc
 
-        - name: Install dependencies
+        # Node 25+ no longer bundles corepack, so the pinned pnpm comes from npm (one source of truth: package.json).
+        - name: Install pnpm (package.json packageManager)
           shell: bash
-          working-directory: ${{ inputs.app-dir }}
-          run: npm ci
+          run: npm install --global "$(node -p "require('./package.json').packageManager")"
           env:
               NPM_CONFIG_FUND: 'false'
               NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+
+        - name: Locate the pnpm store
+          id: store
+          shell: bash
+          run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+        - name: Cache the pnpm store
+          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          with:
+              path: ${{ steps.store.outputs.path }}
+              key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+              restore-keys: pnpm-store-${{ runner.os }}-
+
+        # --frozen-lockfile: CI never changes the lockfile; it also re-checks the supply-chain policies
+        # (trustPolicy, allowBuilds) set in pnpm-workspace.yaml.
+        - name: Install dependencies
+          shell: bash
+          env:
+              FILTER: ${{ inputs.filter }}
+          run: |
+              if [ -n "$FILTER" ]; then
+                  pnpm install --frozen-lockfile --filter "$FILTER"
+              else
+                  pnpm install --frozen-lockfile
+              fi

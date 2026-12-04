@@ -137,3 +137,58 @@ describe('snap to the grid that is shown', () => {
         expect(rect.top).toBeCloseTo(0);
     });
 });
+
+describe('snap to ruler guides and equal gaps', () => {
+    const board = (
+        others: fabric.Rect[],
+        rulerGuides = { x: [] as number[], y: [] as number[] },
+    ) => {
+        const h = make();
+        const canvas = createFakeCanvas() as never as fabric.Canvas;
+        h.set({ canvas, rulerGuides });
+        h.get().setSnapEnabled(true);
+        canvas.add(...others);
+        return { h, canvas };
+    };
+    const rect = (left: number, top = 0) =>
+        new fabric.Rect({
+            left,
+            top,
+            width: 100,
+            height: 50,
+            strokeWidth: 0,
+            originX: 'left',
+            originY: 'top',
+        });
+
+    it('an edge lands on a guide, also with object snapping off', () => {
+        const { h, canvas } = board([], { x: [205], y: [] });
+        const moving = rect(99.3);
+        canvas.add(moving);
+        canvas.fire('object:moving', { target: moving, e: {} } as never);
+        expect(moving.left).toBeCloseTo(105);
+        h.get().setSnapToObjects(false);
+        moving.set({ left: 202 });
+        canvas.fire('object:moving', { target: moving, e: {} } as never);
+        expect(moving.left).toBeCloseTo(205);
+    });
+
+    it('measures where the object is now, not one pointer step ago (BUG-298)', () => {
+        const { canvas } = board([], { x: [205], y: [] });
+        const moving = rect(0);
+        canvas.add(moving);
+        moving.setCoords();
+        moving.set({ left: 101 }); // what Fabric's drag does before the event: no setCoords
+        canvas.fire('object:moving', { target: moving, e: {} } as never);
+        expect(moving.left).toBeCloseTo(105);
+    });
+
+    it('a third object stops at the same gap as the first two', () => {
+        const { canvas } = board([rect(0), rect(140)]);
+        const moving = rect(277, 3);
+        canvas.add(moving);
+        canvas.fire('object:moving', { target: moving, e: {} } as never);
+        expect(moving.left).toBeCloseTo(280);
+        expect(moving.top).toBeCloseTo(0); // tops line up as before
+    });
+});

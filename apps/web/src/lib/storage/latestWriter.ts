@@ -9,6 +9,7 @@ export function createLatestWriter<T>(
 ) {
     let active = 0; // writes in flight (more than one only after a flush)
     let waiting: { value: T } | null = null;
+    let idleWaiters: (() => void)[] = [];
 
     const run = async (value: T): Promise<void> => {
         active++;
@@ -23,6 +24,10 @@ export function createLatestWriter<T>(
             if (next) {
                 waiting = null;
                 void run(next.value);
+            } else if (active === 0) {
+                const done = idleWaiters;
+                idleWaiters = [];
+                done.forEach((resolve) => resolve());
             }
         }
     };
@@ -43,5 +48,10 @@ export function createLatestWriter<T>(
         },
         /** A write is running or waiting. */
         busy: (): boolean => active > 0 || waiting !== null,
+        /** Resolves once no write is running or waiting (BUG-163: hand over after the last save). */
+        idle: (): Promise<void> =>
+            active === 0 && waiting === null
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => idleWaiters.push(resolve)),
     };
 }

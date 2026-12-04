@@ -35,7 +35,7 @@ test('whiteboard: the wheel moves the board, Ctrl + wheel zooms; new shapes keep
             };
         });
 
-    const box = (await editor.canvas.boundingBox())!;
+    const box = (await editor.canvasBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 200);
     await expect.poll(async () => (await view()).vpt[5]).toBeLessThan(0);

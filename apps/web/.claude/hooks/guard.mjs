@@ -46,7 +46,7 @@ const PROTECTED = [
     [/(^|\/)\.env(\.(?!example$)[^/]+)?$/, 'never edit .env files (secrets); change .env.example instead'],
     [/^node_modules\//, 'never edit node_modules'],
     [/^(dist|coverage|test-results|playwright-report)\//, 'build / test output is generated, not edited'],
-    [/^package-lock\.json$/, 'package-lock.json changes only through npm'],
+    [/(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/, 'the lockfile (root pnpm-lock.yaml) changes only through pnpm install'],
 ];
 
 /** Credentials that must never land in a file. */

@@ -78,4 +78,16 @@ describe('combat gear', () => {
         const belts = kits.flatMap((o) => o.dress.accessories.filter((a) => a.kind === 'gi-belt'));
         expect(new Set(belts.map((b) => b.color))).toEqual(new Set(Object.values(BJJ_BELTS)));
     });
+
+    it('a boxing glove covers the whole fist: no finger is drawn over it (BUG-300)', () => {
+        for (const yaw of [0, 25, 180, 335]) {
+            const { parts } = renderCharacter(wearing('boxing-gloves'), cam(yaw));
+            for (const s of ['L', 'R']) {
+                const glove = parts.find((p) => p.key === `acc-glove${s}`)!;
+                const fist = parts.filter((p) => p.key.startsWith(`hand${s}`));
+                expect(fist.length).toBeGreaterThan(0);
+                expect(Math.max(...fist.map((p) => p.depth))).toBeLessThan(glove.depth);
+            }
+        }
+    });
 });

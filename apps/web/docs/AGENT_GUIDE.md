@@ -52,7 +52,7 @@ it (roles, hooks, guardrails) is in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md); the 
 - **Type:** `/fate-ship`, `/fate-ship fix BUG-204`, `/fate-ship feat gallery tutorials`, or "commit and push".
 - **Flow:** reads `git status` and the diff → proposes a branch name (`fix/bug-204-slider-late-input`) and a
   Conventional Commit message → **asks you once** (ship / split into several commits / change the message) →
-  runs `npm run check`, `test:run` (+ `build` if app code changed) → `git switch -c`, `git add -A` → scans the
+  runs `pnpm run check`, `test:run` (+ `build` if app code changed) → `git switch -c`, `git add -A` → scans the
   staged files (`.env`, keys, build output, big files) → commits through the husky hook → `git push -u origin` →
   prints the PR link.
 - **Rules it follows:** [CONVENTIONS.md "Git: branches and commits"](CONVENTIONS.md). Never commits to `main`,
@@ -120,7 +120,7 @@ Agents never edit files. The main session reads their report, checks it, and mak
 | `post-edit.mjs` hook          | after each edit in `src/` / `e2e/`   | Prettier + ESLint on that file (~2 s)                                                                                                                                                                                                                         |
 | `stop-check.mjs` hook         | end of a turn that edited TypeScript | Type-check + related tests (~10 s); a failure makes Claude keep fixing                                                                                                                                                                                        |
 | `.claude/rules/*.md`          | when Claude opens matching files     | Area checklists load by themselves (store, canvas, components, tests, SEO)                                                                                                                                                                                    |
-| Permissions (`settings.json`) | always                               | Gates and read-only git run freely; `git push`, `reset --hard`, `npm install` ask; reading `.env`, force push, `npm publish` are denied                                                                                                                       |
+| Permissions (`settings.json`) | always                               | Gates and read-only git run freely; `git push`, `reset --hard`, `pnpm install` ask; reading `.env`, force push, `npm publish` are denied                                                                                                                       |
 
 Personal overrides (not committed): `.claude/settings.local.json` (e.g. you already allow `git add` /
 `git commit` without a prompt there) and `CLAUDE.local.md` for personal instructions.
@@ -164,8 +164,10 @@ Do **not** run `/init`: it would overwrite the hand-written `CLAUDE.md`.
   for a way around it.
 - **"[fateboard guardrail] … Approve only if you (the owner) want this.":** a quality bar would be lowered.
   Approve only if you really want that.
-- **Commit rejected by the pre-commit hook:** lint-staged (Prettier + ESLint) failed on a staged file; nothing was
-  committed. Ask Claude to fix it and run `/fate-ship` again.
+- **Commit rejected by a git hook:** nothing was committed. pre-commit: on `main`, an npm / yarn lockfile, a
+  conflict marker, `pnpm-lock.yaml` out of sync or not staged, or lint-staged (Prettier + ESLint) failed on a
+  staged file. commit-msg: the message breaks CONVENTIONS.md "Git: branches and commits". The ✖ / ✗ lines say
+  which. Ask Claude to fix it and run `/fate-ship` again.
 - **Many unrelated E2E timeouts:** the machine is busy. Check `uptime`, rerun with `--workers=2`.
 - **The stop hook keeps reporting a failure:** it retries once, then reports instead of looping. Read the
   reported error; it is usually a real type error or a broken related test.

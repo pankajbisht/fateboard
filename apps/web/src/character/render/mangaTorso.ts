@@ -4,7 +4,7 @@ import { addLoft, addLoftContour, loftChains } from './loft';
 import { project } from './camera';
 import { addRingHem, inkLine } from './clothDetail';
 import type { P2 } from './shapes';
-import { mangaLook } from './mangaVariants';
+import { mangaShoulderRing, mangaSlopeRing } from './mangaShoulder';
 import { addTankPanel } from './mangaTank';
 import { on, ring, toScreen, type Ctx } from './parts';
 
@@ -29,6 +29,7 @@ export function addMangaTorso(
     const t = skel.offset.spine2[1] / 0.26; // torso length
     const hy = skel.offset.hipL[1]; // hip joint below the pelvis (negative)
     const chestZ = z.chestDepth * 0.5;
+    const waistZ = z.chestDepth * 0.38 * z.waistDeep;
     // where the top of the arm ends: the joint, plus the radius of the upper arm and its deltoid swell
     const outer = skel.size.shoulderW * 0.46 + z.upperArm * 1.12;
     // the inner edge of the upper arm, where it meets the side of the chest
@@ -41,7 +42,6 @@ export function addMangaTorso(
     const hipHalf = Math.max(z.hipW * 0.5, legOuter);
     const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
     const neckBase = z.neck * 1.45;
-    const slope = mangaLook().sleeve;
     // A ring of the chest. With a bust its front is not pushed forward evenly (that made no shape at all) but by
     // `bustProfile`: a swell round each breast, so three-quarter views show the bust in the outline.
     const bustRing = (
@@ -59,19 +59,12 @@ export function addMangaTorso(
         });
     };
 
-    const waist = ring(ctx, 'spine1', 0, waistHalf, z.chestDepth * 0.38, 12, z.belly * 0.5);
+    const waist = ring(ctx, 'spine1', 0, waistHalf, waistZ, 12, z.belly * 0.5);
     const rings: V3[][] = [
         ring(ctx, 'chest', t * 0.3, neckBase, z.neck * 1.3, 10),
         // the slope of the shoulders: it runs out to the top of the arm, no higher than the neck base
         // (the drop and reach come from the sleeve variant: a lower, longer trapezius reads as a sloped shoulder)
-        ring(
-            ctx,
-            'chest',
-            t * (0.29 - slope.slopeDrop),
-            lerp(neckBase, outer, slope.slopeReach),
-            chestZ * 0.6 * fit,
-            10,
-        ),
+        mangaSlopeRing(ctx, skel, fit),
         // the shoulder point, rounded over the top of the arm
         mangaShoulderRing(ctx, skel, fit),
         // below it the body stays inside the arm's outer edge, so the arm (or sleeve) carries the outline down: at the
@@ -120,7 +113,7 @@ export function addMangaTorso(
             return on(ctx, 'spine1', [
                 Math.cos(a) * lerp(waistHalf, hipHalf, 0.18),
                 -t * 0.06 - t * 0.035 * Math.abs(Math.sin(a)) ** 1.5,
-                Math.sin(a) * z.chestDepth * 0.4 + z.belly * 0.4,
+                Math.sin(a) * waistZ * 1.05 + z.belly * 0.4,
             ]);
         }),
     ];
@@ -188,11 +181,20 @@ export function addMangaTorso(
         ...thighRing('R'),
     ];
     const hips: V3[][] = [
-        ring(ctx, 'spine1', t * 0.04, waistHalf * 1.02, z.chestDepth * 0.38, 12, z.belly * 0.5),
+        ring(ctx, 'spine1', t * 0.04, waistHalf * 1.02, waistZ, 12, z.belly * 0.5),
         waist,
         rings[rings.length - 1],
         // the hips round out soon under the waist (at 0.55 the side ran straight, then turned a corner at the seat)
-        ring(ctx, 'pelvis', 0, lerp(waistHalf, hipHalf, 0.75), z.hipDepth * 0.46, 12),
+        // (a heavy belly is carried on into the hips: without it the profile fell off a step under the waist)
+        ring(
+            ctx,
+            'pelvis',
+            0,
+            lerp(waistHalf, hipHalf, 0.75),
+            z.hipDepth * 0.46 * z.waistDeep,
+            12,
+            (z.waistDeep - 1) * z.belly,
+        ),
         // the widest part of the hips turns half way with the thighs
         // widest at the hip joints (where the thighs begin), not above them; it turns half way with the thighs
         seatRing(hy * 0.85, hipHalf, z.hipDepth * 0.5, 0.5),
@@ -243,18 +245,6 @@ export function addMangaTorso(
         depth + 0.0015,
         [false, true],
     );
-}
-
-/**
- * The ring at the point of the shoulder, where the slope of the trapezius turns down into the arm. The manga sleeve
- * (mangaSleeveCap.ts) takes its outer half into its head: the arm joint is lower than this ring, so a sleeve round the
- * joint alone left the torso's shoulder sticking out above it like a pad.
- */
-export function mangaShoulderRing(ctx: Ctx, skel: Skeleton, fit: number): V3[] {
-    const z = skel.size;
-    const t = skel.offset.spine2[1] / 0.26; // torso length
-    const outer = z.shoulderW * 0.46 + z.upperArm * 1.12;
-    return ring(ctx, 'chest', t * 0.18, outer * 0.88, z.chestDepth * 0.5 * 0.68 * fit, 12);
 }
 
 /**

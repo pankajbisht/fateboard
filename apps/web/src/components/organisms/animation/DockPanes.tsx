@@ -4,6 +4,7 @@ import { useStore } from '@store';
 import { SegmentedControl, type SegmentOption } from '../../molecules/SegmentedControl';
 import { ClearAllAnimations } from './ClearAllAnimations';
 import { ExportSection } from './ExportSection';
+import { CameraSection } from './CameraSection';
 import { KeyframeInspector } from './KeyframeInspector';
 import { PresetPicker } from './PresetPicker';
 import { SelectionSummary } from './SelectionSummary';
@@ -109,8 +110,9 @@ export function DockPanes({ selection }: { selection: AnimSelection }) {
                         <div hidden={side !== 'view'} className="flex flex-col gap-4">
                             <ViewSettings />
                         </div>
-                        <div hidden={side !== 'export'}>
+                        <div hidden={side !== 'export'} className="flex flex-col gap-4">
                             <ExportSection />
+                            <CameraSection />
                         </div>
                     </div>
                 </div>

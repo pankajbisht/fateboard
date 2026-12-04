@@ -16,9 +16,9 @@ UX so we can manage all things perfectly." Owner answers the same day:
 | # | Scope | Status |
 |---|---|---|
 | L1 | Props in the Scene Studio: schema v2, renderer, Props tab, stage editing (docs/PROPS.md §9) | **done 2026-11-26** |
-| L2 | Clipboard domain + storage + slice (no UI beyond a toast) | planned |
-| L3 | Library panel (left rail): Clipboard, My characters, My scenes, My props | planned |
-| L4 | Clipboard everywhere: drop clip items into a scene (characters → actors, props → scene props), "Paste from clipboard" in the studio, keyboard | planned |
+| L2 | Clipboard domain + storage + slice (no UI beyond a toast) | **done 2026-12-01** (tests pending) |
+| L3 | Library panel (left rail): Clipboard, My characters, My scenes, My props | **done 2026-12-01** (cards: click = add, drag onto the page, pin / rename / remove with Undo; saved items: Open in studio) |
+| L4 | Clipboard everywhere: drop clip items into a scene (characters → actors, props → scene props), "Paste from clipboard" in the studio, keyboard | **done 2026-12-01** except keyboard (studio Start tab "From your clipboard", stage accepts Library cards). Not done: a restyled prop is not captured (`updateSelectedProp`) |
 
 ## 2. Design (L2–L4)
 

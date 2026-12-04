@@ -75,10 +75,18 @@ Priority: high (headline feature), but it has the most blockers. Work, in order:
 7. ~~Timeline as a dock under the board (owner request), onion skin, motion paths (from the owner's "Anime Studio"
    brief).~~ Done 2026-11-17 (`TimelineDock`, Timeline slice, `src/animation/overlay/`; BUG-185 fixed with it).
 8. _(proposed, from the brief; one plan + owner decisions each, in this order)_:
-   a. **Audio track** (music / SFX / recorded or uploaded voice, waveform, volume / mute / solo) with the audio clock
+   a. ~~**Audio track**~~ Done 2026-12-01 (`createAudioSlice`, `animation/audio/`, `AudioLanes`): sound files and
+   microphone recordings at the playhead, waveform, drag in time, volume / mute, played with the timeline (follows
+   the animation clock), saved with the page's animation (15 MB a file, 40 MB a page), mixed into MP4 (WebCodecs
+   AAC or Opus) and realtime WebM / MP4. Not done: solo, trim handles, the audio clock as master. Original plan:
+   **Audio track** (music / SFX / recorded or uploaded voice, waveform, volume / mute / solo) with the audio clock
    as the playback master, mixed into the MP4 export (`OfflineAudioContext` + `AudioEncoder`; mp4-muxer already takes
    audio). Owner (2026-11-17): clips are stored in the project with their page (size-capped).
-   b. **Scenes** = pages played in order with transitions (cut / fade / slide), one video for a multi-page project (Q12
+   b. ~~**Scenes** + **Camera**~~ Done 2026-12-01: Export > Pages = All pages (cut / fade / slide) writes one MP4 of
+   every page in order with each page's animation, camera and sound (`animation/exportScenes.ts`, the shared
+   `mp4Encoder.ts`); the camera move per page (still, zoom in / out, pans, shake; `animation/camera.ts`, canvas
+   prop `cameraMove`, Export > Camera) applies to every video export, never to the board. Not done: a camera frame
+   drawn on the board, keyframed camera. Original plan: **Scenes** = pages played in order with transitions (cut / fade / slide), one video for a multi-page project (Q12
    proposed). **Camera** track (zoom / pan / shake keyframes, close-up / wide presets) on the same engine. Owner
    (2026-11-17): a camera frame drawn on the board; only the export follows it (the board's zoom is untouched).
    c. **Text-to-speech + lip sync**: a `TTSProvider` interface (Web Speech previews only: it gives no audio for export;
@@ -99,8 +107,11 @@ rect and pan. **Depends on:** M0.5, M2.1.
 
 ### F6. Export & sharing (exists: Export tab PNG/JPEG/SVG/JSON with crop; `saveBoard`; per-page PNG; local-only share)
 
-Work: one export pipeline that uses page geometry; PDF _(proposed; no PDF library installed today)_;
-decide Share (Q6). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
+Work: one export pipeline that uses page geometry; decide Share (Q6).
+**Done 2026-12-01:** Export > PDF (print): all pages or this one, 96 / 150 / 300 dpi, JPEG or lossless, bleed
+(TrimBox / BleedBox) and crop marks, written in-house (`lib/export/pdf.ts` multi-page, `lib/export/printPage.ts`,
+`PdfExportSection`); pages are shown one by one while it renders, then the open page returns. Raster pages
+(vector PDF: done 2026-12-03, `lib/export/vectorPdf`). **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md).
 
 ### F7. Brush quality (exists: 102 brushes in 17 categories, eraser, symmetry, paint tools; lightning `jag` 2026-11-17)
 
@@ -112,15 +123,20 @@ Reflect selection; layer blur (BUG-220); colour wheel; zoom to 6400 % with sharp
 (BUG-208). **2026-11-17:** Copy spray (Shift + S, Illustrator's Symbol Sprayer): spray copies of the selection along a
 drag, one group per drag. **2026-11-27:** one Spray tool with modes (Paint, Mist, Splatter, Copy); Copy spray
 is its Copy mode (Shift + S removed). Limits vs native editors: docs/LIMITATIONS.md.
-**Next:** paint mixing / smudge (needs a raster layer type), tilt and barrel rotation for brushes, saving brush
-settings (BUG-222), per-action undo for tools (BUG-223); Copy spray: symmetry while spraying, shared photos in saved files (BUG-239).
+**Done 2026-12-01:** pen tilt → size and "Turn with the pen" (barrel rotation, else azimuth) for stamp brushes
+(`penInput` tilt / angle, strokes keep `stampOrient`); brush overrides and tool options saved (BUG-222).
+**Next:** paint mixing / smudge (needs a raster layer type), per-action undo for tools (BUG-223); Copy spray: symmetry while spraying, shared photos in saved files (BUG-239).
 **Blocking bugs:** none open.
 
 ### F9. Manga kit _(owner request 2026-11-17, phase 2)_
 
 **Done 2026-11-17 (first version):** 12 panel layouts, split, frames + clipped Art layer (`createComicSlice`), 6 manga
 balloons (text shapes), screentones (dots, lines, cross-hatch, noise), focus / speed lines, bursts (left rail Comic).
-**Next:** slanted and polygon panel cuts, balloon tails you can drag, vertical text, gradient tones, BUG-236.
+**Done 2026-12-01 (v2):** slanted cuts (Cut angle + split: polygon frames + twins, `store/comicSlant.ts`,
+`splitPolygon`), draggable tails on the speech / box balloons (`lib/comic/balloonTail.ts`, a handle at the tip,
+`store/comicBalloonTail.ts`), vertical text (Manga text > Vertical: columns right to left, vertical punctuation,
+typed horizontally, `lib/text/verticalText.ts`), gradient tones (Screentones > Gradient + direction,
+`gradientToneTile`). **Next:** BUG-236; vertical text with Latin runs turned sideways.
 
 ### F10. Document tools _(owner request 2026-11-17, phase 3; next session)_
 
@@ -129,14 +145,17 @@ balloons (text shapes), screentones (dots, lines, cross-hatch, noise), focus / s
 frames around the page (`PageFrame`), thin page edge, neutral grey pasteboard, guides on by default, tighter fit
 (16 px gap) + Fit width. **(3):** one entry per page format (A4 orientation bug), manga / comic (with bleed + safe
 area), webtoon, digital art and paper sizes; portrait pages open 1.3 × taller than the board. Next: BUG-242.
-**Next:** linked (threaded) text frames, baseline grid, spreads on the board, BUG-234 / BUG-235 / BUG-237. Adds store
+**Next:** linked (threaded) text frames, baseline grid, spreads on the board, BUG-235 / BUG-237. Adds store
 state; plan first.
 
 ### F11. Layer system _(owner request 2026-11-17, phase 4)_
 
 **Done 2026-11-17 (first version):** real page layers + folders holding objects, whole-layer opacity / blend, clip to
 layer below, reference layer (bucket), merge down / flatten, drag cache (`createPageLayersSlice`, `lib/canvas/layerCompositor`).
-**Next:** SVG clipping (BUG-231), per-layer thumbnails, layer masks, lock transparency, object rows filtered by layer.
+**Done 2026-12-01 (v2):** per-layer thumbnails (`LayerThumb`), layer masks (Layer settings > Paint mask: strokes
+drawn then hide the layer, red tint while painting, Delete mask; `layerMask`), lock transparency (`alphaLock`: new
+strokes `source-atop`), both drawn through an isolated layer buffer (`lib/canvas/layerIsolate.ts`).
+**Next:** SVG clipping and masks in SVG export (BUG-231), object rows filtered by layer.
 
 ### F10. Character Studio _(owner request 2026-11-18)_
 
@@ -163,3 +182,52 @@ names on toolbar buttons (BUG-043), remove `console.log` (BUG-037).
 
 Snap/grid comes before shapes and templates because it is small once M2 lands and makes both easier to verify.
 Animation is last of the named features because it depends on persistence, history and geometry all being right.
+
+## Next (2026-12-01): owner order, no backend
+
+Owner (2026-12-01): work the "what next" plan **without the backend** (and without the AI features that need its
+proxy), one task at a time by priority; **all functionality first, then unit + E2E tests for everything**. Owner
+answers the same day: dependencies `@fontsource/*`, `vite-plugin-pwa`, `@modelcontextprotocol/sdk` (desktop) allowed;
+persistent-storage and microphone prompts allowed; Q17 = **zip container** (in-house, `CompressionStream`); one commit
+per feature on `feat/next-plan`, no push. Status: ✅ done (with unit + E2E tests since task 18) · ⏳ in progress · ⬜ not started.
+
+| #   | Task                                                                                  | Status |
+| --- | ------------------------------------------------------------------------------------- | ------ |
+| 1   | Storage safety: BUG-174 (ask to keep storage), BUG-187 (startup race)                  | ✅     |
+| 2   | Video size presets (1080p, 4K, square, vertical 9:16) (F4.4)                           | ✅     |
+| 3   | Self-hosted fonts + PWA (offline, install, open `.fateboard`, update toast) (PLATFORMS P1) | ✅  |
+| 4   | Local error log (no remote service: kept in the browser, downloadable from Settings)   | ✅     |
+| 5   | Library + automatic clipboard (LIBRARY.md L2–L4)                                       | ✅     |
+| 6   | PDF export (multi-page, bleed + crop marks) (F6)                                       | ✅     |
+| 7   | File format v1: `.fateboard` zip container + version upgrades (Q17, P10)               | ✅     |
+| 8   | Manga kit v2: vertical text, draggable balloon tails, slanted panel cuts, gradient tones (F9) | ✅ |
+| 9   | Audio track: upload + microphone, waveform, volume / mute, mixed into MP4 (F4 8a)       | ✅     |
+| 10  | Saved brush presets + pen tilt / barrel rotation (F7, BUG-222)                         | ✅     |
+| 11  | Layers v2: per-layer thumbnails, layer masks, lock transparency (F11)                  | ✅     |
+| 12  | Scenes (pages in order with cut / fade / slide) + camera track (F4 8b)                 | ✅     |
+| 13  | Desktop D0, D2, D3: `src/platform/` port, native Open / Save / Recent, file association, menus (DESKTOP.md) | ✅ |
+| 14  | Diagram spec (`lib/diagramSpec`) + local MCP server in the desktop app (PLATFORMS 10.2, 10.3) | ✅ |
+| 15  | WebKit + iPad projects in Playwright, tablet layout (PLATFORMS P0.1, P0.6)              | ✅     |
+| 16  | Performance leftovers P5, P7, P8 (PERFORMANCE_AUDIT.md)                                | ✅     |
+| 17  | i18n: strings out of components, Japanese first (**partial**, owner 2026-12-03: Japanese covers the left rail, the dock tab names and close buttons, most of Settings and the "open in another tab" dialog; the rest of the editor is English; guard `i18nCoverage.test.ts`) | ⏳     |
+| 18  | **Tests for 1–17** (unit + E2E), then the full suite green                             | ✅     |
+
+Not in this batch: backend (BACKEND.md), in-app AI (needs the AI proxy), signed desktop releases (needs certificates),
+browser extension, mobile apps, analytics (remote service), smudge / paint mixing (needs a raster layer type).
+
+## Feature gaps vs professional tools (owner, 2026-12-03: "pick one by one and fix, do it all")
+
+| #   | Gap | Status |
+| --- | --- | ------ |
+| 1   | Paste outside pictures, drop files on the board | ✅ |
+| 2   | Save a page as a template (My templates) | ✅ |
+| 3   | Saved macros | ✅ |
+| 4   | Arrange diagram, connector labels | ✅ |
+| 5   | Image crop | ✅ |
+| 6   | Copy / paste style, select similar, export the selection, WebP | ✅ |
+| 7   | Core editing: multi-node selection, ruler guides, equal-spacing snap, edit inside a group | ✅ |
+| 8   | Text: font upload, text on a path, find and replace, text styles (Styles tab) | ✅ |
+| 9   | Several fills / strokes, inner shadow, conic gradient, stroke gradient | ✅ |
+| 10  | Shared styles, components with overrides, auto layout | ✅ |
+| 11  | Vector PDF, PDF / PSD import (pdfjs-dist + ag-psd, owner yes 2026-12-03) | ✅ |
+| 12  | Sharing, live collaboration, SSO, roles, audit log (needs the backend: BACKEND.md; owner 2026-12-03: later) | ⬜ |

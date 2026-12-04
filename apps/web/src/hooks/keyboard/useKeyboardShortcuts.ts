@@ -60,6 +60,8 @@ export function useKeyboardShortcuts() {
             // not available right now (e.g. ⌘B with no text selected): leave the key to the browser
             if (command && typeof command.enabled === 'function' && !command.enabled()) return;
 
+            if (command?.browserEvent) return; // Ctrl+V: the `paste` event runs it (useBoardFiles)
+
             if (command) {
                 if (typing) {
                     const onCanvasText = target.getAttribute?.('data-fabric') === 'textarea';

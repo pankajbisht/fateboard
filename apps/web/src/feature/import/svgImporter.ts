@@ -11,28 +11,30 @@ const reportUnreadable = (file: File) => {
     });
 };
 
-export async function importSVG(canvas: fabric.Canvas, file: File) {
+/** `at`: the drawing's centre (a drop); else the middle of the view. */
+export async function importSVG(canvas: fabric.Canvas, file: File, at?: { x: number; y: number }) {
     if (!canvas || !file) return;
 
     try {
         const svgText = await file.text();
-        const result: any = await fabric.loadSVGFromString(svgText);
+        // the shape of the result changed between Fabric versions: array, object, or { objects }
+        const result: unknown = await fabric.loadSVGFromString(svgText);
 
         let objects: fabric.Object[] = [];
 
         // ✅ Case 1: Array
         if (Array.isArray(result)) {
-            objects = result;
+            objects = result as fabric.Object[];
         }
 
         // ✅ Case 2: Single Fabric object
-        else if (result?.type) {
-            objects = [result];
+        else if ((result as fabric.Object | null)?.type) {
+            objects = [result as fabric.Object];
         }
 
         // ✅ Case 3: { objects, options }
-        else if (result?.objects) {
-            objects = result.objects;
+        else if ((result as { objects?: fabric.Object[] } | null)?.objects) {
+            objects = (result as { objects: fabric.Object[] }).objects;
         }
 
         // Fabric leaves a hole for every element it cannot build
@@ -47,7 +49,7 @@ export async function importSVG(canvas: fabric.Canvas, file: File) {
         const svgObject = objects.length === 1 ? objects[0] : new fabric.Group(objects);
 
         // the middle of what is shown (page centre on a design page, view centre on a whiteboard)
-        const center = canvas.getVpCenter();
+        const center = at ?? canvas.getVpCenter();
 
         svgObject.set({
             left: center.x,

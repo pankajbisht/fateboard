@@ -80,3 +80,58 @@ export function splitRect(
         { left: r2(r.left + w1 + gutter), top: r.top, width: r2(free - w1), height: r.height },
     ];
 }
+
+type P = { x: number; y: number };
+
+/** Keep the part of a convex polygon where `side(p)` ≥ 0 (Sutherland–Hodgman, one edge). */
+function keep(poly: P[], side: (p: P) => number): P[] {
+    const out: P[] = [];
+    for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        const da = side(a);
+        const db = side(b);
+        if (da >= 0) out.push(a);
+        if (da >= 0 !== db >= 0) {
+            const t = da / (da - db);
+            out.push({ x: r2(a.x + (b.x - a.x) * t), y: r2(a.y + (b.y - a.y) * t) });
+        }
+    }
+    return out;
+}
+
+/**
+ * A slanted cut (manga kit v2, 2026-12-01): split a panel outline (page points, convex) through its middle with a
+ * gutter. `horizontal` = top / bottom, `vertical` = left / right; `slant` tilts the cut, −1 … 1 (the cut's end moves
+ * by slant × half the panel across it). Null when a piece would vanish.
+ */
+export function splitPolygon(
+    poly: P[],
+    dir: 'horizontal' | 'vertical',
+    gutter: number,
+    slant: number,
+): [P[], P[]] | null {
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    const c = {
+        x: (Math.min(...xs) + Math.max(...xs)) / 2,
+        y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    };
+    const w = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    const s = Math.max(-1, Math.min(1, slant));
+    // the cut's direction, then its normal (pointing to the second piece)
+    const dirX = dir === 'horizontal' ? w : (s * w) / 2;
+    const dirY = dir === 'horizontal' ? (s * h) / 2 : h;
+    const len = Math.hypot(dirX, dirY) || 1;
+    let nx = -dirY / len;
+    let ny = dirX / len;
+    if ((dir === 'horizontal' ? ny : nx) < 0) {
+        nx = -nx;
+        ny = -ny;
+    }
+    const at = (p: P) => (p.x - c.x) * nx + (p.y - c.y) * ny;
+    const first = keep(poly, (p) => -at(p) - gutter / 2);
+    const second = keep(poly, (p) => at(p) - gutter / 2);
+    return first.length >= 3 && second.length >= 3 ? [first, second] : null;
+}

@@ -3,9 +3,25 @@ export const EXPORT_SIZES = [
     { id: 'canvas', label: 'Canvas size', w: 0, h: 0 },
     { id: '720', label: '1280 × 720 (HD)', w: 1280, h: 720 },
     { id: '1080', label: '1920 × 1080 (Full HD)', w: 1920, h: 1080 },
+    { id: '1440', label: '2560 × 1440 (QHD)', w: 2560, h: 1440 },
     { id: '2160', label: '3840 × 2160 (4K)', w: 3840, h: 2160 },
-    { id: 'vertical', label: '1080 × 1920 (Reels / Shorts)', w: 1080, h: 1920 },
+    { id: 'vertical', label: '1080 × 1920 (Reels / Shorts / TikTok)', w: 1080, h: 1920 },
+    { id: 'portrait', label: '1080 × 1350 (Portrait 4:5)', w: 1080, h: 1350 },
     { id: 'square', label: '1080 × 1080 (Square)', w: 1080, h: 1080 },
+];
+
+/** One page, or every page as scenes joined by a transition (ROADMAP F4 8b). */
+export const SCENE_OPTIONS = [
+    { value: 'page' as const, label: 'This page' },
+    { value: 'cut' as const, label: 'All pages (cut)' },
+    { value: 'fade' as const, label: 'All pages (fade)' },
+    { value: 'slide' as const, label: 'All pages (slide)' },
+];
+
+/** How the board fits a size of other proportions. */
+export const EXPORT_FITS = [
+    { value: 'contain' as const, label: 'Fit (whole board, bars)' },
+    { value: 'cover' as const, label: 'Fill (crop the edges)' },
 ];
 
 export const EXPORT_QUALITY = [

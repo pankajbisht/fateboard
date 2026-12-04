@@ -13,7 +13,7 @@ import {
 type NumberKey = keyof typeof STAMP_RANGES;
 export type SettingControl =
     | { kind: 'slider'; key: NumberKey; label: string; pct?: boolean; unit?: string; step?: number }
-    | { kind: 'switch'; key: 'followStroke' | 'spray'; label: string }
+    | { kind: 'switch'; key: 'followStroke' | 'spray' | 'penAngle'; label: string }
     | {
           kind: 'select';
           key: 'tip' | 'colorMode' | 'blend';
@@ -39,6 +39,7 @@ export const SETTING_GROUPS: { title: string; controls: SettingControl[] }[] = [
             { kind: 'slider', key: 'angle', label: 'Angle', unit: '°' },
             { kind: 'slider', key: 'angleJitter', label: 'Angle jitter', pct: true },
             { kind: 'switch', key: 'followStroke', label: 'Follow stroke direction' },
+            { kind: 'switch', key: 'penAngle', label: 'Turn with the pen (tilt / barrel)' },
             { kind: 'slider', key: 'wetEdges', label: 'Wet edges', pct: true },
         ],
     },
@@ -58,6 +59,7 @@ export const SETTING_GROUPS: { title: string; controls: SettingControl[] }[] = [
             { kind: 'slider', key: 'opacityJitter', label: 'Opacity jitter', pct: true },
             { kind: 'slider', key: 'pressureSize', label: 'Pressure → size', pct: true },
             { kind: 'slider', key: 'pressureOpacity', label: 'Pressure → opacity', pct: true },
+            { kind: 'slider', key: 'tiltSize', label: 'Pen tilt → size', pct: true },
             { kind: 'slider', key: 'velocitySize', label: 'Speed → thinner', pct: true },
             { kind: 'slider', key: 'taperStart', label: 'Taper start', step: 0.5 },
             { kind: 'slider', key: 'taperEnd', label: 'Taper end', step: 0.5 },

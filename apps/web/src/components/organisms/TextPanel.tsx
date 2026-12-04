@@ -1,11 +1,9 @@
 import { useStore } from '@store';
-import { fontOptionsWith, injectFontStyles, matchFontValue } from '@/lib/utils/shapeFonts';
 import { useActiveText, type ActiveTextSnapshot } from '@hooks/useActiveText';
 import type { TextCase } from '@/store/slices/createTextSlice';
 import { Icon, type IconName } from '../atoms/Icon';
 import { IconButton } from '../atoms/IconButton';
 import { NumberField } from '../atoms/NumberField';
-import { Select } from '../atoms/Select';
 import { Button } from '../atoms/Button';
 import { Field } from '../molecules/Field';
 import { PanelSection } from '../molecules/PanelSection';
@@ -14,6 +12,12 @@ import LabeledToggle from '../molecules/LabeledToggle';
 import { SegmentedControl } from '../molecules/SegmentedControl';
 import { PaintTargetSwatch } from '../molecules/PaintTargetSwatch';
 import { EmptyState } from '../molecules/EmptyState';
+import { TextShadowControls, type Apply } from './text/TextShadowControls';
+import { TextFormatRow } from './text/TextFormatRow';
+import { TableSection } from './text/TableSection';
+import { FindTextSection } from './text/FindTextSection';
+import { FontFamilySelect } from './text/FontFamilySelect';
+import { TextPathSection } from './text/TextPathSection';
 
 const PRESETS = [
     {
@@ -100,14 +104,9 @@ function TextStyle({
                           : undefined
                 }
             >
-                <Select<string>
-                    aria-label="Font family"
-                    value={matchFontValue(t.fontFamily)}
-                    onChange={(fontFamily) => {
-                        injectFontStyles();
-                        apply({ fontFamily });
-                    }}
-                    options={fontOptionsWith(matchFontValue(t.fontFamily))}
+                <FontFamilySelect
+                    value={t.fontFamily}
+                    onChange={(fontFamily) => apply({ fontFamily })}
                 />
                 <Field label="Size" inline>
                     <FontSize value={t.fontSize} onChange={(fontSize) => apply({ fontSize })} />
@@ -160,6 +159,7 @@ function TextStyle({
                         ))}
                     </div>
                 </Field>
+                <TextFormatRow t={t} refresh={refresh} />
                 <SegmentedControl<string>
                     aria-label="Text alignment"
                     value={t.textAlign}
@@ -258,7 +258,7 @@ function TextStyle({
                     checked={!!t.shadow}
                     onChange={(on) => apply({ shadow: on ? DEFAULT_SHADOW : null })}
                 />
-                {t.shadow && <ShadowControls shadow={t.shadow} apply={apply} />}
+                {t.shadow && <TextShadowControls shadow={t.shadow} apply={apply} />}
 
                 <SliderField
                     label="Opacity"
@@ -276,64 +276,6 @@ function TextStyle({
     );
 }
 
-function ShadowControls({
-    shadow,
-    apply,
-}: {
-    shadow: NonNullable<ActiveTextSnapshot['shadow']>;
-    apply: Apply;
-}) {
-    const set = (patch: Partial<typeof shadow>, history = true) =>
-        apply({ shadow: { ...shadow, ...patch } }, history);
-    return (
-        <>
-            <Field label="Shadow color" inline>
-                <PaintTargetSwatch
-                    id="text-shadow"
-                    label="Shadow color"
-                    value={shadow.color}
-                    onChange={(color) => set({ color })}
-                />
-            </Field>
-            <SliderField
-                label="Blur"
-                min={0}
-                max={50}
-                step={1}
-                value={shadow.blur}
-                defaultValue={8}
-                unit="px"
-                onChange={(blur) => set({ blur }, false)}
-                onCommit={(blur) => set({ blur })}
-            />
-            <SliderField
-                label="Offset X"
-                min={-50}
-                max={50}
-                step={1}
-                value={shadow.offsetX}
-                defaultValue={3}
-                unit="px"
-                onChange={(offsetX) => set({ offsetX }, false)}
-                onCommit={(offsetX) => set({ offsetX })}
-            />
-            <SliderField
-                label="Offset Y"
-                min={-50}
-                max={50}
-                step={1}
-                value={shadow.offsetY}
-                defaultValue={3}
-                unit="px"
-                onChange={(offsetY) => set({ offsetY }, false)}
-                onCommit={(offsetY) => set({ offsetY })}
-            />
-        </>
-    );
-}
-
-type Apply = (props: Record<string, unknown>, history?: boolean) => void;
-
 /**
  * Left-sidebar Text panel: add text from presets, then style the selected text box
  * (or the highlighted characters while typing). Reads the selection live from the canvas and
@@ -343,6 +285,7 @@ export function TextPanel() {
     const [t, refresh] = useActiveText();
     const addText = useStore((s) => s.addText);
     const updateText = useStore((s) => s.updateText);
+    const addTable = useStore((s) => s.addTable);
 
     const apply: Apply = (props, history = true) => {
         updateText(props, { history });
@@ -365,8 +308,15 @@ export function TextPanel() {
                             {p.label}
                         </button>
                     ))}
+                    <Button variant="secondary" size="sm" icon="table" onClick={() => addTable()}>
+                        Add a table
+                    </Button>
                 </div>
             </PanelSection>
+
+            <TableSection />
+            <TextPathSection />
+            <FindTextSection />
 
             {t ? (
                 <TextStyle t={t} apply={apply} refresh={refresh} />

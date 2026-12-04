@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SidebarPanel, SidebarRail } from '../../sidebar';
-import type {
-    EditorSidebarProps,
-    EditorTool,
-    SidebarItem,
-    SidebarPanelItem,
-} from '../editorsidebar.type';
+import type { EditorSidebarProps, SidebarItem, SidebarPanelItem } from '../editorsidebar.type';
 
 /**
  * The canvas tool a panel works with: its own (`activateTool`, e.g. Brush = draw) or Select, so objects a panel
- * inserts (shapes, notes, characters) can be moved. Text is a one-shot action that leaves Select on.
+ * inserts (shapes, notes, characters) can be moved. The Text tool hands over to Select once a text is placed: the
+ * panel stays open to style it.
  */
-const panelTool = (panel: SidebarPanelItem): EditorTool =>
-    panel.activateTool && panel.activateTool !== 'text' ? panel.activateTool : 'select';
+const panelUsesTool = (panel: SidebarPanelItem, tool: string): boolean =>
+    tool === (panel.activateTool ?? 'select') ||
+    (panel.activateTool === 'text' && tool === 'select');
 
 export function EditorSidebar({
     items,
@@ -78,8 +75,7 @@ export function EditorSidebar({
                 return;
             }
 
-            // Run the tool action every time the configured panel is clicked.
-            // For Text, this creates a text object without requiring a canvas click.
+            // Turn on the panel's tool every time its button is clicked (Text: ready for the next text).
             if (item.activateTool) {
                 onToolChange?.(item.activateTool);
             } else if (activeTool !== undefined && activeTool !== 'select') {
@@ -102,7 +98,7 @@ export function EditorSidebar({
     useEffect(() => {
         if (lastTool.current === activeTool) return;
         lastTool.current = activeTool;
-        if (activeTool !== undefined && activePanel && activeTool !== panelTool(activePanel)) {
+        if (activeTool !== undefined && activePanel && !panelUsesTool(activePanel, activeTool)) {
             setExpanded(false);
         }
     }, [activeTool, activePanel]);

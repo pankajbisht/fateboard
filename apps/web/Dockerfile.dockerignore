@@ -1,0 +1,29 @@
+# Ignore rules for apps/web/Dockerfile (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile).
+# The build context is the REPO ROOT (the pnpm workspace), so this is an allowlist: only the workspace manifests,
+# the web app and the shared packages go in. Patterns are relative to the repo root.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/web
+!packages
+
+# never inside the allowed folders: installs, build and test output, local tooling
+**/node_modules
+**/dist
+**/dist-e2e
+**/coverage
+**/playwright-report
+**/test-results
+**/blob-report
+**/.vitest
+**/.turbo
+**/.claude
+**/.zed
+**/.vscode
+**/.idea
+**/*.log
+# never bake local config / secrets into an image: pass VITE_* as --build-arg
+**/.env
+**/.env.*
+!**/.env.example

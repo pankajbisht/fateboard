@@ -20,7 +20,7 @@ const read = (editor: Editor): Promise<Item[]> =>
     });
 
 async function clickObject(editor: Editor, i: number, button: 'left' | 'right' = 'left') {
-    const box = (await editor.canvas.boundingBox())!;
+    const box = (await editor.canvasBox())!;
     const b = await editor.page.evaluate((n) => window.__fateboard!.bounds(n), i);
     const k = box.width / b.canvasWidth;
     await editor.page.mouse.click(
@@ -33,7 +33,7 @@ async function clickObject(editor: Editor, i: number, button: 'left' | 'right' =
 }
 
 async function dragObject(editor: Editor, i: number, dx: number) {
-    const box = (await editor.canvas.boundingBox())!;
+    const box = (await editor.canvasBox())!;
     const b = await editor.page.evaluate((n) => window.__fateboard!.bounds(n), i);
     const k = box.width / b.canvasWidth;
     const x = box.x + (b.left + b.width / 2) * k;

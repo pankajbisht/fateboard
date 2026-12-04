@@ -440,10 +440,10 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
 /* ───────────── panel ───────────── */
 
 export default function LayersPanel() {
-    const canvas = useStore((s: any) => s.canvas);
-    const layers = useStore((s: any) => s.layers) as Layer[];
-    const selectedIds = useStore((s: any) => s.selectedLayerIds) as (string | number)[];
-    const store = useStore.getState() as any; // actions are stable
+    const canvas = useStore((s) => s.canvas);
+    const layers = useStore((s) => s.layers) as Layer[];
+    const selectedIds = useStore((s) => s.selectedLayerIds);
+    const store = useStore.getState(); // actions are stable
 
     const [query, setQuery] = useState('');
     const [collapsed, setCollapsed] = useState<Set<string | number>>(new Set());
@@ -460,7 +460,7 @@ export default function LayersPanel() {
     // (Safe to also call store.bindLayerEvents() once in your canvas setup instead.)
     useEffect(() => {
         if (!canvas) return;
-        return (useStore.getState() as any).bindLayerEvents(canvas);
+        return useStore.getState().bindLayerEvents(canvas);
     }, [canvas]);
 
     const selectedSet = useMemo(() => new Set(selectedIds.map(String)), [selectedIds]);

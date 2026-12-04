@@ -13,6 +13,7 @@ import type { Page } from '@/store/slices/createPagesSlice';
 import { PaintTargetSwatch } from '../../molecules/PaintTargetSwatch';
 import { PageCard } from './PageCard';
 import { PageSetupSection } from './PageSetupSection';
+import { RulerGuidesSection } from './RulerGuidesSection';
 import { usePageBadges } from './pageBadges';
 
 const isTypingTarget = (el: EventTarget | null) => {
@@ -277,6 +278,7 @@ export default function PagePanel() {
                     </div>
                 </PanelSection>
                 <PageSetupSection />
+                <RulerGuidesSection />
             </div>
         </div>
     );

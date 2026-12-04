@@ -6,8 +6,6 @@ import { NumberField } from '../atoms/NumberField';
 import { SegmentedControl } from '../molecules/SegmentedControl';
 import type { NodeSelectionInfo, NodeType } from '@/store/slices/createNodeEditorSlice';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 const FIELD_CLASS =
     'w-[84px] rounded-full! border-transparent! bg-surface-strong! [&_button]:rounded-full!';
 
@@ -17,17 +15,18 @@ const FIELD_CLASS =
  * node X / Y | Cancel, Done. Every control acts on the selected node.
  */
 export function NodeToolbar() {
-    const nodeMode = useStore((s: any) => s.nodeMode as boolean);
-    const node = useStore((s: any) => s.selectedNode as NodeSelectionInfo | null);
-    const addNodeToPath = useStore((s: any) => s.addNodeToPath);
-    const deleteSelectedNode = useStore((s: any) => s.deleteSelectedNode);
-    const setSelectedNodeType = useStore((s: any) => s.setSelectedNodeType);
-    const setSelectedSegments = useStore((s: any) => s.setSelectedSegments);
-    const setPathClosed = useStore((s: any) => s.setPathClosed);
-    const breakPathAtSelectedNode = useStore((s: any) => s.breakPathAtSelectedNode);
-    const moveSelectedNode = useStore((s: any) => s.moveSelectedNode);
-    const exitNodeMode = useStore((s: any) => s.exitNodeMode);
-    const cancelNodeMode = useStore((s: any) => s.cancelNodeMode);
+    const nodeMode = useStore((s) => s.nodeMode as boolean);
+    const node = useStore((s) => s.selectedNode as NodeSelectionInfo | null);
+    const addNodeToPath = useStore((s) => s.addNodeToPath);
+    const deleteSelectedNode = useStore((s) => s.deleteSelectedNode);
+    const setSelectedNodeType = useStore((s) => s.setSelectedNodeType);
+    const setSelectedSegments = useStore((s) => s.setSelectedSegments);
+    const setPathClosed = useStore((s) => s.setPathClosed);
+    const breakPathAtSelectedNode = useStore((s) => s.breakPathAtSelectedNode);
+    const joinSelectedNodes = useStore((s) => s.joinSelectedNodes);
+    const moveSelectedNode = useStore((s) => s.moveSelectedNode);
+    const exitNodeMode = useStore((s) => s.exitNodeMode);
+    const cancelNodeMode = useStore((s) => s.cancelNodeMode);
 
     if (!nodeMode) return null;
     const none = !node;
@@ -113,13 +112,21 @@ export function NodeToolbar() {
                 disabled={none || !node.canBreak}
                 onClick={() => breakPathAtSelectedNode()}
             />
+            {node?.canJoin && (
+                <IconButton
+                    icon={<Icon name="link" />}
+                    aria-label="Join ends"
+                    title="Join the two selected ends into one path"
+                    onClick={() => joinSelectedNodes()}
+                />
+            )}
 
             <span className={FLOAT_SEP_CLASS} />
 
             <NumberField
                 label="X"
                 aria-label="Node X"
-                title="Node X (px)"
+                title="Node X (px); selected nodes move together"
                 value={node?.x ?? 0}
                 disabled={none}
                 stepper={false}

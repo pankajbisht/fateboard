@@ -2,9 +2,9 @@
 
 ## End-to-end tests (Playwright) — implemented 2026-11-07
 
-`npm run e2e` (report: `npm run e2e:report`). Config: `playwright.config.ts`; specs: `e2e/`.
+`pnpm run e2e` (report: `pnpm run e2e:report`). Config: `playwright.config.ts`; specs: `e2e/`.
 
-- **What runs:** a production-like bundle (`npm run build:e2e` = `vite build --mode e2e --outDir dist-e2e`) served by
+- **What runs:** a production-like bundle (`pnpm run build:e2e` = `vite build --mode e2e --outDir dist-e2e`) served by
   `vite preview` on port 4173. The only difference from production is the read-only `window.__fateboard` hook
   (`src/test/e2eHook.ts`, loaded from `templates/RootLayout.tsx` (editor routes; BUG-209 keeps site pages store-free) only when `import.meta.env.MODE === 'e2e'`; the production bundle has no
   reference to it, verified). Owner decision Q9.
@@ -14,7 +14,9 @@
   a console error or uncaught exception**. Helpers: `openPanel`, `openDockTab`, `addShape`, `clickEmptyCanvas`,
   `objects`, `selection`, `state`, `footer`, `footerView`, `textFloat`.
 - **Projects:** `desktop-chromium` (1440×900, all specs), `laptop-chromium` (1024×700, `layout.spec.ts`) and
-  `desktop-firefox` (1440×900, all specs; **CI only**, locally `E2E_FIREFOX=1` after `npx playwright install firefox`).
+  `desktop-firefox` (1440×900, all specs; **CI only**, locally `E2E_FIREFOX=1` after `pnpm exec playwright install firefox`).
+  `desktop-webkit` (Safari engine, the core specs in `WEBKIT_CORE`) and `ipad-webkit` (iPad Pro 11 landscape, touch +
+  layout specs): **CI**, locally `E2E_WEBKIT=1` after `pnpm exec playwright install webkit` (2026-12-01).
   Firefox could not start inside the agent's sandbox, so its first results come from CI: **UNKNOWN - verify on the first CI run**.
 - **Known bugs** are `test.fail` in `e2e/known-bugs.spec.ts` (undo, ⌘B, Delete key): they pass while the bug exists and
   turn red when it is fixed; remove the marker with the fix.
@@ -31,7 +33,8 @@
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `smoke.spec.ts`            | editor shell; routes `/`, `/setting`, `/help`, 404                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `shapes.spec.ts`           | add shape, type W + click canvas (commit before deselect), counter ± / Shift, footer fill / stroke toggles, disabled with nothing selected, Backspace deletes; new shapes and text on a 1920 × 1080 page are 1.8 × the base size (BUG-169)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `text.spec.ts`             | one text float (font, size, style, align) for text boxes and sticky notes; no header text tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `text.spec.ts`             | one text float (font, size, style, align) for text boxes and sticky notes; no header text tools; Text tool: click types there, drag = width, empty goes away, click on a text edits it, undo                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `text-lists-tables.spec.ts` | list keys while typing (text box, sticky note), checklist clicks; tables: cells with Tab, insert / delete, undo, reload, resize, Text tool in a cell |
 | `color.spec.ts`            | palette strip swatch + ring, All colors grid, custom picker hex + Recent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `many-objects.spec.ts`     | busy boards: Layers list mounts only part of a long list and stays usable; hover outline on the top canvas in the right place (retina), nothing left behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `canvas-keys.spec.ts`      | ⌘A selects all; arrows nudge, one undo per run; hold Space drags the view, keeps the selection and moves nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -39,6 +42,10 @@
 | `pages.spec.ts`            | add / switch pages, objects per page, Clear page with confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `zoom.spec.ts`             | footer zoom − / + / 100% / Fit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `paint-tools.spec.ts`      | 2026-11-16: Layer blur (slider → `layerBlur`, SVG `feGaussianBlur`, Shadow blur named apart); Geometry (D) › Drafter snapped line, Dimension group, Escape; Paint bucket (G) fills an area enclosed by four lines under them (one undo step) and recolours a closed shape; Lasso (L) selects what it touches and returns to Select; Spray (Shift + B) builds up while held still (`StampStroke`, `spray-paint`); a library brush (Fire) paints a stamp stroke; radial symmetry makes 6 strokes; Reflect selection; colour Wheel turns the hue; deep zoom 3200 %: windowed buffer at screen density, a click still selects the shape, back to a full buffer at 100 %                                                                                  |
+| `pdf-export.spec.ts`       | one PDF page per board page; 2026-12-03 vector: letters are outlines and searchable, the board is unchanged afterwards |
+| `import-files.spec.ts`     | 2026-12-03: a PDF (also with a font it does not carry) opens as pages; a PSD opens as layers with folder, blend, opacity, clipping, mask, hidden; damaged files say so |
+| `components.spec.ts`       | 2026-12-03: an updated component reaches a copy on another page, which keeps its own color; reset, insert, reload; auto layout gap, background, column |
+| `paint-stack.spec.ts`      | 2026-12-03: conic fill, gradient stroke, extra fills / strokes (add, hide, delete, undo), inner shadow, all of it in the SVG |
 | `file.spec.ts`             | Save downloads the whole project (all pages); Open restores it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `export.spec.ts`           | Export tab downloads a real PNG (signature checked)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `settings.spec.ts`         | theme / icon size apply and persist; only working preferences; Large icons size swatches; a new visitor on a dark device gets Light, Fate Blue, Small, px; Reset asks, can be cancelled, restores every default and keeps it after a reload; Settings > Canvas size resizes the open page when the editor loads (one undo step, not again on reload) and New board starts at it; Orientation portrait gives a portrait first board; no Canvas Size panel in the left rail; Custom size typed in mm resizes the open page as typed (794 × 1123 px)                                                                                                                                                                                         |
@@ -53,6 +60,7 @@
 | `whiteboard.spec.ts`       | whiteboard starts with its dot grid on, one grid renderer (BUG-107); the wheel moves the board, Ctrl + wheel zooms, a shape added while zoomed out keeps its on-screen size (BUG-169, BUG-171)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `keyboard.spec.ts`         | Delete key deletes like Backspace (BUG-103); ⌘B / ⌘I / ⌘U style text (BUG-096)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `geometry.spec.ts`         | two pages with different sizes (page 2 resized from Settings > Canvas size) keep them across switches and reload; backstore = page, identity viewport; a click selects the shape under the cursor (BUG-007, BUG-109)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `pasteboard.spec.ts`       | a shape half or fully outside the page is drawn in full colour, selected and dragged without a trail; the board scrolls past the page and Fit to screen brings it back; an export has only the page (BUG-234) |
 | `templates.spec.ts`        | applying a template shows an Undo toast; Undo brings the previous content back (BUG-009)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `animation.spec.ts`        | a keyframe survives reload; each page has its own timeline (BUG-010, Q12); presets swap, preview only the new one, the track shows the object's name (BUG-176, BUG-177); Space pauses after a click on Play (BUG-178)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `timeline-dock.spec.ts`    | the timeline is a dock under the board, between the rails, not a right-dock tab; resized from its top edge and still open and sized after a reload; ⌘⌥T / Ctrl+Alt+T toggles it; onion skin and motion path change the board but never an export (2026-11-17)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -91,9 +99,9 @@ a merge step that checks the whole result once.
 | Level            | Unit (Vitest)                                                                                          | E2E (Playwright)                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | One machine      | files in parallel (`forks` pool, one worker per core); tests inside a file run in order                | `fullyParallel`: every test on its own worker (local: half the cores; CI: 2)                     |
-| CI shards        | `Quality / Unit tests (shard n/3)`: `npm run test:shard -- --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
-| Merge            | `Quality / Unit tests (coverage)`: `npm run test:merge` fails on any shard's failed test and checks the coverage ratchet over all shards (a shard skips it: `vitest.config.ts`) | `Test / E2E report`: `playwright merge-reports` into one HTML report (artifact `playwright-report`) |
-| Local shortcuts  | `npm run test:changed` (only tests touched by uncommitted changes); `npx vitest run <path>`            | `npx playwright test <spec>`; `--workers=2` on a loaded machine                                  |
+| CI shards        | `Quality / Unit tests (shard n/3)`: `pnpm run test:shard --shard=n/3` (coverage + blob report)       | `Test / E2E (<browser>, shard n/3)`: blob report per shard                                       |
+| Merge            | `Quality / Unit tests (coverage)`: `pnpm run test:merge` fails on any shard's failed test and checks the coverage ratchet over all shards (a shard skips it: `vitest.config.ts`) | `Test / E2E report`: `playwright merge-reports` into one HTML report (artifact `playwright-report`) |
+| Local shortcuts  | `pnpm run test:changed` (only tests touched by uncommitted changes); `pnpm exec vitest run <path>`            | `pnpm exec playwright test <spec>`; `--workers=2` on a loaded machine                                  |
 
 To rebalance, change `shard` and `shard-total` together in `_web-quality.yml` / `_web-e2e.yml`. The E2E bundle is
 built in each shard: `build:e2e` takes about a second, less than an artifact round trip.
@@ -118,7 +126,7 @@ and got the job cancelled. Rules for a sweep:
   `src/character/__tests__/sweep.ts`), a different set for each, so every style, pose and angle is still drawn.
   `render.sweep.<body>.test.ts` keep the full pose × 15° geometry sweep on three bodies.
 - A deterministic solver (pair poses) is solved once per input for the whole file (a `Map`), not once per test.
-- Find the slow files with `npx vitest run --reporter=json --outputFile=<file>` and sort `testResults` by
+- Find the slow files with `pnpm exec vitest run --reporter=json --outputFile=<file>` and sort `testResults` by
   `endTime - startTime`.
 
 ## Guardrails
@@ -127,6 +135,11 @@ and got the job cancelled. Rules for a sweep:
 `@ts-nocheck`, `@ts-expect-error` with a reason, reasonless `eslint-disable` only going down) and
 `storeApi.test.ts` locks the store's public keys (`storeApi.baseline.json`). CI compares every PR's ratchets with its
 base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: docs/AGENT_WORKFLOW.md "Guardrails".
+
+Workspace packages test themselves: `packages/core` has its own Vitest suite, including a purity guard
+(`src/__tests__/purity.test.ts`: no React, Fabric, store or app import). From the repo root, `pnpm check` runs
+lint, type-check, format and unit tests of every package through Turborepo (unchanged packages come from its
+cache); CI runs the shared packages' gates in `Quality / Static analysis`.
 
 ## Current state (after batch 1, 2026-11-06)
 
@@ -140,14 +153,14 @@ base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: doc
 - **How they were run:** the agent shell could not run Vitest (macOS `node_modules`, Linux shell, no network for
   Linux binaries). The tests were executed with a throwaway Node runner (TypeScript transpile + jsdom + a small
   `vitest` shim) and all passed except `app.integration.test.tsx`, which needs `vi.mock` hoisting. **Run
-  `npm run test:run` locally to confirm under real Vitest.**
+  `pnpm run test:run` locally to confirm under real Vitest.**
 - **Color task (after batch 1): 17 test files, 135 tests** (133 passed + 1 skipped under the agent runner; app
   integration still needs real Vitest). New: `src/store/slices/__tests__/paletteRouting.test.ts` (palette →
   target / selection / defaults, `toOpaqueHex`) and `src/components/molecules/__tests__/PaintTargetSwatch.test.tsx`.
-- `npm run type-check` now really checks (`tsc -p tsconfig.app.json` + `tsconfig.node.json`) and passes with 0 errors.
+- `pnpm run type-check` now really checks (`tsc -p tsconfig.app.json` + `tsconfig.node.json`) and passes with 0 errors.
 - Helpers: `createHarness([...sliceCreators], extraState)` runs slices without zustand/React;
   `createFakeCanvas(objects)` implements the canvas API slices use (events, JSON round-trip, z-order, size/VPT).
-- CI: `ci.yml` is the only entry point and wires reusable workflows (`workflow_call`, `_`-prefixed, one file per stage); shared setup in `.github/actions/setup-node-deps`. Check names read `<Stage> / <Job>`. In parallel: `Quality / Static analysis` and `Quality / Unit tests (shard n/3)` + `Quality / Unit tests (coverage)` (`_quality.yml`: guardrails, signatures + prod `npm audit`, format, lint, type-check; unit shards, then the merge checks the coverage ratchet; see "Speed"), `Test / E2E (<browser>, shard n/3)` + `Test / E2E report` (`_e2e.yml`: matrix chromium/firefox × 3 shards, one merged HTML report, each job installs and caches only its browser; the chromium shards also run `laptop-chromium`), `Build / Web bundle` (`_build-web.yml`) and `Build / Container image` (`_build-image.yml`, Buildx with GitHub Actions layer cache) → one `CI passed` check (keep this name: branch protection requires it) → `Deploy / GitHub Pages` (`_deploy.yml`, push to `main` only, `actions/deploy-pages`, `github-pages` environment). A `Detect changes` job skips E2E and the container image on docs-only PRs (every file under `docs/`, `.claude/` or `*.md`); `CI passed` accepts `skipped`. Rebalance E2E by changing `shard` + `shard-total` in `_e2e.yml`. Actions pinned by SHA; Dependabot weekly (`.github/dependabot.yml`).
+- CI: `ci.yml` is the only entry point and wires reusable workflows (`workflow_call`, `_`-prefixed, one file per stage); shared setup in `.github/actions/setup-node-deps`. Check names read `<Stage> / <Job>`. In parallel: `Quality / Static analysis` and `Quality / Unit tests (shard n/3)` + `Quality / Unit tests (coverage)` (`_quality.yml`: guardrails, signatures + prod `pnpm audit`, format, lint, type-check; unit shards, then the merge checks the coverage ratchet; see "Speed"), `Test / E2E (<browser>, shard n/3)` + `Test / E2E report` (`_e2e.yml`: matrix chromium/firefox × 3 shards, one merged HTML report, each job installs and caches only its browser; the chromium shards also run `laptop-chromium`), `Build / Web bundle` (`_build-web.yml`) and `Build / Container image` (`_build-image.yml`, Buildx with GitHub Actions layer cache) → one `CI passed` check (keep this name: branch protection requires it) → `Deploy / GitHub Pages` (`_deploy.yml`, push to `main` only, `actions/deploy-pages`, `github-pages` environment). A `Detect changes` job skips E2E and the container image on docs-only PRs (every file under `docs/`, `.claude/` or `*.md`); `CI passed` accepts `skipped`. Rebalance E2E by changing `shard` + `shard-total` in `_e2e.yml`. Actions pinned by SHA; Dependabot weekly (`.github/dependabot.yml`).
 
 ## Original state (before batch 1)
 
@@ -155,12 +168,12 @@ base (`scripts/guardrails/check-ratchets.mjs`). Details and approval labels: doc
   `setupFiles: src/setupTests.ts`, `include: src/**/*.{test,spec}.{ts,tsx}`, coverage provider `v8`).
 - Existing tests (5 files): `src/__tests__/smoke.test.tsx`, `app.integration.test.tsx` (marketing → editor
   navigation with mocked pages and Fabric), `atoms/button.test.tsx`, `atoms/input.test.tsx`,
-  `store/brushSlice.test.ts`. Whether they pass today is **UNKNOWN - verify** (`npm run test:run`). The brush test
+  `store/brushSlice.test.ts`. Whether they pass today is **UNKNOWN - verify** (`pnpm run test:run`). The brush test
   asserts direct `freeDrawingBrush` writes and may be stale against the current `setBrush`.
 - `src/setupTests.ts` mocks `matchMedia` and replaces `HTMLCanvasElement.prototype.getContext` with a partial 2D stub,
   then spies on `fabric.Canvas.prototype.requestRenderAll`.
 - `test:coverage` uses `@vitest/coverage-v8` 5.1.0 (pinned with vitest); see Health report.
-- No E2E framework. CI runs `npm run test:run` after the build.
+- No E2E framework. CI runs `pnpm run test:run` after the build.
 
 ## Strategy
 
@@ -279,9 +292,9 @@ export const makeStore = () => create<any>()(combinedSlice as any);
 
 | Report                                                   | Command                                  | Open                                                                    |
 | -------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
-| Unit + component coverage (per area, per file, per line) | `npm run test:coverage`                  | `apps/web/coverage/index.html` (totals also in `coverage/coverage-summary.json`) |
-| End-to-end results (real browser, every user flow)       | `npm run e2e`, then `npm run e2e:report` | Playwright HTML report                                                  |
-| Both                                                     | `npm run report`                         | the two above                                                           |
+| Unit + component coverage (per area, per file, per line) | `pnpm run test:coverage`                  | `apps/web/coverage/index.html` (totals also in `coverage/coverage-summary.json`) |
+| End-to-end results (real browser, every user flow)       | `pnpm run e2e`, then `pnpm run e2e:report` | Playwright HTML report                                                  |
+| Both                                                     | `pnpm run report`                         | the two above                                                           |
 
 Coverage is measured on app code only (`src/**`, without tests and `src/test` helpers). It counts unit / component
 tests; the Playwright suite exercises flows on top of that (e.g. Export is 6 % in unit coverage but covered end to end).
@@ -346,11 +359,12 @@ Today CI enforces a **ratchet** at the current level (`vitest.config.ts` `covera
 ### Packages to install (dev)
 
 ```bash
-npm i -D @playwright/test @testing-library/user-event vitest-canvas-mock
-npx playwright install chromium
+pnpm add -D @playwright/test @testing-library/user-event vitest-canvas-mock
+pnpm exec playwright install chromium
 ```
 
-(Versions: latest compatible with Vitest 5 / Node 26. `.npmrc` pins them exactly.)
+(Versions: latest compatible with Vitest 5 / Node 26, pinned exactly: `saveExact` and the `catalog` in the root
+`pnpm-workspace.yaml`.)
 
 ### Config files
 
@@ -393,7 +407,7 @@ npx playwright install chromium
         retries: process.env.CI ? 2 : 0,
         use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry', acceptDownloads: true },
         webServer: {
-            command: 'npm run build:no-check && npm run preview -- --port 4173',
+            command: 'pnpm run build:no-check && pnpm run preview --port 4173',
             port: 4173,
             reuseExistingServer: !process.env.CI,
         },

@@ -22,6 +22,11 @@ import { createComboStorage } from './comboStorage';
 import { createCharacterStorage } from './characterStorage';
 import { createSceneStorage } from './sceneStorage';
 import type { KeyValueBackend } from './types';
+import { createErrorLogStorage } from './errorLogStorage';
+import { createClipStorage } from './clipStorage';
+import { createPageTemplateStorage } from './pageTemplateStorage';
+import { createUserFontStorage } from './userFontStorage';
+import { EDITOR_LOCK, createEditorTabs } from './editorTabs';
 
 /** IndexedDB database of the opendb store (projects). */
 export const PROJECT_DATABASE = 'fateboard-data';
@@ -46,6 +51,9 @@ export const settingsStorage = createSettingsStorage(() => preferences);
 /** View preferences per browser (dock sizes, overlays): not part of any document. */
 export const uiPrefsStorage = createUiPrefsStorage(() => preferences);
 
+/** The local error log (lib/errorLog): this browser only. */
+export const errorLogStorage = createErrorLogStorage(() => preferences);
+
 let characterBackend: KeyValueBackend | null = null;
 /** Character Studio library + draft, in the project database (memory in tests / without IndexedDB). */
 const projectBackend = () =>
@@ -58,14 +66,45 @@ export const characterStorage = createCharacterStorage(projectBackend);
 export const sceneStorage = createSceneStorage(projectBackend);
 /** Scene Objects: the user's own props (imported SVG / PNG), in the same project database. */
 export const propStorage = createPropStorage(projectBackend);
+/** Library clipboard items (docs/LIBRARY.md), in the same project database. */
+export const clipStorage = createClipStorage(projectBackend);
 /** Fight combos: the user's own sequences of exchanges, in the same project database. */
 export const comboStorage = createComboStorage(projectBackend);
+/** My templates: saved pages, in the same project database. */
+export const pageTemplateStorage = createPageTemplateStorage(projectBackend);
+/** Fonts the user added, in the same project database. */
+export const userFontStorage = createUserFontStorage(projectBackend);
+
+/**
+ * One editor tab saves the project at a time (BUG-163). Only in a real browser window: Node and jsdom
+ * (unit tests) keep every "tab" saving, so tests never share the app's lock.
+ */
+export const editorTabs = createEditorTabs(() =>
+    typeof window !== 'undefined' &&
+    typeof window.navigator?.locks?.request === 'function' &&
+    typeof BroadcastChannel === 'function'
+        ? {
+              locks: window.navigator.locks,
+              channel: () => new BroadcastChannel(EDITOR_LOCK),
+          }
+        : {},
+);
 
 export type { KeyValueBackend, LegacySource, SyncKeyValue } from './types';
+export {
+    CLAIM_TIMEOUT_MS,
+    EDITOR_LOCK,
+    createEditorTabs,
+    type EditorTabs,
+    type EditorTabsEnv,
+    type YieldHandler,
+} from './editorTabs';
 export { createMemoryBackend, createMemorySyncStore } from './adapters/memory';
 export {
     LEGACY_DRAW_KEY,
     PROJECT_KEY,
+    RESCUE_KEY,
+    RESCUE_MAX_CHARS,
     UNREADABLE_KEY,
     createProjectStorage,
     type ProjectDoc,
@@ -94,3 +133,6 @@ export {
 export { readLocalList, writeLocalList } from './localList';
 export { readSessionFlag, writeSessionFlag } from './sessionFlags';
 export { createLatestWriter } from './latestWriter';
+export { keepStoredData, isStoredDataKept } from './keepStoredData';
+export { ERROR_LOG_KEY, type ErrorLogEntry } from './errorLogStorage';
+export { CLIP_LIBRARY_KEY, type ClipStorage } from './clipStorage';

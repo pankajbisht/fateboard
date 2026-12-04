@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { ColorPicker, PaletteTools, RecentColors } from './ColorPicker';
 import { TabsRail, type TabConfig } from './tabs';
 import { TABS_CONFIG } from '../config/tabs.config';
@@ -74,7 +74,15 @@ export const DockRoot = () => {
                             scrollMemory.current[active] = e.currentTarget.scrollTop;
                         }}
                     >
-                        <activeTab.content />
+                        <Suspense
+                            fallback={
+                                <p role="status" className="p-4 text-sm text-ink">
+                                    Loading…
+                                </p>
+                            }
+                        >
+                            <activeTab.content />
+                        </Suspense>
                     </PanelLayout>
                 )}
             </DockPanel>

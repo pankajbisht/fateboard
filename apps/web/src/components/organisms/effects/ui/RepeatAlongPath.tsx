@@ -46,7 +46,7 @@ const useTransformRevision = (canvas: fabric.Canvas | null, target: fabric.Objec
     useEffect(() => {
         if (!canvas || !target) return;
         let raf = 0;
-        const bump = (e: any) => {
+        const bump = (e: { target?: fabric.FabricObject }) => {
             if (e?.target !== target) return;
             cancelAnimationFrame(raf);
             raf = requestAnimationFrame(() => setRev((r) => r + 1));
@@ -104,10 +104,10 @@ const MAX_PREVIEW = 1500;
 
 /* -------------------------------- component -------------------------------- */
 export const RepeatAlongPath = () => {
-    const canvas = useStore((s: any) => s.canvas) as fabric.Canvas | null;
-    const addObject = useStore((s: any) => s.addObject);
-    const removeObject = useStore((s: any) => s.removeObject);
-    const repeatAlongPath = useStore((s: any) => s.repeatAlongPath);
+    const canvas = useStore((s) => s.canvas) as fabric.Canvas | null;
+    const addObject = useStore((s) => s.addObject);
+    const removeObject = useStore((s) => s.removeObject);
+    const repeatAlongPath = useStore((s) => s.repeatAlongPath);
 
     const active = useActiveObject(canvas);
 
@@ -140,7 +140,8 @@ export const RepeatAlongPath = () => {
     // forget the guide if it was deleted from the canvas
     useEffect(() => {
         if (!canvas || !guide) return;
-        const onRemoved = (e: any) => e.target === guide && setGuide(null);
+        const onRemoved = (e: { target?: fabric.FabricObject }) =>
+            e.target === guide && setGuide(null);
         canvas.on('object:removed', onRemoved);
         return () => canvas.off('object:removed', onRemoved);
     }, [canvas, guide]);
@@ -210,9 +211,9 @@ export const RepeatAlongPath = () => {
             }
             ctx.restore();
         };
-        canvas.on('after:render', draw as any);
+        canvas.on('after:render', draw);
         return () => {
-            canvas.off('after:render', draw as any);
+            canvas.off('after:render', draw);
             previewRef.current = null;
             canvas.requestRenderAll();
         };
@@ -368,9 +369,7 @@ export const RepeatAlongPath = () => {
                     <TransformInput
                         label="Spacing (px)"
                         value={opts.spacing}
-                        onChange={(v: any) =>
-                            patch({ spacing: Math.max(0.5, num(v, opts.spacing)) })
-                        }
+                        onChange={(v) => patch({ spacing: Math.max(0.5, num(v, opts.spacing)) })}
                     />
                     <Button
                         variant="secondary"
@@ -387,7 +386,7 @@ export const RepeatAlongPath = () => {
                     <TransformInput
                         label="Copies"
                         value={opts.count}
-                        onChange={(v: any) =>
+                        onChange={(v) =>
                             patch({ count: Math.max(1, Math.round(num(v, opts.count))) })
                         }
                     />
@@ -439,13 +438,13 @@ export const RepeatAlongPath = () => {
                 min={-360}
                 max={360}
                 value={opts.angleOffset}
-                onChange={(v: any) => patch({ angleOffset: num(v, opts.angleOffset) })}
+                onChange={(v) => patch({ angleOffset: num(v, opts.angleOffset) })}
             />
             <TransformInput
                 label="Side offset (px)"
                 min={-5000}
                 value={opts.sideOffset}
-                onChange={(v: any) => patch({ sideOffset: num(v, opts.sideOffset) })}
+                onChange={(v) => patch({ sideOffset: num(v, opts.sideOffset) })}
             />
             <LabeledToggle
                 label="Alternate sides"
@@ -497,7 +496,7 @@ export const RepeatAlongPath = () => {
             <TransformInput
                 label="Position jitter (px)"
                 value={opts.jitterPosition}
-                onChange={(v: any) =>
+                onChange={(v) =>
                     patch({ jitterPosition: Math.max(0, num(v, opts.jitterPosition)) })
                 }
             />
@@ -523,7 +522,7 @@ export const RepeatAlongPath = () => {
                     <TransformInput
                         label="Seed"
                         value={opts.seed}
-                        onChange={(v: any) =>
+                        onChange={(v) =>
                             patch({ seed: Math.max(0, Math.round(num(v, opts.seed))) })
                         }
                     />

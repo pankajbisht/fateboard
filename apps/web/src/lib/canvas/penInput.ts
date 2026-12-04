@@ -7,14 +7,39 @@
  * a capture listener records the latest one, and brushes look it up here.
  */
 
-export type PenSample = { pen: boolean; pressure: number };
+/**
+ * `tilt`: 0 = the pen upright … 1 = lying flat; `angle`: the pen's turn on the page in degrees (barrel rotation when
+ * the pen reports it, else the direction it leans), null for a mouse / finger or an upright pen (2026-12-01).
+ */
+export type PenSample = { pen: boolean; pressure: number; tilt: number; angle: number | null };
 
-const MOUSE: PenSample = { pen: false, pressure: 1 };
+const MOUSE: PenSample = { pen: false, pressure: 1, tilt: 0, angle: null };
+type Orientation = {
+    altitudeAngle?: number;
+    azimuthAngle?: number;
+    tiltX?: number;
+    tiltY?: number;
+    twist?: number;
+};
+const deg = (rad: number) => ((((rad * 180) / Math.PI) % 360) + 360) % 360;
+/** Tilt and turn of a pen event (PointerEvent or a stylus Touch). */
+function orientation(e: Orientation): Pick<PenSample, 'tilt' | 'angle'> {
+    let tilt = 0;
+    if (typeof e.altitudeAngle === 'number') tilt = 1 - e.altitudeAngle / (Math.PI / 2);
+    else if (typeof e.tiltX === 'number' || typeof e.tiltY === 'number')
+        tilt = Math.min(1, Math.max(Math.abs(e.tiltX ?? 0), Math.abs(e.tiltY ?? 0)) / 90);
+    tilt = Math.min(1, Math.max(0, tilt));
+    let angle: number | null = null;
+    if (typeof e.twist === 'number' && e.twist > 0) angle = e.twist;
+    else if (tilt > 0.05 && typeof e.azimuthAngle === 'number') angle = deg(e.azimuthAngle);
+    else if (tilt > 0.05) angle = deg(Math.atan2(e.tiltY ?? 0, e.tiltX ?? 0));
+    return { tilt: Math.round(tilt * 100) / 100, angle: angle === null ? null : Math.round(angle) };
+}
 /** A recorded pointer event older than this (ms) does not belong to the event being handled. */
 const MAX_AGE_MS = 40;
 
 type Tracker = { last: PointerEvent | null };
-type TouchLike = { touchType?: string; force?: number };
+type TouchLike = { touchType?: string; force?: number } & Orientation;
 type PointerCanvas = {
     upperCanvasEl?: HTMLElement;
     /** Fabric's scene-point maths (patched by lib/canvas/deepZoom for the zoom window). */
@@ -23,9 +48,9 @@ type PointerCanvas = {
 
 const trackers = new WeakMap<object, Tracker>();
 
-const fromPointer = (e: { pointerType?: string; pressure?: number }): PenSample =>
+const fromPointer = (e: { pointerType?: string; pressure?: number } & Orientation): PenSample =>
     e.pointerType === 'pen' && (e.pressure ?? 0) > 0
-        ? { pen: true, pressure: Math.min(1, e.pressure as number) }
+        ? { pen: true, pressure: Math.min(1, e.pressure as number), ...orientation(e) }
         : MOUSE;
 
 /** iPad: the TouchEvent itself says stylus and how hard. */
@@ -71,7 +96,11 @@ export function penSample(el: object | undefined, e: unknown): PenSample {
         return fromPointer(direct as PointerEvent);
     const touch = stylusTouch(e);
     if (touch)
-        return { pen: true, pressure: (touch.force ?? 0) > 0 ? Math.min(1, touch.force!) : 1 };
+        return {
+            pen: true,
+            pressure: (touch.force ?? 0) > 0 ? Math.min(1, touch.force!) : 1,
+            ...orientation(touch),
+        };
     const behind = pointerBehind(el, e);
     return behind ? fromPointer(behind) : MOUSE;
 }

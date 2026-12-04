@@ -1,6 +1,7 @@
 import { sceneStorage } from '@/lib/storage';
 import { cleanScene, parseScene } from '@/scene/schema/parse';
 import type { Scene } from '@/scene/schema/types';
+import type { ClipInput } from '@/library/clip';
 
 /**
  * What the Scene slice reads and writes in storage (docs/CHARACTER_STUDIO.md phase 4): the saved scenes (load, save and
@@ -17,6 +18,8 @@ export function createSceneLibraryActions(
     set: (partial: Partial<Library>) => void,
     current: () => Scene | null,
     toast: (message: string) => void,
+    /** the store: a saved scene also goes into the Library clipboard (docs/LIBRARY.md) */
+    peers?: () => unknown,
 ) {
     const setLibrary = (raw: unknown[]) =>
         set({
@@ -42,6 +45,10 @@ export function createSceneLibraryActions(
             try {
                 setLibrary(await sceneStorage.upsert(scene));
                 toast(`Saved "${scene.name}" to your scenes`);
+                const clip = { name: scene.name, key: `scene:${scene.id}`, data: scene };
+                const store = peers?.() as
+                    { pushClip?: (input: ClipInput) => Promise<void> } | undefined;
+                void store?.pushClip?.({ kind: 'scene', ...clip });
                 return true;
             } catch (err) {
                 console.error('[scene] library not saved', err);

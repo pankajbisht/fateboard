@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { SEO_ROUTES } from './src/app/seo/routes';
 import {
@@ -16,6 +16,7 @@ import {
 } from './src/app/seo/prerender';
 import { SITE_URL_ENV, normalizeSiteUrl } from './src/app/seo/siteUrl';
 import { injectCsp } from './src/app/seo/csp';
+import { PRECACHE_SCRIPT, precacheList, renderPrecacheScript } from './src/app/pwa/precache';
 
 // ESM-compatible dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -25,6 +26,50 @@ const __dirname = path.dirname(__filename);
  * Static page per public route + 404.html + sitemap.xml from the built index.html (GitHub Pages has no rewrites).
  * See src/app/seo/prerender.ts and docs/ARCHITECTURE.md "SEO".
  */
+/**
+ * Writes `sw-precache.js` for `public/sw.js` (offline editor, docs/PLATFORMS.md Phase 1) after every other
+ * file is written: the list of files to store and a version from their content (a new build = an update).
+ * Into the build's own folder (`--outDir dist-e2e` for E2E), never a fixed `dist/` (BUG-306).
+ */
+export function serviceWorkerPrecache(): Plugin {
+    let outDir = path.resolve(__dirname, 'dist');
+    return {
+        name: 'fateboard-sw-precache',
+        apply: 'build',
+        configResolved(config) {
+            outDir = path.resolve(config.root, config.build.outDir);
+        },
+        closeBundle() {
+            const files = (readdirSync(outDir, { recursive: true }) as string[]).map((f) =>
+                f.split(path.sep).join('/'),
+            );
+            const list = precacheList(files);
+            const hash = createHash('sha256');
+            for (const url of list) hash.update(url).update(readFileSync(path.join(outDir, url)));
+            const version = hash.digest('hex').slice(0, 16);
+            writeFileSync(path.join(outDir, PRECACHE_SCRIPT), renderPrecacheScript(list, version));
+        },
+    };
+}
+
+/**
+ * @fontsource CSS lists a `.woff` copy after each `.woff2`: every browser this app supports reads woff2, so
+ * the copies only doubled the build (about 500 files). Drops them from the font CSS before Vite bundles it.
+ */
+function woff2Only(): Plugin {
+    return {
+        name: 'fateboard-woff2-only',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!/[\\/]@fontsource[\\/].+\.css$/.test(id)) return null;
+            return {
+                code: code.replace(/,\s*url\([^)]+\.woff\)\s*format\(['"]woff['"]\)/g, ''),
+                map: null,
+            };
+        },
+    };
+}
+
 function prerenderRoutes(siteUrl: string | null): Plugin {
     return {
         name: 'fateboard-prerender-routes',
@@ -51,7 +96,7 @@ function prerenderRoutes(siteUrl: string | null): Plugin {
  * Content-Security-Policy <meta> in the built index.html (and so in every prerendered page), BUG-165.
  * Build only: the dev server injects inline HMR scripts. See src/app/seo/csp.ts.
  */
-function contentSecurityPolicy(analytics: boolean): Plugin {
+function contentSecurityPolicy(): Plugin {
     const hash = (script: string) =>
         `'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`;
     return {
@@ -59,7 +104,7 @@ function contentSecurityPolicy(analytics: boolean): Plugin {
         apply: 'build',
         transformIndexHtml: {
             order: 'post',
-            handler: (html) => injectCsp(html, { analytics, hash }),
+            handler: (html) => injectCsp(html, { hash }),
         },
     };
 }
@@ -83,14 +128,20 @@ export default defineConfig(({ command, mode }) => {
         plugins: [
             react(),
             tailwindcss(),
-            // gtag hosts only in the bundle that can load gtag (main.tsx: production + VITE_GA_ID)
-            contentSecurityPolicy(mode === 'production' && !!env.VITE_GA_ID),
+            contentSecurityPolicy(),
             prerenderRoutes(siteUrl),
+            woff2Only(),
+            serviceWorkerPrecache(),
         ],
 
         build: {
             rolldownOptions: {
                 output: {
+                    // the PDF worker is an .mjs file: as .js every host sends the type a worker needs
+                    assetFileNames: ({ names }) =>
+                        names[0]?.endsWith('.mjs')
+                            ? 'assets/[name]-[hash].js'
+                            : 'assets/[name]-[hash][extname]',
                     // Big libraries in their own long-cached chunks (pages are split by lazy routes).
                     codeSplitting: {
                         groups: [
@@ -100,6 +151,17 @@ export default defineConfig(({ command, mode }) => {
                                 name: 'react',
                                 test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
                                 priority: 20,
+                            },
+                            // only for opening such a file: not stored up front (app/pwa/precache.ts)
+                            {
+                                name: 'import-pdf',
+                                test: /node_modules[\\/]pdfjs-dist[\\/]/,
+                                priority: 30,
+                            },
+                            {
+                                name: 'import-psd',
+                                test: /node_modules[\\/](ag-psd|pako|base64-js)[\\/]/,
+                                priority: 30,
                             },
                             {
                                 name: 'icons',

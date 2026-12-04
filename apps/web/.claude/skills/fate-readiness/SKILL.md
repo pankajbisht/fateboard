@@ -13,12 +13,12 @@ in this session.
 
 ```
 uptime                                   # load > ~6: E2E with --workers=2 (memory: e2e-machine-load)
-npm run --silent check 2>&1 | grep -E "✖|error TS|Code style" | tail -3          # lint ratchet + types + format
-npm run --silent test:coverage 2>&1 | grep -E "FAIL|Test Files|Tests " | tail -5
+pnpm run --silent check 2>&1 | grep -E "✖|error TS|Code style" | tail -3          # lint ratchet + types + format
+pnpm run --silent test:coverage 2>&1 | grep -E "FAIL|Test Files|Tests " | tail -5
 node -e "const s=require('./coverage/coverage-summary.json').total;for(const k of ['lines','statements','functions','branches'])console.log(k,s[k].pct)"
-npm run --silent build 2>&1 | grep -iE "error|built in" | tail -3
-E2E_FIREFOX=1 npm run e2e -- --workers=2 --reporter=line 2>&1 | grep -E "passed|failed|flaky|skipped|✘" | tail -8
-npm audit --omit=dev --audit-level=high 2>&1 | tail -2
+pnpm run --silent build 2>&1 | grep -iE "error|built in" | tail -3
+E2E_FIREFOX=1 pnpm run e2e --workers=2 --reporter=line 2>&1 | grep -E "passed|failed|flaky|skipped|✘" | tail -8
+pnpm audit --prod --audit-level=high 2>&1 | tail -2
 node .claude/skills/fate-review/scripts/metrics.mjs | tail -1
 ```
 

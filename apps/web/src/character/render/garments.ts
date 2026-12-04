@@ -233,7 +233,7 @@ function addShellHanging(
         'spine1',
         -torsoLen * 0.04,
         z.waistW * 0.55,
-        z.chestDepth * 0.46,
+        z.chestDepth * 0.46 * z.waistDeep,
         12,
         z.belly * 0.4,
     );
