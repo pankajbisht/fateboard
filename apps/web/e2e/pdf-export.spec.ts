@@ -49,10 +49,12 @@ test('a vector PDF draws shapes and searchable letters, and leaves the board as 
         const k = r.width / b.canvasWidth;
         return { x: r.left + (b.left + b.width / 2) * k, y: r.top + (b.top + b.height / 2) * k };
     });
-    await page.keyboard.press('t');
-    await page.mouse.click(note.x, note.y);
-    await page.keyboard.type(word);
-    await page.keyboard.press('Escape');
+    // open the note's own text field and wait for it (the `t` key + click raced the editor on CI Firefox)
+    await page.mouse.dblclick(note.x, note.y);
+    const field = page.getByRole('textbox', { name: 'Shape text' });
+    await expect(field).toBeFocused();
+    await field.fill(word);
+    await field.press('Escape');
     await expect
         .poll(async () => (await editor.objects())[0])
         .toMatchObject({ isTextShape: true, text: word });
