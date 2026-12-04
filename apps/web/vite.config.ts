@@ -29,13 +29,17 @@ const __dirname = path.dirname(__filename);
 /**
  * Writes `sw-precache.js` for `public/sw.js` (offline editor, docs/PLATFORMS.md Phase 1) after every other
  * file is written: the list of files to store and a version from their content (a new build = an update).
+ * Into the build's own folder (`--outDir dist-e2e` for E2E), never a fixed `dist/` (BUG-306).
  */
-function serviceWorkerPrecache(): Plugin {
+export function serviceWorkerPrecache(): Plugin {
+    let outDir = path.resolve(__dirname, 'dist');
     return {
         name: 'fateboard-sw-precache',
         apply: 'build',
+        configResolved(config) {
+            outDir = path.resolve(config.root, config.build.outDir);
+        },
         closeBundle() {
-            const outDir = path.resolve(__dirname, 'dist');
             const files = (readdirSync(outDir, { recursive: true }) as string[]).map((f) =>
                 f.split(path.sep).join('/'),
             );
