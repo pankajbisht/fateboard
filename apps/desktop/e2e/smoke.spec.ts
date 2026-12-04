@@ -79,12 +79,9 @@ test('cannot read files outside the bundled build', async () => {
     for (const status of statuses) expect(status).not.toBe(200);
 });
 
-test('unpacked macOS runs skip the keychain prompt', async () => {
-    const mocked = await app.evaluate(({ app: electronApp }) =>
-        electronApp.commandLine.hasSwitch('use-mock-keychain'),
-    );
-    expect(mocked).toBe(process.platform === 'darwin');
-});
+// No E2E check for `use-mock-keychain` (BUG-309): Playwright's Electron loader appends it to every app it launches,
+// on every OS, so a test here cannot see what the app does. The rule (macOS, unpacked only) is in
+// `policy.test.ts`; that `main.ts` applies it before start-up is in `config.test.ts`.
 
 test('uses the isolated test profile', async () => {
     const dir = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'));

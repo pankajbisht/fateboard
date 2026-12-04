@@ -54,6 +54,14 @@ describe('main process wiring', () => {
         expect(main).toContain("process.on('unhandledRejection'");
     });
 
+    it('applies the dev-only switches (macOS mock keychain) from policy, before the single-instance lock', () => {
+        // the E2E cannot check this: Playwright adds `use-mock-keychain` to every Electron app it launches (BUG-309)
+        const applied = main.indexOf('devOnlySwitches(app.isPackaged, process.platform)');
+        expect(applied).toBeGreaterThan(-1);
+        expect(main).toContain('app.commandLine.appendSwitch(name)');
+        expect(applied).toBeLessThan(main.indexOf('app.requestSingleInstanceLock()'));
+    });
+
     it('creates windows only in main.ts', () => {
         for (const file of [
             'menu.ts',
