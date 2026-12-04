@@ -16,7 +16,7 @@ catalog:
     prettier: 3.9.10
     typescript: 6.0.3
     typescript-eslint: 8.72.1
-    vitest: 5.1.0
+    vitest: 5.1.2
 
 # Exact versions only (was .npmrc save-exact) and the pinned Node only (was .npmrc engine-strict).
 saveExact: true
