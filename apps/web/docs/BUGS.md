@@ -25,7 +25,7 @@ fixed with tests (BUG-154 to BUG-158) and BUG-152 was closed. Seven more were fo
 browser.
 
 **Archive (2026-11-13):** fixed bugs moved to [BUGS_ARCHIVE.md](BUGS_ARCHIVE.md) to keep this file short to read. This
-file lists only bugs that are not fixed. Highest ID so far: **BUG-317**; new bugs take the next one. Look up any
+file lists only bugs that are not fixed. Highest ID so far: **BUG-318**; new bugs take the next one. Look up any
 ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to the archive with its new status.
 
 ## Summary
@@ -94,6 +94,7 @@ ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to t
 | BUG-305 | Minor  | CI / desktop deps (`tar` under `electron-builder`, `node-gyp`) | deferred (2026-12-04, owner): the only fix is `tar` 8.x, a major released 2026-11-28 that no stable electron-builder (26.18) or node-gyp (13.1) accepts yet; they ask for ^7.5.7 (toolchain rule: no days-old releases, as BUG-136). Build-time only, never shipped. The 19 IDs are ignored by exact GHSA in root `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`; a new advisory still fails CI | Desktop CI's `pnpm run audit` (all deps, `--audit-level high`) failed with 18 high + 1 moderate `tar` < 8 advisories (path traversal / symlink escapes and memory blowups while unpacking, e.g. GHSA-mhqm-9wj8-w7r4, GHSA-xm6h-2993-3ch9; GHSA-7c32-79xj-j3jp needs >= 8.0.2). Paths: electron-builder > app-builder-lib > tar, and > @electron/rebuild > node-gyp > tar. Fix: when both depend on tar >= 8.0.2, bump electron-builder, remove the 19 IDs, run `pnpm run audit` in `apps/desktop` |
 | BUG-312 | Minor  | tests / flaky (`e2e/responsive.spec.ts:95`, ipad-webkit) | open | Found 2026-12-04 in the first `main` run with WebKit (after PR #50; passed on retry, so CI stayed green for it): "side panels fit on screen and keep the canvas reachable" at 1920×1080 reported `covered: Close Export panel by button.inline-flex ...`, i.e. the Export panel's close button was under another element once. Not investigated yet: compare the trace (`test-results/responsive-desktop-1920×10-...-ipad-webkit/trace.zip`) with a passing run |
 | BUG-316 | Minor  | export / iOS | open | Found while fixing BUG-238 (2026-12-05, by reading; **UNKNOWN - verify on an iPad with iOS 17**): exports draw on one canvas capped by side only: print up to 12000 px a side (`lib/export/printPage.ts`), PNG up to 8192 (`lib/export/svgToPng.ts`), PDF pictures up to 12000 (`lib/export/vectorPdf/pictures.ts`). iPhone / iPad Safari before iOS 18 blanks a canvas above 16.7 M px (4096 × 4096), so a large export there may come out blank. Fix: the same Apple-touch area cap (`MAX_BACKSTORE_AREA`, `isAppleTouch` in `lib/canvas/renderRatio.ts`) on the export scale |
+| BUG-318 | Minor | scene objects / e2e | open | Found 2026-12-05 in the full E2E run (Firefox, `--workers=2`, under load): `e2e/scene-objects.spec.ts` "click a prop to add it; undo removes it; it stays after a reload" failed once: after undo on the empty canvas the prop was still there (the Undo did not reach the prop; the test waited 5 s). It passed 2 of 2 on rerun, so the cause is not known yet. Check whether the undo keystroke and the first click race under load, and whether the prop add is in the history at once. |
 
 ## Details
 
