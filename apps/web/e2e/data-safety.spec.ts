@@ -212,9 +212,11 @@ test('an opened SVG never fetches images from another site (BUG-160)', async ({ 
 });
 
 test('an image that cannot load stays on the page and in the save (BUG-159)', async ({
+    editor,
     page,
     consoleErrors,
 }) => {
+    await editor.open();
     // a same-site photo that is gone (renamed, or the site is offline)
     const gone = '/template/renamed-photo.jpg';
     await page.route(`**${gone}`, (route) => route.fulfill({ status: 404, body: '' }));
