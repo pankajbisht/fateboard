@@ -156,7 +156,10 @@ const showPage = (canvas: fabric.Canvas, extent: number, axis: 'x' | 'both' = 'b
         const dy = tall
             ? page.top - gap - board.top
             : page.top + page.height / 2 - (board.top + el.clientHeight / 2);
-        el.scrollBy(dx, axis === 'x' ? 0 : dy);
+        // under 1 px is rounding (clientHeight is whole px): scrolling it can jump a whole px (BUG-317)
+        const by = (d: number) => (Math.abs(d) < 1 ? 0 : d);
+        const [x, y] = [by(dx), axis === 'x' ? 0 : by(dy)];
+        if (x || y) el.scrollBy(x, y);
     });
 
 export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
