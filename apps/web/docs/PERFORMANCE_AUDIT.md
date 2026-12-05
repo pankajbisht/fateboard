@@ -1215,6 +1215,28 @@ Trade-off for the owner: on desktop the window mode (redraw on scroll) starts at
 it is, apply the area cap only on Apple touch devices. Total canvas memory on iOS (lower + upper + stamp layer +
 compositor pool, BUG-233) is `UNKNOWN - verify` in Safari's Web Inspector, Graphics tab.
 
+### P13. Editor route weight (item 26) — measured 2026-12-05, needs an owner choice
+
+`fate-perf` pass on `/draw` (build of `fix/medium-bugs`, `bundle-report.mjs` + a sourcemap build). The route
+costs **+403 KB gzip** on top of startup (136.4 KB): `store` 207.8 KB, `fabric` 89.3 KB, `Editor` 75.8 KB, the rest
+< 8 KB each. The +66 KB since 11-25 is **not one regression**: about 250 KB raw of the route comes from ~490
+files added since 11-25, spread over many features (symmetry ≈ 40 KB raw, font list 9 KB, tables, props,
+components, fight, text formats, geometry tools, each 2-5 KB). Nothing is a mistaken import of a lazy feature
+(paper.js, video export, the command registry and every other dock panel stay out).
+
+Levers, largest first (gzip estimated from the store's 3:1 ratio):
+
+| Cut | Saves (gzip) | Cost / risk |
+|---|---|---|
+| Symmetry engine (`store/slices/symmetry/*` action factories) behind `import()` when symmetry is turned on | ≈ 13 KB | Refactor (skill `fate-refactor`): the factories compose into the slice creator; actions that draw mirrored strokes must stay sync once loaded |
+| Pages, Layers, Fill & Shadow dock tabs `lazy()` like the others (P5 kept them static on purpose) | ≈ 10 KB | Small change; a short blank on the first open of the most used tabs (owner choice, reverses P5) |
+| Node editor implementation (`createNodeEditorSlice` + `nodeEditor/`) behind `import()` on first node edit | ≈ 8 KB | Refactor, same pattern as symmetry |
+| Stamp brushes (`lib/brushes/stamp`) loaded with the first stamp brush | ≈ 7 KB | The default brush must stay sync; check which presets use stamps |
+| Template data (`designTemplateData`, initial `designTemplates`) loaded with the Templates panel | ≈ 3.5 KB | Changes the initial value of a public key (`designTemplates` starts empty) |
+
+Recommendation: the first two (≈ 23 KB, back to about +380 KB) when the owner agrees; the refactors one per PR
+with the store API test unchanged.
+
 ## 4. Designs that need a plan before code (fate-architect + owner)
 
 ### 4.1 Undo: keyed diff restore (item 7)
