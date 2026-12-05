@@ -210,3 +210,49 @@ test('an opened SVG never fetches images from another site (BUG-160)', async ({ 
     await expect.poll(async () => (await editor.objects()).length).toBe(before + 1);
     expect(fetched).toEqual([]);
 });
+
+test('an image that cannot load stays on the page and in the save (BUG-159)', async ({
+    page,
+    consoleErrors,
+}) => {
+    // a same-site photo that is gone (renamed, or the site is offline)
+    const gone = '/template/renamed-photo.jpg';
+    await page.route(`**${gone}`, (route) => route.fulfill({ status: 404, body: '' }));
+    const photo = {
+        type: 'Image',
+        src: gone,
+        left: 40,
+        top: 30,
+        width: 120,
+        height: 80,
+        originX: 'left',
+        originY: 'top',
+    };
+    const project = {
+        app: 'fateboard',
+        version: 1,
+        pages: [{ id: 'p1', name: 'Page 1', canvasJSON: { objects: [photo] } }],
+    };
+    await openFile(page, {
+        name: 'trip.fateboard',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(project)),
+    });
+    const image = () =>
+        page.evaluate(() => {
+            const o = (window.__fateboard!.state('canvas') as any).getObjects()[0];
+            return o && { type: o.type, src: o.toObject().src, left: o.left, width: o.width };
+        });
+    const expected = { type: 'image', src: gone, left: 40, width: 120 };
+    await expect.poll(image).toEqual(expected);
+
+    // the autosave keeps it, and it comes back after a reload
+    await page.waitForTimeout(1500); // autosave debounce
+    await page.reload();
+    await page.waitForFunction(() => !!window.__fateboard?.ready());
+    await expect.poll(image).toEqual(expected);
+
+    // the browser logs the missing file itself (once per load); nothing else may be logged
+    expect(consoleErrors.every((text) => text.includes('status of 404'))).toBe(true);
+    consoleErrors.length = 0;
+});

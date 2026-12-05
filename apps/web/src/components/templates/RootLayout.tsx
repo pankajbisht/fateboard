@@ -10,6 +10,7 @@ import { applyFabricChrome } from '@/lib/fabricChrome';
 import { installLayerBlur } from '@/lib/canvas/layerBlur';
 import { installPaintStack } from '@/lib/canvas/paintStackRender';
 import { installCrispCache } from '@/lib/canvas/crispCache';
+import { installMissingImages } from '@/lib/canvas/missingImage';
 import '@/lib/fonts/textToolFonts';
 import { registerServiceWorker } from '@/lib/pwa/serviceWorker';
 import { watchInstallPrompt } from '@/lib/pwa/installPrompt';
@@ -33,6 +34,7 @@ applyFabricChrome(); // selection handles readable in light and dark mode
 installPaintStack(); // extra fills / strokes, inner shadow, conic and stroke gradients
 installLayerBlur(); // objects' `layerBlur` renders and exports (before any canvas draws)
 installCrispCache(); // zoomed-in objects draw as vectors instead of a stretched cache (BUG-221)
+installMissingImages(); // an image that cannot load stays as a placeholder instead of vanishing (BUG-159)
 
 // Playwright hook (read-only canvas view): only in `vite build --mode e2e`, never in production.
 // Loaded here, not in main.tsx, because it imports the store (BUG-209: site pages stay store-free).

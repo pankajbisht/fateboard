@@ -2,6 +2,7 @@ import * as fabric from 'fabric';
 import { downscaleImageFile } from './downscaleImage';
 import { useStore } from '@/store';
 import { creationScaleOf } from '@/lib/canvas/creationScale';
+import { readAsDataURL } from '@/lib/fileFormat/embedImage';
 
 /** A new picture's longer side, before the page / zoom scale (lib/canvas/creationScale). */
 export const IMAGE_BASE_SIZE = 400;
@@ -24,16 +25,6 @@ function enableTransform(obj: fabric.Object) {
         objectCaching: false,
     });
     obj.setCoords();
-}
-
-/** Reads a file as a `data:` URL, so the image keeps a source that works after a reload. */
-function readAsDataURL(file: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error ?? new Error('Could not read the file'));
-        reader.readAsDataURL(file);
-    });
 }
 
 /**

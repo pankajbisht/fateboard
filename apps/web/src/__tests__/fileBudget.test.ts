@@ -45,7 +45,7 @@ const LEGACY_CEILINGS: Record<string, number> = {
     '/src/store/slices/createCanvasSlice.ts': 1060, // was 1223: autosave → slices/canvas/persistence.ts (P2, 2026-11-27); was 1257: CanvasTool type → store/canvasTools.ts, size setting → store/pagePreset.ts (2026-11-17); 1224 → 1223: empty select case folded (notes, 2026-11-17)
     '/src/components/organisms/effects/ui/ExportCanvas.tsx': 1150, // was 1183: export bounds moved to lib/export/exportBounds.ts (2026-11-17)
     '/src/store/slices/createLayersSlice.ts': 1018, // was 1024: align boxes, lock badges → lib/canvas (2026-12-03)
-    '/src/store/slices/templateSlice.ts': 933,
+    '/src/store/slices/templateSlice.ts': 930,
     '/src/store/slices/createAnimationSlice.ts': 778, // was 806: rest refresh → animation/absoluteProps.ts (pose-to-pose, 2026-12-04)
     '/src/lib/utils/shapeConnectors.ts': 851,
     '/src/components/organisms/effects/ui/TemplateGallery.tsx': 818,
