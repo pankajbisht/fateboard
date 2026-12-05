@@ -34,7 +34,7 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 | Area               | Status | Evidence |
 | ------------------ | ------ | -------- |
 | Core editing flows | ✅     | Full E2E, 665 tests (Chromium + Firefox, `--workers=2`, 20.1 min at load 12–18): 659 passed. The 6 failures were all Firefox (symmetry, text, text-tools: timeouts, one console-guard flake as BUG-205); those 3 specs rerun alone on Firefox: 13 / 13 passed. `e2e/acting.spec.ts` passed on both browsers. CI (PR #50, last run): E2E Chromium, Firefox and WebKit, 3 shards each, all green; `main`'s run: one iPad WebKit flake (BUG-311, fixed), one more passed on retry (BUG-312, open). |
-| Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39). Still open: BUG-159 (Medium, load / data loss). |
+| Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39); an image that cannot load stays as a placeholder and template photos travel with the board (BUG-159, 2026-12-05). |
 | Architecture       | ✅     | Guard tests green in the unit run (store keys, store API baseline with the new `placeActingClip`, storage boundary, file budget, guardrails). Clip slices load the scene code with `import()`, not statically. |
 | Robustness         | ✅     | Error boundary with autosave download / reset; failed chunk loads land there. Clips now bake in a worker (`scene/clips/clips.worker.ts`), so a long clip no longer hangs the page. |
 | Performance        | ⚠️     | Startup 136.4 KB gzip in 13 files (+3.1 KB since 11-25). Editor route +401.9 KB (own 75.8 KB) vs +336 KB on 11-25; the `store` chunk is 207.6 KB gzip own (631 kB raw); the build warns about chunks over 500 kB (`store`, `clips.worker` 462 kB raw). Growth over 43 commits, not attributed to one change (`main`'s build not compared). |
@@ -42,7 +42,7 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 | Browsers / devices | ✅     | Chromium, Firefox and WebKit (desktop + iPad emulation) in CI since PR #50; MP4 export fixed for Linux Firefox (BUG-307). Not tested on real iOS / Android devices. |
 | Tests              | ✅     | 3728 unit tests (433 files) pass, 1 skipped; coverage 79.9 % lines / 78.4 % statements / 79.0 % functions / 69.8 % branches vs ratchet 54 / 52 / 54 / 45. |
 | Code quality       | ✅     | Lint 0 errors, 1 warning = the ratchet (the `any` in `SliceCreator`); Prettier + type-check clean; metrics flag 46 of 154 hotspot files (size / `any`), none of them new. |
-| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-160, BUG-161 (Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
+| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-161 (BUG-160 fixed 2026-12-05, Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
 | Operations         | ⚠️     | Live: `main` 62b8714 (Pages deploy 2026-11-28). PR #50: CI green after 5 fix rounds (BUG-305…310), container image built in CI. `main` 51f95a2: Web CI/CD failed on BUG-311 → deploy skipped; Desktop CI's macOS job never got a runner (GitHub capacity; re-run). Rollback = revert the merge. No remote error reporting (owner: local log only). |
 | Docs               | ⚠️     | Acting clips documented (COMBAT_PACK §10, STATE, COMPONENTS, DECISIONS, CHARACTER_STUDIO). New: BUG-304 (§10 names files that do not exist). |
 
@@ -57,8 +57,8 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
    `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the
    Character Studio, Animate, place a walk clip and play it on the timeline.
 
-Should fix soon (not blocking): **BUG-159** (load / data loss), a `fate-perf` pass on the editor route (+66 KB gzip
-since 11-25, `store` chunk 208 KB gzip), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
+Should fix soon (not blocking): the editor route weight (+66 KB gzip since 11-25, `store` chunk 208 KB
+gzip; measured 2026-12-05, spread over many features, ranked cuts in PERFORMANCE_AUDIT P13 wait for an owner choice), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
 Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder moves to tar 8).
 
 ## Known limits (accepted, documented)
@@ -69,7 +69,8 @@ Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder mov
   ratchet (`--max-warnings 1`) stops new ones. Tests and `src/types` may still use `any`.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
 - **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.
-- **Opened files are trusted for image addresses** (BUG-160, decision Q13) and have no size limit (BUG-161).
+- **Opened files have no size limit** (BUG-161). Their image addresses are no longer trusted: only local images
+  load (BUG-160 fixed 2026-12-05, Q13).
 - **Storage can be cleared by the browser** (BUG-174): no persistent-storage request yet; Save Board is the backup.
 - **opendb-store hides failures by design**: our adapter (`lib/storage/adapters/opendbIndexed.ts`) turns them back
   into errors, pinned by tests. A strict mode in opendb-store itself would make the adapter much simpler.

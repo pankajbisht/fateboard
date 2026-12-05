@@ -10,6 +10,7 @@ import {
     keepCentre,
     openZoom,
     pageFitScale,
+    settledView,
     stageMargin,
 } from '../pageFit';
 
@@ -114,5 +115,19 @@ describe('pasteboard (BUG-234)', () => {
             (s.y + o.view.h / 2 - o.art.y) / o.scale,
         ];
         expect(middle(to, now)).toEqual(middle(was.scroll, was));
+    });
+});
+
+describe('settledView (BUG-317)', () => {
+    const was = { w: 1282, h: 757 };
+
+    it('keeps the measured size when it flips by 1 px', () => {
+        expect(settledView(was, { w: 1282, h: 758 })).toBe(was);
+        expect(settledView(was, { w: 1281, h: 756 })).toBe(was);
+    });
+
+    it('takes a real resize, and the first measure', () => {
+        expect(settledView(was, { w: 1282, h: 759 })).toEqual({ w: 1282, h: 759 });
+        expect(settledView({ w: 0, h: 0 }, { w: 1, h: 1 })).toEqual({ w: 1, h: 1 });
     });
 });

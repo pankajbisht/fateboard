@@ -13,6 +13,13 @@ export const MAX_FIT_SCALE = 1;
 
 export const fitGap = (view: Box): number => (Math.min(view.w, view.h) < 480 ? 8 : FIT_GAP);
 
+/**
+ * The board's new measured size, or `was` itself when it moved by 1 px at most: `clientWidth` / `clientHeight` are
+ * whole px, so a board 757.5 px tall flips between 757 and 758 and the page was refitted (BUG-317).
+ */
+export const settledView = (was: Box, now: Box): Box =>
+    was.w && was.h && Math.abs(now.w - was.w) <= 1 && Math.abs(now.h - was.h) <= 1 ? was : now;
+
 export function pageFitScale(view: Box, page: Box, extent: number, mode: 'page' | 'width'): number {
     if (view.w <= 0 || view.h <= 0 || page.w <= 0 || page.h <= 0) return 1;
     const gap = fitGap(view);

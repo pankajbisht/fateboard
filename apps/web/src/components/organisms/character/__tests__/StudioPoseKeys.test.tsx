@@ -120,7 +120,7 @@ describe('Poses tab: joints, pins and handles', () => {
         expect(pose().joints.upperLegR).not.toEqual(before);
         // the character now stands on the other foot
         expect(pose().ground).toBe('left');
-    });
+    }, 15_000); // ~1.5 s alone; the 5 s default timed out on a loaded CI shard (CI, 2026-12-05)
 });
 
 describe('Animate tab: pose keys', () => {

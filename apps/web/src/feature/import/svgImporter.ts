@@ -1,7 +1,9 @@
 import * as fabric from 'fabric';
 import { useStore } from '@/store';
 import { creationScaleOf } from '@/lib/canvas/creationScale';
+import { dropRemoteSvgRefs } from '@/lib/fileFormat/localSources';
 import { IMAGE_BASE_SIZE } from './imageImporter';
+import { reportLeftOut } from './leftOut';
 
 /** A file that adds nothing must say so (BUG-158): before, the only trace was in the console. */
 const reportUnreadable = (file: File) => {
@@ -16,7 +18,8 @@ export async function importSVG(canvas: fabric.Canvas, file: File, at?: { x: num
     if (!canvas || !file) return;
 
     try {
-        const svgText = await file.text();
+        // only images that travel with the file or come from this site (BUG-160)
+        const { text: svgText, dropped } = dropRemoteSvgRefs(await file.text());
         // the shape of the result changed between Fabric versions: array, object, or { objects }
         const result: unknown = await fabric.loadSVGFromString(svgText);
 
@@ -41,6 +44,8 @@ export async function importSVG(canvas: fabric.Canvas, file: File, at?: { x: num
         objects = objects.filter(Boolean);
 
         if (!objects.length) {
+            // only remote images in it: say why it is empty
+            reportLeftOut(file.name, dropped);
             reportUnreadable(file);
             return;
         }
@@ -71,6 +76,7 @@ export async function importSVG(canvas: fabric.Canvas, file: File, at?: { x: num
         canvas.add(svgObject);
         canvas.setActiveObject(svgObject);
         canvas.requestRenderAll();
+        reportLeftOut(file.name, dropped);
     } catch (err) {
         console.error('[import] SVG import failed', err);
         reportUnreadable(file);
