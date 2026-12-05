@@ -3,6 +3,7 @@ import { applyClipsAt } from '@/animation/clips';
 import { creationScaleOf } from '@/lib/canvas/creationScale';
 import { comboStorage } from '@/lib/storage';
 import type { Acting } from '@/character/acting/types';
+import type { PoseTrack } from '@/character/rig/poseTrack';
 import type { Character, CharacterCamera } from '@/character/schema/types';
 import type { ClipRecipe } from '@/scene/clips/recipe';
 import type { FightCombo } from '@/scene/combat/choreo';
@@ -30,6 +31,8 @@ export interface FightSlice {
     placeActingClip: (ids: string[], acting: Acting) => Promise<boolean>;
     /** places the Character Studio's character acting on its own (no place around it) as a clip */
     placeCharacterClip: (acting: Acting) => Promise<boolean>;
+    /** The studio character's keyed poses as a clip on the page (pro animation phase 5). */
+    placeCharacterKeysClip: (track: PoseTrack) => Promise<boolean>;
     /** a clip loaded as a poster (undo, redo, page switch, reload) gets its drawings back from its recipe */
     registerFightClipEvents: (canvas: Canvas) => void;
     unregisterFightClipEvents: (canvas: Canvas) => void;
@@ -249,6 +252,27 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
                 return true;
             } catch (err) {
                 console.error('[fight] character clip not placed', err);
+                toast('Could not place the animation on the page.');
+                return false;
+            }
+        },
+
+        placeCharacterKeysClip: async (track) => {
+            const { canvas, studioCharacter: character, studioCamera: camera } = peers();
+            if (!canvas || !character || !camera || !track.keys.length) return false;
+            const m = await load();
+            if (!m) return false;
+            try {
+                const name = `${character.name} posed`;
+                const recipe = m.recipes.keysRecipe(character, camera, track);
+                if (!(await putOnPage(m, canvas, recipe, name))) {
+                    toast('These poses could not be animated.');
+                    return false;
+                }
+                toast(`"${name}" placed on the page as a clip.`);
+                return true;
+            } catch (err) {
+                console.error('[fight] keyed pose clip not placed', err);
                 toast('Could not place the animation on the page.');
                 return false;
             }

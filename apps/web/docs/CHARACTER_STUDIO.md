@@ -84,6 +84,16 @@ Camera = { yaw 0..360, pitch -70..70, roll, shot: 'full'|'knee'|'waist'|'bust'|'
   pose without their own code changing. Wet also darkens hair and cloth and adds drops under the hair ends and hems. A
   scene's `set.wind` / `set.windDir` (world direction) blows on every actor, turned into its own frame
   (`renderActors.ts` `withSceneWind`). Not yet: scarves, ties and loose sleeves; animating a gust on the timeline.
+- **Pose keys (2026-12-05, pro animation phase 5, ROADMAP F4 9e):** pose by hand in the Poses tab (Joints: any of
+  the 24 joints inside `rig/limits.ts`; handles on the hands and feet: `render/poseHandles.ts` maps a stage point at
+  the end's depth back to the world, `rig/limbDrag.ts` turns the upper joint and bends the lower one from where they
+  are, retrying from bent starts when stuck; pins hold a hand or foot while the rest moves; a lifted foot makes the
+  character stand on the other one). The Animate tab's Pose keys keys whole poses on a `PoseTrack`
+  (`rig/poseTrack.ts`: one key per time, kinds key / breakdown / in-between as on the board's timeline, the earlier
+  key's easing, `blendPoses` between keys, stepped = blocking preview). Placed as clip recipe `kind: 'keys'`
+  (`{ character, camera, track, stepped? }`), baked like a character clip (12 drawings a second, 1–10 s); the track
+  is saved only in that recipe. Not yet: the face does not change between keys; for characters old enough to stoop
+  (`ageing`), a dragged end lands a little off the pointer (the solver works on the pose before the stoop).
 - **Described characters (2026-12-03, desktop app):** `studio/describe.ts` turns a text into a request (system text +
   JSON schema made from the catalogues, so new hair or clothes are offered by themselves) and the answer into a
   character: `fromRecipe` + mood (strength 0.8) + shoes, checked by `parseCharacter`; pure black cloth becomes `#1f2937`
@@ -216,6 +226,7 @@ through the same matrix); top view renders every character / outfit (unit sweep)
 | Reference pass | done (2026-11-24) | Measured from the owner's two reference sheets (a teen boy, 7.6 heads; hand gestures). Phase 0 contact-sheet harness (`test/contactSheet.ts`, `CONTACT_SHEET=<dir> CONTACT_STYLE=lineart pnpm exec vitest run referenceSheet`); 1 proportions in head units (`anatomy.ts`, `proportions.ts`); 2 ink-line contours and the `lineart` style (`ink.ts`); 3 three-bone hands in one outline (`handManga.ts`); 4 cloth: sleeve and trouser tubes, hems, folds at bends, hoodie pocket and strings (`clothDetail.ts`); 5 pointed hair locks in one outline (`hairManga.ts`); 6 the 26 missing reference poses with weight shift (`posesReference.ts`), every sheet pose in the library (test); 7 shoulder line without the S-curve (BUG-272), thumbs-up thumb points up (BUG-271). Open: BUG-273 (hip step in tilted poses) |
 | Owner redraw pass | done (2026-11-26) | From the owner's marked screenshots and two reference SVGs (cast: Sakura, Haruto in `data/recipesReference.ts`, with `school-blouse`, `camp-shirt` and the `bow`, `hair-clip`, `socks` accessories). Shoulder + sleeve head over the joint (`render/mangaSleeveCap.ts`), arm and hand look (`render/mangaVariants.ts`, variant A kept), skirt waistband and folds (`render/mangaSkirt.ts`) and drape that follows the legs when seated (`render/hangLoft.ts`), neckline opening, flat lapels (`render/collars.ts`), bust and under-bust lines, hips that run into the thighs, crotch line, one-tone neck (`render/neckShadow.ts`), sleeveless and strapless tops (`TopDef.strapless`), long tops wider than what is under them, the front-on knee and elbow (`render/limbFront.ts`). Checked with `scripts/character/render-sheet.mjs` (skill `fate-character`, agent `fate-character-inspector`). |
 | Strong builds | done (2026-12-03) | BUG-299: heavy and muscular (and, a little, athletic) have real volume on the manga body; slim, lean and average unchanged. `size.waistDeep` and `size.deltoid` (skeleton) are 1 and 0 for every other body. Open: BUG-301 |
+| Pose keys | done (2026-12-05) | Pro animation phase 5: joints, hand / foot handles, pins, keyed poses with breakdowns and stepped preview, clip recipe `keys` (§4 "Pose keys") |
 
 ## 9. Scene architecture (decided 2026-11-18, owner: "take decisions as senior architect")
 

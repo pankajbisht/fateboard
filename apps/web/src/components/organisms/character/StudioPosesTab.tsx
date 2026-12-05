@@ -9,6 +9,7 @@ import { Input } from '../../atoms/Input';
 import { FOCUS_RING } from '../../atoms/control.styles';
 import { PanelSection } from '../../molecules/PanelSection';
 import { PoseThumb } from './CharacterView';
+import { StudioJointEditor } from './StudioJointEditor';
 import { CATEGORY_LABELS } from './studioLabels';
 
 /** Neutral grey figure for pose thumbnails: cheap, and the same for every character. */
@@ -25,7 +26,7 @@ const MANNEQUIN = parseCharacter({
     },
 })!;
 
-/** The pose library: search by name or tag, filter by category, mirror, back to standing. */
+/** The pose library: search by name or tag, filter by category, mirror, back to standing; then the joints. */
 export function StudioPosesTab() {
     const current = useStore((s) => s.studioCharacter?.rig.pose.id);
     const edit = useStore((s) => s.editStudioCharacter);
@@ -43,68 +44,71 @@ export function StudioPosesTab() {
     }, [query, category]);
 
     return (
-        <PanelSection
-            title={`Poses (${POSES.length})`}
-            description="Every pose fits every body; feet stay on the floor."
-        >
-            <Input
-                size="sm"
-                aria-label="Search poses"
-                placeholder="Search poses (wave, sit, kick…)"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-            />
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Pose categories">
-                <Chip active={!category} onClick={() => setCategory(null)}>
-                    All
-                </Chip>
-                {POSE_CATEGORIES.map((c) => (
-                    <Chip
-                        key={c}
-                        active={category === c}
-                        onClick={() => setCategory(category === c ? null : c)}
-                    >
-                        {CATEGORY_LABELS[c]}
+        <>
+            <PanelSection
+                title={`Poses (${POSES.length})`}
+                description="Every pose fits every body; feet stay on the floor."
+            >
+                <Input
+                    size="sm"
+                    aria-label="Search poses"
+                    placeholder="Search poses (wave, sit, kick…)"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Pose categories">
+                    <Chip active={!category} onClick={() => setCategory(null)}>
+                        All
                     </Chip>
-                ))}
-            </div>
-            <div className="flex gap-2">
-                <Button variant="secondary" size="sm" icon="flip-horizontal" onClick={mirror}>
-                    Mirror
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => edit({ pose: POSES[0] })}>
-                    Stand
-                </Button>
-            </div>
-            {shown.length === 0 ? (
-                <p className="py-4 text-center text-caption text-ink-muted">
-                    No pose matches “{query}”.
-                </p>
-            ) : (
-                <div className="grid grid-cols-3 gap-1.5">
-                    {shown.map((p) => (
-                        <button
-                            key={p.id}
-                            type="button"
-                            aria-pressed={current === p.id}
-                            onClick={() => edit({ pose: p })}
-                            className={clsx(
-                                'flex flex-col items-center rounded-md border p-1 text-[11px] text-ink transition-colors hover:bg-surface-strong',
-                                FOCUS_RING,
-                                current === p.id
-                                    ? 'border-primary-500 bg-surface-strong'
-                                    : 'border-line',
-                            )}
+                    {POSE_CATEGORIES.map((c) => (
+                        <Chip
+                            key={c}
+                            active={category === c}
+                            onClick={() => setCategory(category === c ? null : c)}
                         >
-                            <span className="h-16 w-full">
-                                <PoseThumb mannequin={MANNEQUIN} pose={p} />
-                            </span>
-                            <span className="w-full truncate">{p.name}</span>
-                        </button>
+                            {CATEGORY_LABELS[c]}
+                        </Chip>
                     ))}
                 </div>
-            )}
-        </PanelSection>
+                <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" icon="flip-horizontal" onClick={mirror}>
+                        Mirror
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => edit({ pose: POSES[0] })}>
+                        Stand
+                    </Button>
+                </div>
+                {shown.length === 0 ? (
+                    <p className="py-4 text-center text-caption text-ink-muted">
+                        No pose matches “{query}”.
+                    </p>
+                ) : (
+                    <div className="grid grid-cols-3 gap-1.5">
+                        {shown.map((p) => (
+                            <button
+                                key={p.id}
+                                type="button"
+                                aria-pressed={current === p.id}
+                                onClick={() => edit({ pose: p })}
+                                className={clsx(
+                                    'flex flex-col items-center rounded-md border p-1 text-[11px] text-ink transition-colors hover:bg-surface-strong',
+                                    FOCUS_RING,
+                                    current === p.id
+                                        ? 'border-primary-500 bg-surface-strong'
+                                        : 'border-line',
+                                )}
+                            >
+                                <span className="h-16 w-full">
+                                    <PoseThumb mannequin={MANNEQUIN} pose={p} />
+                                </span>
+                                <span className="w-full truncate">{p.name}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </PanelSection>
+            <StudioJointEditor />
+        </>
     );
 }
 

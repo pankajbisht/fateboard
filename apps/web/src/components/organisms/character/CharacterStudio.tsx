@@ -15,6 +15,7 @@ import { StudioLookTab } from './StudioLookTab';
 import { StudioWardrobeTab } from './StudioWardrobeTab';
 import { StudioPartPanel } from './StudioPartPanel';
 import { StudioPosesTab } from './StudioPosesTab';
+import { PoseHandles } from './PoseHandles';
 import { StudioEffectsTab } from './StudioEffectsTab';
 import { StudioTopBar } from './StudioTopBar';
 import { STUDIO_ROOT, focusStudio } from './studioFocus';
@@ -148,12 +149,15 @@ export default function CharacterStudio() {
                             ) : scene ? (
                                 <SceneStage />
                             ) : (
-                                <CharacterView
-                                    model={model}
-                                    label={`${c.name}, ${c.rig.pose.name.toLowerCase()}`}
-                                    selected={selected}
-                                    onSelect={select}
-                                />
+                                <div className="relative h-full w-full">
+                                    <CharacterView
+                                        model={model}
+                                        label={`${c.name}, ${c.rig.pose.name.toLowerCase()}`}
+                                        selected={selected}
+                                        onSelect={select}
+                                    />
+                                    {tab === 'poses' && <PoseHandles model={model} />}
+                                </div>
                             )}
                         </div>
                         {!scene && !clip && <StudioCameraBar />}

@@ -814,6 +814,7 @@ clips (one character or more: body, eyes, mouth, hair; docs/COMBAT_PACK.md §10)
 | `deleteFightCombo(id)` | action → `Promise<boolean>` | the UI asks first (`confirmDialog`, danger) |
 | `placeFightClip(comboId)` | action → `Promise<boolean>` | bakes the combo for the Scene Studio's two fighters (`studioScene.fight`'s pair, else the first two), builds the clip group (`scene/board.ts` `buildFightClipObject`, `fightClip` in CUSTOM_PROPS), adds it at the view centre at the page's creation scale, starts it at `currentTime` and stretches `animDuration` to fit. The clip carries its recipe and is saved as a poster (BUG-283) |
 | `placeActingClip(ids, acting)` | action → `Promise<boolean>` | 2026-12-04: bakes the chosen Scene Studio characters acting (`scene/acting/clip.ts` `buildActingClip`, any 1–5 of them; `Acting` = posture, eyes, mouth, hair, seconds), then places it exactly like `placeFightClip` (shared `putOnPage`: recipe `{ kind: 'acting', … }`, middle of the view, at the playhead, timeline stretched); false + toast without a canvas / scene / anyone chosen or when an id is not in the scene |
+| `placeCharacterKeysClip(track)` | action → `Promise<boolean>` | 2026-12-05 (pro animation phase 5): the Character Studio character's keyed poses (`poseTrack`) as a clip, recipe `kind: 'keys'` (`scene/clips/recipe.ts` `keysRecipe`, baked by `bake.ts` `bakeKeys`), named "<name> posed"; false without a canvas, character or key |
 | `registerFightClipEvents(canvas)` / `unregisterFightClipEvents(canvas)` | actions | called by the Canvas slice's `registerCanvasEvents` / `unregisterCanvasEvents`: on `object:added`, a clip with a recipe gets its drawings back (`restoreFightClipFrames`, cached per recipe), then the frame for `currentTime` (`applyClipsAt`) and one render. No history step (the saved poster is the same) |
 
 Cross-slice: reads `canvas`, `studioScene`, `currentTime`, `animDuration`, `showToast`, `pageWidth` / `boardMode`
@@ -943,6 +944,25 @@ bones under it are re-bound; then `seek(currentTime)`. Edits with no drag (nudge
 the add; a copy whose parent was copied with it hangs from that copy (bind moved with it). Skipped while restoring.
 **Cross-slice:** reads `canvas`, `tracks`, `autoKey`, `isPlaying`, `currentTime`; calls `beginEdit`, `seek`,
 `saveState`; writes `tracks`.
+
+## 35a. Character keys: `createCharacterKeysSlice.ts` (+ `src/character/rig/{poseTrack,limbDrag}.ts`, `render/poseHandles.ts`)
+
+**Purpose:** Character Studio skeleton keys (ROADMAP F4 item 9e, 2026-12-05): pose by joints and by dragging hands
+and feet, pin hands and feet, key whole poses on a track (docs/CHARACTER_STUDIO.md "Pose keys"). Spread after
+Character. Posing goes through `editStudioCharacter` (the studio's history; history keys `joint-<id>`,
+`drag-<end>`, `pose-breakdown`, so a slider or a drag is one undo step) and names the pose "Custom pose" (id
+`custom`). Key edits are not on the studio history.
+**State:** `poseTrack` (`{ seconds, keys[{ id, t, pose, kind, easing }] }`, session only: saved inside the clip it
+places), `poseKeyTime` (the strip's playhead, s), `studioPoseJoint`, `studioPins` (`Partial<Record<LimbEnd, V3>>`,
+world cm before grounding).
+**Actions:** `setPoseKeyTime`, `keyStudioPose(kind?)` (replaces a key at the same time, keeping its id and easing),
+`keyPoseBreakdown(bias)` (shows and keys the blend of the keys around the playhead; false outside two keys),
+`movePoseKey`, `removePoseKey`, `setPoseKeyEasing`, `setPoseKeyKind`, `setPoseTrackSeconds` (drops later keys),
+`clearPoseTrack`, `goToPoseKey` (playhead + shows its pose), `setStudioPoseJoint`, `toggleStudioPin` (pins where
+the end is now), `turnStudioJoint(j, e)` (clamped; pins re-solved, except one on the turned limb),
+`dragStudioEnd(end, target)` (a lifted foot makes the character stand on the other one). Placing:
+`placeCharacterKeysClip` (Fight slice).
+**Cross-slice:** reads `studioCharacter`, calls `editStudioCharacter` (Character).
 
 ## 25. Animation: `createAnimationSlice.ts` (+ `src/animation/engine.ts`, `exportVideo.ts`)
 

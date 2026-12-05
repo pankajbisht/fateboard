@@ -4,7 +4,13 @@ import { nearestFrame, paintFrame, type ClipEntry, type FrameCache } from './fra
 import { readClipRecipe, type ClipRecipe } from './recipe';
 
 export { readClipRecipe };
-export type { ActingClipRecipe, CharacterClipRecipe, ClipRecipe, FightClipRecipe } from './recipe';
+export type {
+    ActingClipRecipe,
+    CharacterClipRecipe,
+    CharacterKeysClipRecipe,
+    ClipRecipe,
+    FightClipRecipe,
+} from './recipe';
 
 /**
  * A clip on a page (docs/COMBAT_PACK.md §8 and §10): one frame-sized group holding ONE image that shows the frame

@@ -20,6 +20,8 @@ import { Button } from '../../atoms/Button';
 import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
 import { PanelSection } from '../../molecules/PanelSection';
+import { SegmentedControl } from '../../molecules/SegmentedControl';
+import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
 
 const LENGTHS = [2, 3, 4, 6, 8].map((s) => ({ value: s, label: `${s} seconds` }));
@@ -32,7 +34,8 @@ const BODY = POSTURES.map((x) => ({ value: x.id, label: x.name, group: x.group }
  * The studio's Animate tab (docs/COMBAT_PACK.md §10), in Character mode (the character on its own) and Scene mode
  * (one actor or everyone): what the body, eyes, mouth and hair do. Preview plays it in the stage (never by itself);
  * the frames are drawn in the background a frame at a time, so the studio stays responsive, and placing a previewed
- * clip reuses them. Place on page puts it on the board as a clip on the timeline and plays it there.
+ * clip reuses them. Place on page puts it on the board as a clip on the timeline and plays it there. In Character
+ * mode, Pose keys switches to keying the character's own poses instead (`StudioPoseKeys`, pro animation phase 5).
  */
 export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     const setPreview = useContext(StudioPreview);
@@ -57,6 +60,10 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     const [acting, setActing] = useState<Acting>(DEFAULT_ACTING);
     const [previewing, setPreviewing] = useState(false);
     const [busy, setBusy] = useState(false);
+    // back from posing in the Poses tab: keys already keyed open in Pose keys
+    const [how, setHow] = useState<'motions' | 'keys'>(() =>
+        mode === 'character' && useStore.getState().poseTrack.keys.length ? 'keys' : 'motions',
+    );
 
     const actors = useMemo(
         () => (mode === 'scene' ? (s.scene?.actors ?? []) : []),
@@ -80,9 +87,10 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     }, [mode, s.character, s.camera, s.scene, ids, final]);
 
     // the stage shows the preview while it is on; leaving the tab puts the stage back
+    // (Pose keys drives the stage itself)
     useEffect(() => {
-        setPreview(previewing ? recipe : null);
-    }, [previewing, recipe, setPreview]);
+        if (how === 'motions') setPreview(previewing ? recipe : null);
+    }, [how, previewing, recipe, setPreview]);
     useEffect(() => () => setPreview(null), [setPreview]);
 
     if (mode === 'scene' && !me)
@@ -90,6 +98,29 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
             <PanelSection title="Animate">
                 <p className="text-sm text-ink-muted">Add a character in the Cast tab first.</p>
             </PanelSection>
+        );
+    const modes = mode === 'character' && (
+        <div className="mb-2">
+            <SegmentedControl<'motions' | 'keys'>
+                aria-label="How it moves"
+                value={how}
+                onChange={(v) => {
+                    setPreviewing(false);
+                    setHow(v);
+                }}
+                options={[
+                    { value: 'motions', label: 'Motions' },
+                    { value: 'keys', label: 'Pose keys' },
+                ]}
+            />
+        </div>
+    );
+    if (how === 'keys' && mode === 'character')
+        return (
+            <>
+                {modes}
+                <StudioPoseKeys />
+            </>
         );
     const change = (o: Partial<Acting>) => setActing({ ...acting, ...o });
     // a motion that goes with a mouth (talking with the hands, laughing, crying) sets it; it can be changed after
@@ -113,80 +144,83 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
         }
     };
     return (
-        <PanelSection
-            title="Animate"
-            description="Walking, running, talking with the hands, gestures, feelings and fighting moves, with blinking, talking and hair in the wind. Preview it here, then place it on the page as a clip on the timeline."
-        >
-            {actors.length > 1 && me && (
-                <Select<string>
-                    aria-label="Who moves"
-                    value={everyone ? 'all' : 'one'}
-                    onChange={(v) => setEveryone(v === 'all')}
-                    options={[
-                        { value: 'one', label: `Just ${me.character.name}` },
-                        { value: 'all', label: `Everyone (${actors.length})` },
-                    ]}
+        <>
+            {modes}
+            <PanelSection
+                title="Animate"
+                description="Walking, running, talking with the hands, gestures, feelings and fighting moves, with blinking, talking and hair in the wind. Preview it here, then place it on the page as a clip on the timeline."
+            >
+                {actors.length > 1 && me && (
+                    <Select<string>
+                        aria-label="Who moves"
+                        value={everyone ? 'all' : 'one'}
+                        onChange={(v) => setEveryone(v === 'all')}
+                        options={[
+                            { value: 'one', label: `Just ${me.character.name}` },
+                            { value: 'all', label: `Everyone (${actors.length})` },
+                        ]}
+                    />
+                )}
+                <Select<PostureId>
+                    aria-label="Body"
+                    value={acting.posture}
+                    onChange={changeBody}
+                    options={BODY}
                 />
-            )}
-            <Select<PostureId>
-                aria-label="Body"
-                value={acting.posture}
-                onChange={changeBody}
-                options={BODY}
-            />
-            {mode === 'scene' && TRAVELS.has(acting.posture) && (
-                <SwitchField
-                    label="Move across the scene"
-                    hint="The way each one faces; off: on the spot"
-                    checked={acting.across !== false}
-                    onChange={(on) => change({ across: on })}
-                />
-            )}
-            <div className="grid grid-cols-2 gap-1">
-                <Select<EyesId>
-                    aria-label="Eyes"
-                    value={acting.eyes}
-                    onChange={(eyes) => change({ eyes })}
-                    options={options(EYES)}
-                />
-                <Select<MouthId>
-                    aria-label="Mouth"
-                    value={final.mouth}
-                    onChange={(m) => change({ mouth: m })}
-                    options={options(MOUTHS.filter((x) => several || x.id !== 'turns'))}
-                />
-                <Select<HairId>
-                    aria-label="Hair"
-                    value={acting.hair}
-                    onChange={(hair) => change({ hair })}
-                    options={options(HAIRS)}
-                />
-                <Select<number>
-                    aria-label="Length"
-                    value={acting.seconds}
-                    onChange={(seconds) => change({ seconds })}
-                    options={LENGTHS}
-                />
-            </div>
-            <div className="grid grid-cols-2 gap-1">
-                <Button
-                    size="sm"
-                    aria-pressed={previewing}
-                    disabled={!recipe}
-                    onClick={() => setPreviewing(!previewing)}
-                >
-                    {previewing ? 'Stop preview' : 'Preview'}
-                </Button>
-                <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={busy || !recipe}
-                    onClick={() => void place()}
-                >
-                    {busy ? 'Placing…' : 'Place animation'}
-                </Button>
-            </div>
-        </PanelSection>
+                {mode === 'scene' && TRAVELS.has(acting.posture) && (
+                    <SwitchField
+                        label="Move across the scene"
+                        hint="The way each one faces; off: on the spot"
+                        checked={acting.across !== false}
+                        onChange={(on) => change({ across: on })}
+                    />
+                )}
+                <div className="grid grid-cols-2 gap-1">
+                    <Select<EyesId>
+                        aria-label="Eyes"
+                        value={acting.eyes}
+                        onChange={(eyes) => change({ eyes })}
+                        options={options(EYES)}
+                    />
+                    <Select<MouthId>
+                        aria-label="Mouth"
+                        value={final.mouth}
+                        onChange={(m) => change({ mouth: m })}
+                        options={options(MOUTHS.filter((x) => several || x.id !== 'turns'))}
+                    />
+                    <Select<HairId>
+                        aria-label="Hair"
+                        value={acting.hair}
+                        onChange={(hair) => change({ hair })}
+                        options={options(HAIRS)}
+                    />
+                    <Select<number>
+                        aria-label="Length"
+                        value={acting.seconds}
+                        onChange={(seconds) => change({ seconds })}
+                        options={LENGTHS}
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                    <Button
+                        size="sm"
+                        aria-pressed={previewing}
+                        disabled={!recipe}
+                        onClick={() => setPreviewing(!previewing)}
+                    >
+                        {previewing ? 'Stop preview' : 'Preview'}
+                    </Button>
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busy || !recipe}
+                        onClick={() => void place()}
+                    >
+                        {busy ? 'Placing…' : 'Place animation'}
+                    </Button>
+                </div>
+            </PanelSection>
+        </>
     );
 }
 
