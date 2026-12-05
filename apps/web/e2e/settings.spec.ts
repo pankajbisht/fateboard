@@ -200,3 +200,12 @@ plain('Settings: the logo goes to the home page', async ({ page }) => {
     await page.getByRole('link', { name: 'Fateboard home' }).click();
     await expect(page).toHaveURL(/\/$/);
 });
+
+plain('Command Palette page: "Open editor" and the logo lead out (BUG-288)', async ({ page }) => {
+    await page.goto('/command-palette');
+    await page.getByRole('link', { name: 'Open editor' }).click();
+    await expect(page).toHaveURL(/\/draw$/);
+    await page.goto('/command-palette');
+    await page.getByRole('link', { name: 'Fateboard home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+});
