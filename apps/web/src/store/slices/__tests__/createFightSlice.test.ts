@@ -191,4 +191,28 @@ describe('acting clips', () => {
         expect(build.mock.calls[0][1]).toBe(`${character.name} acting`);
         expect(canvas.getObjects()).toContain(group);
     });
+
+    it("places the studio character's keyed poses (pro animation phase 5)", async () => {
+        build.mockClear();
+        const canvas = createFakeCanvas();
+        const character = fromRecipe(RECIPES[4], 'solo');
+        const h = make({ canvas, studioCharacter: character, studioCamera: DEFAULT_CAMERA });
+        const track = {
+            seconds: 2,
+            keys: [
+                {
+                    id: 'k',
+                    t: 0,
+                    pose: character.rig.pose,
+                    kind: 'key' as const,
+                    easing: 'auto' as const,
+                },
+            ],
+        };
+        expect(await h.get().placeCharacterKeysClip({ seconds: 2, keys: [] })).toBe(false);
+        expect(await h.get().placeCharacterKeysClip(track)).toBe(true);
+        expect(build.mock.calls[0][0]).toMatchObject({ kind: 'keys', track: { seconds: 2 } });
+        expect(build.mock.calls[0][1]).toBe(`${character.name} posed`);
+        expect(canvas.getObjects()).toContain(group);
+    });
 });

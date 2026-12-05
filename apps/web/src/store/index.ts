@@ -38,6 +38,7 @@ import { createCurvesSlice } from './slices/createCurvesSlice.ts';
 import { createCelsSlice } from './slices/createCelsSlice.ts';
 import { createRigSlice } from './slices/createRigSlice.ts';
 import { createCharacterSlice } from './slices/createCharacterSlice.ts';
+import { createCharacterKeysSlice } from './slices/createCharacterKeysSlice.ts';
 import { createSceneSlice } from './slices/createSceneSlice.ts';
 import { createPropsSlice } from './slices/createPropsSlice.ts';
 import { createScenePropsSlice } from './slices/createScenePropsSlice.ts';
@@ -98,6 +99,7 @@ export const combinedSlice = (set, get, store) => ({
     ...createCelsSlice(set, get, store),
     ...createRigSlice(set, get, store),
     ...createCharacterSlice(set, get, store),
+    ...createCharacterKeysSlice(set, get, store),
     ...createSceneSlice(set, get, store),
     ...createPropsSlice(set, get, store),
     ...createScenePropsSlice(set, get, store),

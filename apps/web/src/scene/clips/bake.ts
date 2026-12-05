@@ -4,7 +4,8 @@ import { ACTING_SECONDS, reachesFar } from '@/character/acting/types';
 import { PX_PER_CM } from '@/character/render/pageScale';
 import { renderCharacter } from '@/character/render/renderCharacter';
 import { characterSvg } from '@/character/render/toSvg';
-import type { Character } from '@/character/schema/types';
+import { clampSeconds, samplePoseTrack } from '@/character/rig/poseTrack';
+import type { Character, CharacterCamera } from '@/character/schema/types';
 import { seeded } from '@fateboard/core/random';
 import { buildActingClip } from '../acting/clip';
 import { FRAME_W, SCENE_PX } from '../camera/projection';
@@ -13,7 +14,7 @@ import { renderScene } from '../render/renderScene';
 import { sceneSvg } from '../render/toSvg';
 import type { SceneDrawable } from '../render/types';
 import { pathBounds, type Bounds } from './bounds';
-import type { ClipRecipe, CharacterClipRecipe } from './recipe';
+import type { CharacterClipRecipe, CharacterKeysClipRecipe, ClipRecipe } from './recipe';
 
 /**
  * Baking a clip into drawings (docs/COMBAT_PACK.md §10): one SVG per frame, cropped to where the people are, plus
@@ -53,7 +54,7 @@ const TONE_PX = 6;
 
 /** The clip a scene recipe bakes (null when it no longer fits its scene). */
 export function bakeSceneRecipe(r: ClipRecipe): FightClip | null {
-    if (r.kind === 'character') return null;
+    if (r.kind === 'character' || r.kind === 'keys') return null;
     return r.kind === 'acting'
         ? buildActingClip(r.scene, r.ids, r.acting, r.options)
         : buildFightClip(r.scene, r.a, r.b, r.combo, r.options);
@@ -135,12 +136,44 @@ function bakeCharacter(r: CharacterClipRecipe): BakedClip {
     // on its own the character walks or runs on the spot (there is no floor to cross)
     const at = (i: number): Character =>
         actCharacter(r.character, timed, face[i], { i, n, seconds, seed }, wind);
-    // one frame for the whole clip (the figure must not jump): the views of a dozen frames, a little margin;
-    // every frame for steps, jumps and kicks, whose far reach lasts a frame or two
-    const u: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    // the views of a dozen frames; every frame for steps, jumps and kicks, whose far reach lasts a frame or two
     const step = reachesFar(r.acting.posture) ? 1 : Math.max(1, Math.floor(n / 12));
-    for (let i = 0; i < n; i += step) {
-        const [x, y, w, h] = renderCharacter(at(i), r.camera).viewBox;
+    const sampled: number[] = [];
+    for (let i = 0; i < n; i += step) sampled.push(i);
+    return figureClip(at, n, fps, r.camera, sampled);
+}
+
+/** Keyed poses (pro animation phase 5): each drawing is the track's pose at its time, the face as it is. */
+function bakeKeys(r: CharacterKeysClipRecipe): BakedClip {
+    const seconds = clampSeconds(r.track.seconds);
+    const { n, fps } = actTiming(seconds);
+    // the first drawing is 0 s and the last the clip's end, so a key on the end is reached
+    const timeOf = (i: number) => (i * seconds) / (n - 1);
+    const at = (i: number): Character => {
+        const pose = samplePoseTrack(r.track, timeOf(i), r.stepped) ?? r.character.rig.pose;
+        return { ...r.character, rig: { ...r.character.rig, pose } };
+    };
+    // a pose reaches furthest on its keys; every third frame in between
+    const sampled = new Set<number>();
+    for (let i = 0; i < n; i += 3) sampled.add(i);
+    for (const k of r.track.keys) sampled.add(Math.round((k.t * (n - 1)) / seconds));
+    return figureClip(at, n, fps, r.camera, [...sampled]);
+}
+
+/**
+ * One character alone, frame `i` = `at(i)`: one frame for the whole clip (the figure must not jump), the views of
+ * the `sampled` frames with a little margin.
+ */
+function figureClip(
+    at: (i: number) => Character,
+    n: number,
+    fps: number,
+    camera: CharacterCamera,
+    sampled: number[],
+): BakedClip {
+    const u: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const i of sampled) {
+        const [x, y, w, h] = renderCharacter(at(i), camera).viewBox;
         u[0] = Math.min(u[0], x);
         u[1] = Math.min(u[1], y);
         u[2] = Math.max(u[2], x + w);
@@ -155,7 +188,7 @@ function bakeCharacter(r: CharacterClipRecipe): BakedClip {
         base: null,
         over: null,
         frame: (i) => ({
-            svg: characterSvg(renderCharacter(at(i), r.camera), Math.round(height), {
+            svg: characterSvg(renderCharacter(at(i), camera), Math.round(height), {
                 view,
                 toneCell: TONE_PX / PX_PER_CM,
             }),
@@ -167,6 +200,7 @@ function bakeCharacter(r: CharacterClipRecipe): BakedClip {
 /** The drawings of a recipe, frame by frame (null when it no longer fits its scene). */
 export function bakeClip(r: ClipRecipe): BakedClip | null {
     if (r.kind === 'character') return bakeCharacter(r);
+    if (r.kind === 'keys') return bakeKeys(r);
     const clip = bakeSceneRecipe(r);
     return clip && clip.frames.length ? bakeScene(clip) : null;
 }

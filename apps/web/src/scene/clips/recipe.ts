@@ -1,6 +1,7 @@
 import { parseActing, type Acting } from '@/character/acting/types';
 import { parseCamera, parseCharacter } from '@/character/schema/parse';
 import type { Character, CharacterCamera } from '@/character/schema/types';
+import { parsePoseTrack, type PoseTrack } from '@/character/rig/poseTrack';
 import type { ActingOptions } from '../acting/clip';
 import { parseCombo, type FightCombo } from '../combat/choreo';
 import type { ClipOptions } from '../combat/clip';
@@ -40,13 +41,36 @@ export interface CharacterClipRecipe {
     acting: Acting;
 }
 
-export type ClipRecipe = FightClipRecipe | ActingClipRecipe | CharacterClipRecipe;
+/** One character's keyed poses (pro animation phase 5), as the studio's camera sees it. */
+export interface CharacterKeysClipRecipe {
+    kind: 'keys';
+    character: Character;
+    camera: CharacterCamera;
+    track: PoseTrack;
+    /** blocking preview: every key holds until the next one (the studio's preview only) */
+    stepped?: boolean;
+}
+
+export type ClipRecipe =
+    FightClipRecipe | ActingClipRecipe | CharacterClipRecipe | CharacterKeysClipRecipe;
 
 /** The recipe on a page clip, validated, or null. */
 export function readClipRecipe(raw: unknown): ClipRecipe | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     const options = r.options && typeof r.options === 'object' ? r.options : {};
+    if (r.kind === 'keys') {
+        const character = parseCharacter(r.character);
+        const track = parsePoseTrack(r.track);
+        if (!character || !track) return null;
+        return {
+            kind: 'keys',
+            character,
+            camera: parseCamera(r.camera),
+            track,
+            ...(r.stepped === true ? { stepped: true } : {}),
+        };
+    }
     if (r.kind === 'character') {
         const character = parseCharacter(r.character);
         const acting = parseActing(r.acting);
@@ -83,6 +107,16 @@ export function characterRecipe(
     acting: Acting,
 ): CharacterClipRecipe {
     return normal({ kind: 'character', character, camera, acting });
+}
+
+/** The studio character's keyed poses (Character mode's Animate tab, Keys). */
+export function keysRecipe(
+    character: Character,
+    camera: CharacterCamera,
+    track: PoseTrack,
+    stepped = false,
+): CharacterKeysClipRecipe {
+    return normal({ kind: 'keys', character, camera, track, ...(stepped ? { stepped } : {}) });
 }
 
 /** A fight combo between two actors (the Fight tab). */
