@@ -189,6 +189,31 @@ describe('design board zoom (CanvasBoard owns geometry, ADR Q2)', () => {
         vi.unstubAllGlobals();
     });
 
+    it('a page already centred is not nudged by a fraction of a px (BUG-317)', () => {
+        const { h } = designSetup();
+        const scrollBy = vi.fn();
+        const box = (left: number, top: number, width: number, height: number) => () =>
+            ({ left, top, width, height }) as DOMRect;
+        const canvas = h.get().canvas as Record<string, unknown>;
+        // a 757.5 px board reports clientHeight 758: the page it centred is "off" by 0.25 px
+        canvas.wrapperEl = {
+            closest: () => ({
+                clientWidth: 1282,
+                clientHeight: 758,
+                getBoundingClientRect: box(65, 97.5, 1282, 757.5),
+                scrollBy,
+            }),
+        };
+        canvas.upperCanvasEl = { getBoundingClientRect: box(81, 124.5625, 1250, 703.0) };
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+        h.set({ selectedPreset: { width: 1920, height: 1080 } });
+        h.get().applyPageSize();
+        frames.forEach((cb) => cb(0));
+        vi.unstubAllGlobals();
+        for (const [x, y] of scrollBy.mock.calls) expect([x, y]).toEqual([0, 0]);
+    });
+
     it('whiteboard keeps viewport zoom', () => {
         const { h, calls } = designSetup();
         h.get().setBoardMode('whiteboard');
