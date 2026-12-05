@@ -5,7 +5,7 @@
  */
 import type { Canvas, FabricObject } from 'fabric';
 import { describe, expect, it } from 'vitest';
-import { applyClipsAt, clipFrameAt, clipTiming } from '../clips';
+import { applyClipsAt, clipFrameAt, clipsReady, clipTiming } from '../clips';
 
 const kid = () => ({ visible: true }) as FabricObject;
 function clipObject(count: number, extra: Record<string, unknown> = {}) {
@@ -63,5 +63,55 @@ describe('fight clips', () => {
         expect(kids[6].visible).toBe(false);
         applyClipsAt(canvasOf(obj), 1050);
         expect(kids[6].visible).toBe(true);
+    });
+});
+
+// 2026-12-04 (owner: "my animation hangs the screen"): a clip is one image painted from cached frames
+describe('clips drawn as one image', () => {
+    function rasterClip() {
+        const shown: number[] = [];
+        let ready = false;
+        const obj = {
+            fightClip: {
+                name: 'c',
+                start: 0,
+                fps: 10,
+                count: 4,
+                hits: [],
+                first: 0,
+                over: -1,
+                fullFrom: 4,
+                raster: true,
+            },
+            getObjects: () => {
+                throw new Error('a raster clip has no frame children to toggle');
+            },
+            __clipShow: (f: number) => {
+                const changed = shown.at(-1) !== f;
+                shown.push(f);
+                return changed;
+            },
+            __clipReady: async () => {
+                await new Promise((r) => setTimeout(r, 5));
+                ready = true;
+                return true;
+            },
+        } as unknown as FabricObject;
+        return { obj, shown, ready: () => ready };
+    }
+
+    it('asks the clip to paint the frame for t, and reports a change only when it painted', () => {
+        const { obj, shown } = rasterClip();
+        expect(clipTiming(obj)?.raster).toBe(true);
+        expect(applyClipsAt(canvasOf(obj), 250)).toBe(true);
+        expect(applyClipsAt(canvasOf(obj), 260)).toBe(false);
+        expect(shown).toEqual([2, 2]);
+    });
+
+    it('an export waits until every clip has all its frames', async () => {
+        const a = rasterClip();
+        const { obj: vector } = clipObject(3);
+        await clipsReady(canvasOf(a.obj, vector));
+        expect(a.ready()).toBe(true);
     });
 });

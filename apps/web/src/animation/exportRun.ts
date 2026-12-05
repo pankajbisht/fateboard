@@ -1,5 +1,5 @@
 import type { Canvas } from 'fabric';
-import { applyTimelineAt } from './clips';
+import { applyTimelineAt, clipsReady } from './clips';
 import type { Tracks } from './engine';
 import type { AudioClip } from './audio/audioClip';
 import { GIF_DEFAULTS, type GifSettings } from './gif/gifSettings';
@@ -76,6 +76,8 @@ export async function runExport(o: {
         onProgress: o.onProgress,
         renderFrame: (t: number) => applyTimelineAt(canvas, tracks, t, false),
     };
+    // clips draw their frames a little at a time; a frame drawn once cannot wait for them
+    await clipsReady(canvas);
 
     if (settings.mode === 'png') {
         base.renderFrame(o.still);

@@ -84,9 +84,10 @@ const EDITING_PROPS = [
 type Swap = { obj: Record<string, unknown>; live: Record<string, unknown> };
 
 /**
- * A fight clip that carries its recipe (`scene/board.ts`) is saved as a poster: the place, the first drawing and
+ * A clip that carries its recipe (`scene/clips/board.ts`) is saved as a poster: the place, the first drawing and
  * the over layer, with the other drawings as empty hidden slots (rebuilt from the recipe after a load). One clip
  * held every drawing (12k shapes, 16 MB) in each undo step and autosave. Clips without a recipe keep everything.
+ * A clip drawn as one image (2026-12-04) has only that child, and the image saves its poster itself.
  */
 function posterSwaps(group: Record<string, unknown>, swapped: Swap[]) {
     const clip = group.fightClip as

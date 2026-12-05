@@ -50,3 +50,30 @@ allowBuilds:
     canvas: true # node-canvas for Fabric in web's unit tests (prebuilt binary)
     electron-winstaller: false # Windows installer tooling; not needed to build or test
     esbuild: true # native bundler binary (apps/desktop main process)
+# Audit advisories accepted on purpose (exact IDs: a new advisory still fails `pnpm audit` in CI).
+# - tar < 8 (19 advisories, reviewed 2026-12-04, BUG-305): dev only. electron-builder 26.18 / app-builder-lib and
+#   node-gyp (via @electron/rebuild) unpack archives on the build machine; nothing ships in the app. The only fix is
+#   tar 8.x, a major released 2026-11-28 (9 releases in 6 days) that no stable electron-builder or node-gyp accepts
+#   yet (they ask for ^7.5.7): toolchain rule, no days-old releases (as BUG-136). Remove these IDs when
+#   electron-builder and node-gyp depend on tar >= 8.0.2, then run `pnpm run audit` in apps/desktop.
+auditConfig:
+    ignoreGhsas:
+        - GHSA-25mm-r35j-6hgm
+        - GHSA-3wwj-8j6r-q339
+        - GHSA-4pf9-5fpx-xmr6
+        - GHSA-6wwr-g865-f46r
+        - GHSA-72fp-85cc-g945
+        - GHSA-7c32-79xj-j3jp
+        - GHSA-98v3-7xjr-fg83
+        - GHSA-9hmx-4f52-v64x
+        - GHSA-ffhw-4r4q-5cwv
+        - GHSA-gvrf-jx37-rjv5
+        - GHSA-hqgx-p3r3-2cfg
+        - GHSA-jmj2-9c5q-vw73
+        - GHSA-mhqm-9wj8-w7r4
+        - GHSA-mpg7-vg3p-wc3m
+        - GHSA-p96f-8xj2-g85p
+        - GHSA-qv2w-fc3h-pm27
+        - GHSA-rgjp-p5j7-w36x
+        - GHSA-wpwg-r92p-fjjh
+        - GHSA-xm6h-2993-3ch9

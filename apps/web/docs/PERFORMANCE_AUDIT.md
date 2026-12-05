@@ -159,7 +159,7 @@ panel edit) redraws every on-screen object: measured 12 ms at 1500 objects on a 
 images and gradient handles set `perPixelTargetFind: false`. Strokes use `perPixelTargetFind: true`
 (`createBrushSlice.ts:283`), which is right (clicks between strokes must not select them) and cheap because
 strokes are cached. Wrong: (a) `perPixelTargetFind` is not in `CUSTOM_PROPS`, so after undo, redo, reload or a
-page switch every stroke is hit by its bounding box again (BUG-235); (b) `targetFindTolerance: 4` on the path
+page switch every stroke is hit by its bounding box again (BUG-315); (b) `targetFindTolerance: 4` on the path
 does nothing in Fabric 7, it is a **canvas** option (`SelectableCanvas.isTargetTransparent` reads
 `this.targetFindTolerance`; the canvas already uses ≥ 6, `createShapeSlice.ts:330`). Fix P9.
 
@@ -934,12 +934,12 @@ event can bring several, and the cache refills lazily). Also fix item 27's leak 
 `installShapeTextFonts` that removes the `loadingdone` listener and call it on canvas dispose. Test: a Textbox
 measured with a stubbed `measureText` returning 5, stub to 10, run the load path → width doubles (today: same).
 
-### P9. Keep per-pixel hit testing on strokes after undo / reload (item 17, BUG-235) — medium
+### P9. Keep per-pixel hit testing on strokes after undo / reload (item 17, BUG-315) — medium
 
 Not breaking. `lib/serialization.ts` `CUSTOM_PROPS`, after `'isFreehand'`:
 
 ```ts
-    'perPixelTargetFind', // strokes: clicks between strokes must not select them (BUG-235)
+    'perPixelTargetFind', // strokes: clicks between strokes must not select them (BUG-315)
 ```
 
 `createBrushSlice.ts:283`: drop the dead `targetFindTolerance: 4` (a canvas option in Fabric 7):

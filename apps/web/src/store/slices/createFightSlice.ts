@@ -2,15 +2,19 @@ import type { Canvas, FabricObject, Group } from 'fabric';
 import { applyClipsAt } from '@/animation/clips';
 import { creationScaleOf } from '@/lib/canvas/creationScale';
 import { comboStorage } from '@/lib/storage';
+import type { Acting } from '@/character/acting/types';
+import type { Character, CharacterCamera } from '@/character/schema/types';
+import type { ClipRecipe } from '@/scene/clips/recipe';
 import type { FightCombo } from '@/scene/combat/choreo';
 import type { Scene } from '@/scene/schema/types';
 import type { SliceCreator } from '../types';
 
 /**
- * Fight combos and clips (docs/COMBAT_PACK.md, Stage 4 + timeline playback). The user's own combos are kept in
- * the project database (`comboStorage`) next to the presets; "Play on page" bakes a combo for the Scene Studio's
- * two fighters into a clip group whose frames the timeline steps through (`animation/clips.ts`). The scene code
- * loads on first use (the store never imports it statically). Failures are toasts and falsy results.
+ * Fight combos and clips (docs/COMBAT_PACK.md, Stage 4, §10). The user's own combos are kept in the project
+ * database (`comboStorage`) next to the presets. A clip (a fight, actors acting, the studio's character acting) is
+ * baked in a worker and drawn a frame at a time into the shared frame cache (`scene/clips`), so the page never
+ * freezes; on the page it is one image the timeline steps through (`animation/clips.ts`). The clip code loads on
+ * first use (the store never imports it statically). Failures are toasts and falsy results.
  */
 export interface FightSlice {
     /** the user's saved combos (the presets are in `scene/combat/choreo.ts`) */
@@ -22,6 +26,10 @@ export interface FightSlice {
     deleteFightCombo: (id: string) => Promise<boolean>;
     /** places the combo as a clip on the page, starting at the playhead, and stretches the timeline to fit */
     placeFightClip: (comboId: string) => Promise<boolean>;
+    /** places the chosen Scene Studio characters acting (body, eyes, mouth, hair) as a clip, like a fight clip */
+    placeActingClip: (ids: string[], acting: Acting) => Promise<boolean>;
+    /** places the Character Studio's character acting on its own (no place around it) as a clip */
+    placeCharacterClip: (acting: Acting) => Promise<boolean>;
     /** a clip loaded as a poster (undo, redo, page switch, reload) gets its drawings back from its recipe */
     registerFightClipEvents: (canvas: Canvas) => void;
     unregisterFightClipEvents: (canvas: Canvas) => void;
@@ -30,6 +38,8 @@ export interface FightSlice {
 interface Peers {
     canvas?: Canvas | null;
     studioScene?: Scene | null;
+    studioCharacter?: Character | null;
+    studioCamera?: CharacterCamera;
     currentTime?: number;
     animDuration?: number;
     setAnimDuration?: (ms: number) => void;
@@ -38,8 +48,9 @@ interface Peers {
 
 interface Mods {
     choreo: typeof import('@/scene/combat/choreo');
-    clip: typeof import('@/scene/combat/clip');
-    board: typeof import('@/scene/board');
+    recipes: typeof import('@/scene/clips/recipe');
+    board: typeof import('@/scene/clips/board');
+    frames: typeof import('@/scene/clips/clipFrames');
 }
 
 export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
@@ -47,9 +58,9 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
     let offClipEvents: (() => void) | null = null;
 
     /** Draws a loaded clip again, then shows the frame for the playhead. No history step: the poster is the same. */
-    const restoreClip = async (canvas: Canvas, target: FabricObject) => {
+    const revive = async (canvas: Canvas, target: FabricObject) => {
         const m = await load();
-        if (!m || !(await m.board.restoreFightClipFrames(target as Group))) return;
+        if (!m || !(await m.board.restoreClip(target as Group, m.frames.clipFrames()))) return;
         if (!canvas.getObjects().includes(target)) return;
         applyClipsAt(canvas, peers().currentTime ?? 0);
         canvas.requestRenderAll();
@@ -60,18 +71,45 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
     const load = async (): Promise<Mods | null> => {
         if (mods) return mods;
         try {
-            const [choreo, clip, board] = await Promise.all([
+            const [choreo, recipes, board, frames] = await Promise.all([
                 import('@/scene/combat/choreo'),
-                import('@/scene/combat/clip'),
-                import('@/scene/board'),
+                import('@/scene/clips/recipe'),
+                import('@/scene/clips/board'),
+                import('@/scene/clips/clipFrames'),
             ]);
-            mods = { choreo, clip, board };
+            mods = { choreo, recipes, board, frames };
             return mods;
         } catch (err) {
             console.error('[fight] code not loaded', err);
             toast('Fight tools could not load. Check your connection and try again.');
             return null;
         }
+    };
+
+    /**
+     * Puts a clip in the middle of the view at the playhead, once its first frame is drawn (the rest follow, a frame
+     * per task), and makes the timeline long enough. A clip previewed in the studio is drawn already.
+     */
+    const putOnPage = async (m: Mods, canvas: Canvas, recipe: ClipRecipe, name: string) => {
+        const start = peers().currentTime ?? 0;
+        // the recipe goes with the clip: it is saved with a poster and drawn again after a load
+        const group = await m.board.buildClipObject(recipe, name, start, m.frames.clipFrames());
+        if (!group) return false;
+        // the page was left while the first frame was drawn
+        if (peers().canvas !== canvas) return true;
+        const center = canvas.getVpCenter();
+        group.scale(creationScaleOf(get()));
+        group.set({ left: center.x, top: center.y });
+        group.setCoords();
+        canvas.add(group);
+        canvas.setActiveObject(group);
+        canvas.requestRenderAll();
+        // the timeline is at least as long as the clip
+        const { count, fps } = (group as Group & { fightClip: { count: number; fps: number } })
+            .fightClip;
+        const end = Math.ceil(start + (count / fps) * 1000);
+        if ((peers().animDuration ?? 0) < end) peers().setAnimDuration?.(end);
+        return true;
     };
 
     const setLibrary = async (raw: unknown[]) => {
@@ -150,26 +188,11 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
                     intensity: scene.fight?.intensity ?? 'normal',
                     ...(scene.fight ? { effects: scene.fight.effects } : {}),
                 };
-                const clip = m.clip.buildFightClip(scene, ids[0], ids[1], combo, options);
-                const start = peers().currentTime ?? 0;
-                // the recipe goes with the clip: it is saved as a poster and drawn again after a load
-                const recipe = { scene, a: ids[0], b: ids[1], combo, options };
-                const group =
-                    clip && (await m.board.buildFightClipObject(clip, combo.name, start, recipe));
-                if (!clip || !group) {
+                const recipe = m.recipes.fightRecipe(scene, ids[0], ids[1], combo, options);
+                if (!(await putOnPage(m, canvas, recipe, combo.name))) {
                     toast('This combo could not be drawn for these characters.');
                     return false;
                 }
-                const center = canvas.getVpCenter();
-                group.scale(creationScaleOf(get()));
-                group.set({ left: center.x, top: center.y });
-                group.setCoords();
-                canvas.add(group);
-                canvas.setActiveObject(group);
-                canvas.requestRenderAll();
-                // the timeline is at least as long as the clip
-                const end = Math.ceil(start + (clip.frames.length / clip.fps) * 1000);
-                if ((peers().animDuration ?? 0) < end) peers().setAnimDuration?.(end);
                 toast(`"${combo.name}" placed on the page as a clip.`);
                 return true;
             } catch (err) {
@@ -179,12 +202,64 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             }
         },
 
+        placeActingClip: async (ids, acting) => {
+            const { canvas, studioScene: scene } = peers();
+            if (!canvas || !scene || !ids.length) return false;
+            const m = await load();
+            if (!m) return false;
+            try {
+                const who = scene.actors.filter((a) => ids.includes(a.id));
+                if (!who.length) {
+                    toast('These characters are no longer in the scene.');
+                    return false;
+                }
+                const name =
+                    who.length === 1
+                        ? `${who[0].character.name} acting`
+                        : `${who.length} people acting`;
+                const recipe = m.recipes.actingRecipe(scene, ids, acting);
+                if (!(await putOnPage(m, canvas, recipe, name))) {
+                    toast(
+                        'These characters could not be animated. Check they are still in the scene.',
+                    );
+                    return false;
+                }
+                toast(`"${name}" placed on the page as a clip.`);
+                return true;
+            } catch (err) {
+                console.error('[fight] acting clip not placed', err);
+                toast('Could not place the animation on the page.');
+                return false;
+            }
+        },
+
+        placeCharacterClip: async (acting) => {
+            const { canvas, studioCharacter: character, studioCamera: camera } = peers();
+            if (!canvas || !character || !camera) return false;
+            const m = await load();
+            if (!m) return false;
+            try {
+                const name = `${character.name} acting`;
+                const recipe = m.recipes.characterRecipe(character, camera, acting);
+                if (!(await putOnPage(m, canvas, recipe, name))) {
+                    toast('This character could not be animated.');
+                    return false;
+                }
+                toast(`"${name}" placed on the page as a clip.`);
+                return true;
+            } catch (err) {
+                console.error('[fight] character clip not placed', err);
+                toast('Could not place the animation on the page.');
+                return false;
+            }
+        },
+
         registerFightClipEvents: (canvas) => {
             offClipEvents?.();
             const onAdded = (e: { target?: FabricObject }) => {
                 const t = e?.target as
                     (FabricObject & { fightClip?: { recipe?: unknown } }) | undefined;
-                if (t?.fightClip?.recipe) void restoreClip(canvas, t);
+                if (t?.fightClip?.recipe) void revive(canvas, t);
             };
             const off = canvas.on('object:added', onAdded);
             offClipEvents = () => {

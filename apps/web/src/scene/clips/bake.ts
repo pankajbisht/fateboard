@@ -1,0 +1,172 @@
+import { actCharacter, actTiming, hashId } from '@/character/acting/act';
+import { faceTracks } from '@/character/acting/face';
+import { ACTING_SECONDS, reachesFar } from '@/character/acting/types';
+import { PX_PER_CM } from '@/character/render/pageScale';
+import { renderCharacter } from '@/character/render/renderCharacter';
+import { characterSvg } from '@/character/render/toSvg';
+import type { Character } from '@/character/schema/types';
+import { seeded } from '@fateboard/core/random';
+import { buildActingClip } from '../acting/clip';
+import { FRAME_W, SCENE_PX } from '../camera/projection';
+import { buildFightClip, type FightClip } from '../combat/clip';
+import { renderScene } from '../render/renderScene';
+import { sceneSvg } from '../render/toSvg';
+import type { SceneDrawable } from '../render/types';
+import { pathBounds, type Bounds } from './bounds';
+import type { ClipRecipe, CharacterClipRecipe } from './recipe';
+
+/**
+ * Baking a clip into drawings (docs/COMBAT_PACK.md §10): one SVG per frame, cropped to where the people are, plus
+ * the place behind them and what stands in front, each drawn once. Pure and worker-safe (`clips.worker.ts` runs it
+ * off the page's thread); `frameCache.ts` turns the SVGs into pixels a frame at a time. Coordinates of `box` are
+ * page px of the clip object at creation scale 1 (its own size is `width` × `height`).
+ */
+export type Box = [number, number, number, number];
+
+export interface ClipMeta {
+    width: number;
+    height: number;
+    count: number;
+    fps: number;
+    /** impact frames (fight clips) */
+    hits: number[];
+    /** from this frame on, frames are drawn whole (a knockout's zoom): the place and the front layer are hidden */
+    fullFrom: number;
+}
+
+export interface BakedFrame {
+    svg: string;
+    /** where the cropped drawing goes, camera shake included */
+    box: Box;
+}
+
+export interface BakedClip {
+    meta: ClipMeta;
+    /** the place behind the people and what stands in front of them (null: none, a lone character) */
+    base: string | null;
+    over: string | null;
+    frame(i: number): BakedFrame;
+}
+
+/** Screentone cell on the page, px (the Comic tone the vector drawings get, `character/board.ts`). */
+const TONE_PX = 6;
+
+/** The clip a scene recipe bakes (null when it no longer fits its scene). */
+export function bakeSceneRecipe(r: ClipRecipe): FightClip | null {
+    if (r.kind === 'character') return null;
+    return r.kind === 'acting'
+        ? buildActingClip(r.scene, r.ids, r.acting, r.options)
+        : buildFightClip(r.scene, r.a, r.b, r.combo, r.options);
+}
+
+const fxItems = (f: FightClip['frames'][number]): SceneDrawable[] =>
+    f.fx.map((s) => ({
+        key: s.key,
+        d: s.d,
+        fill: s.fill,
+        stroke: s.stroke,
+        strokeWidth: s.strokeWidth,
+        ...(s.opacity !== undefined ? { opacity: s.opacity } : {}),
+    }));
+
+function bakeScene(clip: FightClip): BakedClip {
+    const base = renderScene(clip.base, 'set', clip.near);
+    const over = renderScene(clip.base, 'over', clip.near);
+    const W = base.width;
+    const H = base.height;
+    const px = (FRAME_W * SCENE_PX) / W;
+    const pixelWidth = FRAME_W * SCENE_PX;
+    const opts = { toneCell: TONE_PX / px };
+    return {
+        meta: {
+            width: W * px,
+            height: H * px,
+            count: clip.frames.length,
+            fps: clip.fps,
+            hits: clip.hits,
+            fullFrom: clip.fullFrom,
+        },
+        base: base.items.length ? sceneSvg(base, pixelWidth, opts) : null,
+        over: over.items.length ? sceneSvg(over, pixelWidth, opts) : null,
+        frame(i) {
+            const f = clip.frames[i];
+            const model = renderScene(f.scene, f.full ? 'all' : 'actors');
+            const items = [...model.items, ...fxItems(f)];
+            let b: Bounds = [0, 0, W, H];
+            if (!f.full) {
+                b = [Infinity, Infinity, -Infinity, -Infinity];
+                let stroke = 0;
+                for (const d of items) {
+                    pathBounds(d.d, b);
+                    stroke = Math.max(stroke, d.strokeWidth || 0);
+                }
+                const m = stroke / 2 + 2;
+                b = Number.isFinite(b[0])
+                    ? [
+                          Math.max(0, Math.floor(b[0] - m)),
+                          Math.max(0, Math.floor(b[1] - m)),
+                          Math.min(W, Math.ceil(b[2] + m)),
+                          Math.min(H, Math.ceil(b[3] + m)),
+                      ]
+                    : [0, 0, 1, 1];
+            }
+            const view = [b[0], b[1], Math.max(1, b[2] - b[0]), Math.max(1, b[3] - b[1])] as const;
+            return {
+                svg: sceneSvg({ ...model, items }, pixelWidth, { ...opts, view }),
+                box: [
+                    (view[0] + f.shake[0]) * px,
+                    (view[1] + f.shake[1]) * px,
+                    view[2] * px,
+                    view[3] * px,
+                ],
+            };
+        },
+    };
+}
+
+function bakeCharacter(r: CharacterClipRecipe): BakedClip {
+    const seconds = Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, r.acting.seconds));
+    const { n, fps } = actTiming(seconds);
+    const timed = { ...r.acting, seconds };
+    const seed = hashId(r.character.id);
+    const face = faceTracks(timed, n, fps, seeded(seed), r.character.face, null);
+    // the hair blows on top of the character's own wind, its way (Effects tab)
+    const wind = { base: r.character.effects?.wind ?? 0, dir: r.character.effects?.windDir ?? 0 };
+    // on its own the character walks or runs on the spot (there is no floor to cross)
+    const at = (i: number): Character =>
+        actCharacter(r.character, timed, face[i], { i, n, seconds, seed }, wind);
+    // one frame for the whole clip (the figure must not jump): the views of a dozen frames, a little margin;
+    // every frame for steps, jumps and kicks, whose far reach lasts a frame or two
+    const u: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    const step = reachesFar(r.acting.posture) ? 1 : Math.max(1, Math.floor(n / 12));
+    for (let i = 0; i < n; i += step) {
+        const [x, y, w, h] = renderCharacter(at(i), r.camera).viewBox;
+        u[0] = Math.min(u[0], x);
+        u[1] = Math.min(u[1], y);
+        u[2] = Math.max(u[2], x + w);
+        u[3] = Math.max(u[3], y + h);
+    }
+    const m = (u[3] - u[1]) * 0.04;
+    const view = [u[0] - m, u[1] - m, u[2] - u[0] + 2 * m, u[3] - u[1] + 2 * m] as const;
+    const width = view[2] * PX_PER_CM;
+    const height = view[3] * PX_PER_CM;
+    return {
+        meta: { width, height, count: n, fps, hits: [], fullFrom: n },
+        base: null,
+        over: null,
+        frame: (i) => ({
+            svg: characterSvg(renderCharacter(at(i), r.camera), Math.round(height), {
+                view,
+                toneCell: TONE_PX / PX_PER_CM,
+            }),
+            box: [0, 0, width, height],
+        }),
+    };
+}
+
+/** The drawings of a recipe, frame by frame (null when it no longer fits its scene). */
+export function bakeClip(r: ClipRecipe): BakedClip | null {
+    if (r.kind === 'character') return bakeCharacter(r);
+    const clip = bakeSceneRecipe(r);
+    return clip && clip.frames.length ? bakeScene(clip) : null;
+}

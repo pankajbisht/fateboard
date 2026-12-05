@@ -11,9 +11,15 @@ test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } }); // iPad Ai
 
 type Finger = { id: number; x: number; y: number };
 
-async function touch(page: Page, type: string, down: Finger[], changed: Finger[]) {
-    await page.evaluate(
-        ({ type, down, changed }) => {
+type TouchStep = { type: string; down: Finger[]; changed: Finger[] };
+
+/**
+ * Touch events sent in ONE page task, the way a quick finger arrives. A double tap must land within
+ * DOUBLE_TAP_MS (300 ms, event time stamps); one round trip per event took longer on a busy CI WebKit.
+ */
+async function touches(page: Page, steps: TouchStep[]) {
+    await page.evaluate((steps) => {
+        for (const { type, down, changed } of steps) {
             const w = window as unknown as { __touchTargets?: Map<number, Element> };
             const targets = (w.__touchTargets ??= new Map());
             for (const f of changed)
@@ -54,9 +60,12 @@ async function touch(page: Page, type: string, down: Finger[], changed: Finger[]
             }
             target.dispatchEvent(event);
             if (type === 'touchend') for (const f of changed) targets.delete(f.id);
-        },
-        { type, down, changed },
-    );
+        }
+    }, steps);
+}
+
+async function touch(page: Page, type: string, down: Finger[], changed: Finger[]) {
+    await touches(page, [{ type, down, changed }]);
 }
 
 /** One finger from `a` to `b` in steps. */
@@ -145,10 +154,11 @@ test('double tap on a shape edits its nodes (touch sends no dblclick)', async ({
         .getByRole('button', { name: 'Select', exact: true })
         .click();
     const f = { id: 1, ...(await centreOf(editor)) };
-    for (let i = 0; i < 2; i++) {
-        await touch(page, 'touchstart', [f], [f]);
-        await touch(page, 'touchend', [], [f]);
-    }
+    const tap: TouchStep[] = [
+        { type: 'touchstart', down: [f], changed: [f] },
+        { type: 'touchend', down: [], changed: [f] },
+    ];
+    await touches(page, [...tap, ...tap]); // both taps at once: CI round trips broke the 300 ms window
     await expect.poll(() => editor.state('nodeMode')).toBe(true);
 });
 

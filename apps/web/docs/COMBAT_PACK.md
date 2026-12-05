@@ -203,3 +203,95 @@ const svg = impactFx({ k, at: [x, y], angle, frameH: 720, intensity: 'dramatic' 
   bake + ~570 ms to draw, once per "Play on page"; the clip check on every timeline frame ~3 µs for 1000 objects;
   the combat code stays out of the entry chunk (lazy studio chunks).
   timing (frames, over layer, KO zoom).
+
+## 10. Acting clips (2026-12-04)
+
+Owner: "right now, with two characters we can apply the animation, but I want animation on a single character:
+posture, eye, hair, mouth … on single, double and more characters." Fight clips need two fighters; acting clips
+work from one character up to the scene's five.
+
+- **What moves** (`src/character/acting/types.ts`, four channels that mix freely; the Body list grew in §10.1): Body = still, breathe, shift weight,
+  nod, shake head, look around, shrug, wave, bow, bounce (`posture.ts`: small moves added on top of whatever pose
+  the character holds, so they work standing, sitting or in a library pose; gestures blend only the joints they need
+  toward the library pose `wave` / `shrug` / `bow`, hold and come back by the last frame; loops run whole cycles and
+  end where they start; every motion but still breathes underneath). Eyes = open, blink, glance around (blinks every
+  1.8–4 s: shut fast, held, slower open). Mouth = still, talk (lip-sync shapes, about six a second, in phrases with
+  pauses), take turns talking (two or more: one mouth at a time, an equal share each, in scene order), break into a
+  smile (emotion `happy` 0 → 0.9), laugh (`laughing` with the mouth opening on the beat). Hair = still, breeze, gusts
+  (wind strength per frame on hair and hanging cloth, blowing the scene's way on top of the scene's own wind). These
+  drive fields the character already had: `face.blink`, `face.gaze`, `face.viseme`, `emotion`, `effects.wind`, the pose.
+- **Who**: the selected character or everyone. Each one has its own seeded timing (blinks, words, gust phase; looping
+  body moves are offset after the first), so a group never blinks or breathes in step. A character that looks at
+  someone keeps that look (it is baked into the head first) and nods or glances on top of it.
+- **Clip** (`src/scene/acting/clip.ts` `buildActingClip`): the same `FightClip` shape, so the page group
+  (`scene/board.ts` `buildFightClipObject`), the timeline (`animation/clips.ts`), video / GIF export and the poster +
+  recipe save are shared. 12 drawings a second ("on twos"), at most 72 (longer clips drop to a lower rate); lengths
+  2–8 s in the UI (1–10 s accepted). The place is drawn once; every frame holds **everyone** (the ones not chosen
+  stand still), so nobody vanishes and people in front still cover the ones behind (see BUG-302 for fight clips).
+- **Recipe**: `fightClip.recipe` is now `ClipRecipe` = the fight recipe (no `kind`, as saved since 2026-11-27) or
+  `{ kind: 'acting', scene, ids, acting, options }`; `readClipRecipe` reads both, `bakeRecipe` bakes either. The page
+  key stays `fightClip`, so files and `lib/serialization.ts` are unchanged.
+- **Store / UI**: `placeActingClip(ids, acting)` in `createFightSlice` (shares the placing code with
+  `placeFightClip`); Scene Actors tab, section **Animate** (`SceneActing.tsx`: Who, Body, Eyes, Mouth, Hair, Length,
+  Animate on page: the studio closes, the timeline opens and plays).
+- **Tests**: `scene/__tests__/acting.test.ts` (one character: breath, blinks, words, hair; same every time; still
+  changes nothing; wave out and back; a look kept under a nod; several on their own timing, the others still; five at
+  once; taking turns; limits; parsing), `actingClipRestore.test.ts` (acting and old fight recipes; a one-character clip
+  restored from its poster), `createFightSlice.test.ts` (acting clips), `SceneActing.test.tsx`, E2E
+  `e2e/acting.spec.ts` (a new scene's one character animated on the page and stepped by the timeline).
+- **Not yet**: per-character choices in one clip (everyone does the same motions, on their own timing), listeners
+  turning to the speaker while taking turns, real speech (TTS → visemes, ROADMAP 2c), walking a path (turns, stops
+  and starts inside one clip), two people fighting each other inside an acting clip (that is the fight clip).
+
+### 10.1 Second pass: moving, talking, gestures, feelings, fighting (2026-12-04)
+
+Owner: "you missed lot of common animation like walking, running, speaking, and my fighting animation kind of
+general action of humans". The Body channel grew from 10 small moves to 33, in six groups (the select shows the
+headings): **Idle** (still, breathe, shift weight, look around, bounce), **Move** (walk, run, sneak, march, jump,
+dance), **Talk** (talk with hands, nod, shake head, shrug, think), **Gesture** (wave, point, come here, clap, cheer,
+thumbs up, salute, bow, cross arms, stretch), **Feeling** (laugh, cry, facepalm), **Fight** (fighting stance,
+punches, kicks and knees, dodge and weave). Files in `src/character/acting/`:
+
+- `beat.ts`: timing (whole loop cycles, swell in / hold / out), pose helpers, and `curve` (monotone cubic through
+  keys: a held value stays held, no overshoot).
+- `gait.ts`: walk, run, sneak, march as cycles in body terms (pose DSL), one curve per joint over two steps, shaped
+  on gait data (heel strike with the toes up, foot flat, heel off, toe off; the swinging knee folds then reaches).
+  The leg keeps its angle to the floor under the body's lean. Ground: the standing foot (`left` / `right`), both feet
+  between steps, `air` for a runner between strides (lifted so its lowest foot is the flight height: `act.ts`
+  `airborne`, FK on the skeleton). Jump: crouch, arms back, spring, tuck, soft landing, stand (38 cm, whole jumps).
+  A gait does not keep the own pose's turn (a relaxed stance stands turned 8°; the walker would walk off at that
+  angle), only where the head looks.
+- `travel.ts`: across a scene, the body moves as much as the planted foot moves back under it (heel or toe, the
+  lower one), so the foot never slides; in the air it keeps the speed it left with; never backwards (setting off and
+  stopping, the stride grows or shrinks under the foot and the foot gives up to a centimetre instead). `clip.ts`
+  turns it by the actor's facing and moves the actor's `x` / `z` per frame.
+- `gestures.ts`: gestures blend toward a target and add their own motion (clap 3 Hz, fist pump, beckoning curl,
+  shoulder shake in bursts, sobs). Targets come from the pose library, except where the library pose fails: its clap,
+  namaste and laughing cross the forearms (BUG-303), its "come here" is a raised palm, its explaining poses sit at
+  head height; those targets are written here, arm angles found by searching the rig for the wrist position.
+  Talking with the hands and dancing are seeded strings of poses (about a second each, a moment of rest now and
+  then, back to the own pose before the end), so two people never gesture in step.
+- `fightMoves.ts`: the fight pack's moves solved on this body (`bakeCached`, so punches reach), strung on a guard:
+  the guard is a move whose start key is the plain stance (a strike's own start is its wind-up: the teep's chambered
+  knee), blend in 3 frames, the move without the freeze on impact (no opponent), back to the guard in 4, a beat in
+  the guard (light bounce, twice a second) or straight into the next. The order is seeded per character; the
+  routine is cached per body. Taken from the own pose in the first 0.35 s, dropped again by the end.
+- `types.ts`: `POSTURE_GROUPS`, `postureDef` (group, the mouth a motion suggests: talk with hands → talk, laugh →
+  laugh, think / cry / facepalm → still; the feeling it brings when the mouth brings none: cry → crying, cheer →
+  excited, fighting → determined), `TRAVELS`, `reachesFar` (moving and fighting: Character mode frames the clip from
+  every drawing, not a sample of 12, so a kick or a jump is never cut off). `Acting.across` (optional): `false` =
+  on the spot; missing = across (saved recipes stay as they were). A lone character (Character mode) always moves on
+  the spot, as a loop.
+- UI (`StudioAnimateTab.tsx`): the Body select is grouped; picking a motion with a mouth sets the mouth (it can be
+  changed after); Scene mode shows **Move across the scene** (switch, on by default) for walk, run, sneak, march.
+- Checked on rendered sheets (two builds, side and 3/4 views) and measured: no foot slip while walking (0.00 cm on
+  steady steps, under 1 cm a frame while setting off or stopping on 2–8 s clips); 4 s across: walk ≈ 2.4 m, run
+  ≈ 5 m, sneak ≈ 0.8 m, march ≈ 1.9 m.
+- Tests: `scene/__tests__/actingMoves.test.ts` (the list and its groups; every motion sound on every frame for a
+  child and two adults, nobody under the floor; a walk loops and the feet take turns; the planted foot never slides
+  for every gait on two builds; across a scene the walker starts and stops standing and goes the way it faces, on
+  the spot it stays; a runner flies, a jumper rises 25 cm+ and lands; talking hands differ per person and come back;
+  clapping meets the hands again and again; feelings and the mouth; shadow boxing goes from the own pose to punches
+  and back; kicks lift the knee and return to the guard; same every time, different per person; the saved choice),
+  `StudioAnimate.test.tsx` (grouped list, the across switch, a motion setting the mouth), E2E `e2e/acting.spec.ts`
+  (a scene character walks across on the page; a lone character shadow boxes, baked in the clip worker).

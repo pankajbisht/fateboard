@@ -11,6 +11,38 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** Fill of a screentone part in the SVG file (replaced by a real tone on the page). */
 export const TONE_PLACEHOLDER = '#c8c8c8';
 
+/**
+ * Options for an SVG that is turned into pixels (animation clips, docs/COMBAT_PACK.md §10), not loaded by Fabric:
+ * `view` crops it to a window (user units), `toneCell` draws screentone as real dot patterns of that cell size
+ * (user units) instead of the grey placeholder.
+ */
+export interface SvgOptions {
+    view?: readonly [number, number, number, number];
+    toneCell?: number;
+}
+
+/** Fill for a screentone part: the dot pattern of its density, or the grey placeholder. */
+export const toneFill = (density: number, cell: number | undefined) =>
+    cell ? `url(#tone-${Math.round(density * 100)})` : TONE_PLACEHOLDER;
+
+/**
+ * `<pattern>`s for the screentone densities used (white paper, black dots on a 45° screen, ink coverage = density),
+ * the SVG twin of the Comic tone fill (`lib/comic/screentone.ts`).
+ */
+export function tonePatterns(densities: Iterable<number>, cell: number): string {
+    const out = new Map<number, string>();
+    for (const d of densities) {
+        const k = Math.round(d * 100);
+        if (out.has(k)) continue;
+        const r = Math.min(0.7, Math.sqrt(Math.max(0.02, k / 100) / Math.PI)) * cell;
+        out.set(
+            k,
+            `<pattern id="tone-${k}" patternUnits="userSpaceOnUse" width="${fmt(cell)}" height="${fmt(cell)}" patternTransform="rotate(45)"><rect width="${fmt(cell)}" height="${fmt(cell)}" fill="#ffffff"/><circle cx="${fmt(cell / 2)}" cy="${fmt(cell / 2)}" r="${fmt(r)}" fill="#000000"/></pattern>`,
+        );
+    }
+    return [...out.values()].join('');
+}
+
 /** objectBoundingBox end points of a linear gradient at `angle` (90 = top → bottom). */
 export function gradientEnds(angle: number) {
     const a = (angle * Math.PI) / 180;
@@ -62,22 +94,29 @@ function hash(text: string): string {
     return (h >>> 0).toString(36);
 }
 
-export function characterSvg(model: RenderModel, pixelHeight = 600): string {
-    const [x, y, w, h] = model.viewBox;
+export function characterSvg(model: RenderModel, pixelHeight = 600, o: SvgOptions = {}): string {
+    const [x, y, w, h] = o.view ?? model.viewBox;
     const width = Math.round((pixelHeight * w) / h);
     const items = drawables(model.parts);
     const grads = gradientRegistry(`g${hash(JSON.stringify(items.map((d) => d.fill)))}_`);
     const body = items
-        .map((d) => pathSvg(d, d.tone ? TONE_PLACEHOLDER : grads.url(d.fill)))
+        .map((d) => pathSvg(d, d.tone ? toneFill(d.tone, o.toneCell) : grads.url(d.fill)))
         .join('');
-    const defs = grads.list().length
-        ? `<defs>${grads
-              .list()
-              .map(({ id, paint }) => {
-                  const e = gradientEnds(paint.angle);
-                  return `<linearGradient id="${id}" x1="${fmt(e.x1)}" y1="${fmt(e.y1)}" x2="${fmt(e.x2)}" y2="${fmt(e.y2)}">${stops(paint)}</linearGradient>`;
-              })
-              .join('')}</defs>`
+    const tones = o.toneCell
+        ? tonePatterns(
+              items.flatMap((d) => (d.tone ? [d.tone] : [])),
+              o.toneCell,
+          )
         : '';
+    const defs =
+        grads.list().length || tones
+            ? `<defs>${tones}${grads
+                  .list()
+                  .map(({ id, paint }) => {
+                      const e = gradientEnds(paint.angle);
+                      return `<linearGradient id="${id}" x1="${fmt(e.x1)}" y1="${fmt(e.y1)}" x2="${fmt(e.x2)}" y2="${fmt(e.y2)}">${stops(paint)}</linearGradient>`;
+                  })
+                  .join('')}</defs>`
+            : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(x)} ${fmt(y)} ${fmt(w)} ${fmt(h)}" width="${width}" height="${pixelHeight}">${defs}${body}</svg>`;
 }

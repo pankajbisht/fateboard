@@ -1,17 +1,35 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { RECIPES, fromRecipe } from '@/character/data/recipes';
+import type { Acting } from '@/character/acting/types';
+import { DEFAULT_CAMERA } from '@/character/schema/parse';
+import { newScene } from '@/scene/schema/parse';
 import { createHarness } from '@/test/sliceHarness';
 import { createFakeCanvas } from '@/test/fakeCanvas';
 import { createFightSlice, type FightSlice } from '../createFightSlice';
 
-const { saved, restore } = vi.hoisted(() => ({
-    saved: [] as unknown[],
-    restore: vi.fn(async (_g: unknown) => true),
+const { saved, restore, build, group, frames } = vi.hoisted(() => {
+    const group = {
+        scale: () => {},
+        set: () => {},
+        setCoords: () => {},
+        fightClip: { count: 24, fps: 12 },
+    };
+    return {
+        saved: [] as unknown[],
+        restore: vi.fn(async (..._a: unknown[]) => true),
+        // drawing needs a DOM and a worker (covered in scene/__tests__/clipBoard.test.ts); here only the call
+        build: vi.fn(async (..._a: unknown[]) => group as unknown),
+        group,
+        frames: { the: 'frame cache' },
+    };
+});
+vi.mock('@/scene/clips/board', async (real) => ({
+    ...(await real<typeof import('@/scene/clips/board')>()),
+    restoreClip: restore,
+    buildClipObject: build,
 }));
-vi.mock('@/scene/board', async (real) => ({
-    ...(await real<typeof import('@/scene/board')>()),
-    restoreFightClipFrames: restore,
-}));
+vi.mock('@/scene/clips/clipFrames', () => ({ clipFrames: () => frames }));
 vi.mock('@/lib/storage', () => ({
     comboStorage: {
         loadLibrary: async () => [...saved],
@@ -88,11 +106,89 @@ describe('fight slice (docs/COMBAT_PACK.md)', () => {
         canvas.add({ id: 'plain' } as never);
         await vi.waitFor(() => expect(render).toHaveBeenCalled());
         expect(restore).toHaveBeenCalledTimes(1);
-        expect(restore.mock.calls[0][0]).toBe(poster);
+        expect(restore.mock.calls[0]).toEqual([poster, frames]);
 
         h.get().unregisterFightClipEvents(canvas as never);
         canvas.add({ ...poster } as never);
         await new Promise((r) => setTimeout(r, 0));
         expect(restore).toHaveBeenCalledTimes(1);
+    });
+});
+
+// 2026-12-04 (owner): animation for one character too, and for two or more (docs/COMBAT_PACK.md "Acting clips")
+describe('acting clips', () => {
+    const acting: Acting = {
+        posture: 'wave',
+        eyes: 'blink',
+        mouth: 'talk',
+        hair: 'still',
+        seconds: 2,
+    };
+    const scene = () => ({
+        ...newScene(),
+        actors: [
+            {
+                id: 'a',
+                character: fromRecipe(RECIPES[4], 'a'),
+                x: 0,
+                z: 0,
+                facing: 0,
+                lookAt: null,
+            },
+        ],
+    });
+
+    it('does nothing without a canvas, a scene or anyone chosen', async () => {
+        expect(await make().get().placeActingClip(['a'], acting)).toBe(false);
+        const canvas = createFakeCanvas();
+        expect(await make({ canvas }).get().placeActingClip(['a'], acting)).toBe(false);
+        expect(await make({ canvas, studioScene: scene() }).get().placeActingClip([], acting)).toBe(
+            false,
+        );
+    });
+
+    it('places one character acting as a clip at the playhead and stretches the timeline', async () => {
+        build.mockClear();
+        const canvas = createFakeCanvas();
+        const setAnimDuration = vi.fn();
+        const h = make({
+            canvas,
+            studioScene: scene(),
+            currentTime: 500,
+            animDuration: 1000,
+            setAnimDuration,
+        });
+        expect(await h.get().placeActingClip(['a'], acting)).toBe(true);
+        expect(build).toHaveBeenCalledTimes(1);
+        const [recipe, , start, cache] = build.mock.calls[0];
+        expect(recipe).toMatchObject({ kind: 'acting', ids: ['a'], acting });
+        expect(start).toBe(500);
+        // the studio preview's cache: a clip previewed first costs nothing to place
+        expect(cache).toBe(frames);
+        expect(canvas.getObjects()).toContain(group);
+        // 24 drawings at 12 a second, from 500 ms
+        expect(setAnimDuration).toHaveBeenCalledWith(2500);
+    });
+
+    it('refuses characters who are not in the scene, and a clip that cannot be drawn', async () => {
+        const showToast = vi.fn();
+        const h = make({ canvas: createFakeCanvas(), studioScene: scene(), showToast });
+        expect(await h.get().placeActingClip(['nobody'], acting)).toBe(false);
+        expect(showToast).toHaveBeenCalled();
+        build.mockResolvedValueOnce(null);
+        expect(await h.get().placeActingClip(['a'], acting)).toBe(false);
+        expect(showToast).toHaveBeenCalledTimes(2);
+    });
+
+    it("places the Character Studio's character on its own", async () => {
+        build.mockClear();
+        const canvas = createFakeCanvas();
+        const character = fromRecipe(RECIPES[4], 'solo');
+        expect(await make({ canvas }).get().placeCharacterClip(acting)).toBe(false);
+        const h = make({ canvas, studioCharacter: character, studioCamera: DEFAULT_CAMERA });
+        expect(await h.get().placeCharacterClip(acting)).toBe(true);
+        expect(build.mock.calls[0][0]).toMatchObject({ kind: 'character', acting });
+        expect(build.mock.calls[0][1]).toBe(`${character.name} acting`);
+        expect(canvas.getObjects()).toContain(group);
     });
 });

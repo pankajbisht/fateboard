@@ -454,6 +454,8 @@
     "pinClip",
     "pinchZoom",
     "pixelate",
+    "placeActingClip",
+    "placeCharacterClip",
     "placeClipData",
     "placeFightClip",
     "placeStudioCharacter",

@@ -28,8 +28,10 @@ export async function encodeMp4(job: Mp4Job): Promise<Blob> {
     } catch {
         throw new Error(WEBCODECS_UNSUPPORTED);
     }
+    // Baseline first: it has no B-frames. Main / High may reorder frames (Firefox on Linux does, via x264), and
+    // mp4-muxer then throws "Timestamps must be monotonically increasing" (BUG-307).
     let codec: string | null = null;
-    for (const c of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e', 'avc1.42001f']) {
+    for (const c of ['avc1.42003e', 'avc1.42001f', 'avc1.4d0033', 'avc1.640033']) {
         const res = await VideoEncoder.isConfigSupported({
             codec: c,
             width,

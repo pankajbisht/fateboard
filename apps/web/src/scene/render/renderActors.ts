@@ -63,10 +63,15 @@ export function actorItems(
 export function withSceneWind(c: Character, set: Scene['set'], facing: number): Character {
     const wind = set.wind ?? 0;
     if (wind <= 0 || wind < (c.effects?.wind ?? 0)) return c;
-    const a = ((set.windDir ?? 0) * Math.PI) / 180;
-    const rig = apply(rotY(-facing), [Math.cos(a), 0, Math.sin(a)]);
-    const windDir = ((((Math.atan2(rig[2], rig[0]) * 180) / Math.PI) % 360) + 360) % 360;
+    const windDir = rigWindDir(set.windDir ?? 0, facing);
     return { ...c, effects: { ...NO_EFFECTS, ...c.effects, wind, windDir } };
+}
+
+/** A world wind direction (degrees, 0 = +x, 90 = +z) in the rig of a body facing `facing` (effects `windDir`). */
+export function rigWindDir(worldDir: number, facing: number): number {
+    const a = (worldDir * Math.PI) / 180;
+    const rig = apply(rotY(-facing), [Math.cos(a), 0, Math.sin(a)]);
+    return ((((Math.atan2(rig[2], rig[0]) * 180) / Math.PI) % 360) + 360) % 360;
 }
 
 interface Drawn {
