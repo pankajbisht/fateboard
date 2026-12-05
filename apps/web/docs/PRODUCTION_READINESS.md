@@ -57,8 +57,8 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
    `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the
    Character Studio, Animate, place a walk clip and play it on the timeline.
 
-Should fix soon (not blocking): a `fate-perf` pass on the editor route (+66 KB gzip
-since 11-25, `store` chunk 208 KB gzip), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
+Should fix soon (not blocking): the editor route weight (+66 KB gzip since 11-25, `store` chunk 208 KB
+gzip; measured 2026-12-05, spread over many features, ranked cuts in PERFORMANCE_AUDIT P13 wait for an owner choice), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
 Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder moves to tar 8).
 
 ## Known limits (accepted, documented)
