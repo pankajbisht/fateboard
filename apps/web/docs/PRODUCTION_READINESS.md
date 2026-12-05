@@ -42,7 +42,7 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 | Browsers / devices | ✅     | Chromium, Firefox and WebKit (desktop + iPad emulation) in CI since PR #50; MP4 export fixed for Linux Firefox (BUG-307). Not tested on real iOS / Android devices. |
 | Tests              | ✅     | 3728 unit tests (433 files) pass, 1 skipped; coverage 79.9 % lines / 78.4 % statements / 79.0 % functions / 69.8 % branches vs ratchet 54 / 52 / 54 / 45. |
 | Code quality       | ✅     | Lint 0 errors, 1 warning = the ratchet (the `any` in `SliceCreator`); Prettier + type-check clean; metrics flag 46 of 154 hotspot files (size / `any`), none of them new. |
-| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-160, BUG-161 (Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
+| Security           | ✅     | `pnpm audit --prod`: 0 vulnerabilities. CSP meta in every page (`script-src 'self'` + hash; the clip worker is same-origin); Google Fonts link and Google Analytics removed (fonts self-hosted). Accepted: BUG-161 (BUG-160 fixed 2026-12-05, Q13). Desktop CI's full audit (dev tools included) failed on 19 `tar` < 8 advisories in electron-builder / node-gyp, build-time only: ignored by exact ID until upstream moves to tar 8 (BUG-305); `pnpm run audit` in `apps/desktop` now passes (2 moderate `minimatch` left, below the gate). |
 | Operations         | ⚠️     | Live: `main` 62b8714 (Pages deploy 2026-11-28). PR #50: CI green after 5 fix rounds (BUG-305…310), container image built in CI. `main` 51f95a2: Web CI/CD failed on BUG-311 → deploy skipped; Desktop CI's macOS job never got a runner (GitHub capacity; re-run). Rollback = revert the merge. No remote error reporting (owner: local log only). |
 | Docs               | ⚠️     | Acting clips documented (COMBAT_PACK §10, STATE, COMPONENTS, DECISIONS, CHARACTER_STUDIO). New: BUG-304 (§10 names files that do not exist). |
 
@@ -69,7 +69,8 @@ Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder mov
   ratchet (`--max-warnings 1`) stops new ones. Tests and `src/types` may still use `any`.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
 - **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.
-- **Opened files are trusted for image addresses** (BUG-160, decision Q13) and have no size limit (BUG-161).
+- **Opened files have no size limit** (BUG-161). Their image addresses are no longer trusted: only local images
+  load (BUG-160 fixed 2026-12-05, Q13).
 - **Storage can be cleared by the browser** (BUG-174): no persistent-storage request yet; Save Board is the backup.
 - **opendb-store hides failures by design**: our adapter (`lib/storage/adapters/opendbIndexed.ts`) turns them back
   into errors, pinned by tests. A strict mode in opendb-store itself would make the adapter much simpler.

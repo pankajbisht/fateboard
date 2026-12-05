@@ -187,3 +187,26 @@ test('a saved board the browser cannot read is kept, not replaced by the empty b
     ).toBe(true);
     consoleErrors.length = 0;
 });
+
+test('an opened SVG never fetches images from another site (BUG-160)', async ({ editor, page }) => {
+    const fetched: string[] = [];
+    await page.route('https://tracker.example/**', (route) => {
+        fetched.push(route.request().url());
+        return route.fulfill({ status: 200, contentType: 'image/png', body: '' });
+    });
+    const before = (await editor.objects()).length;
+    const svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80">' +
+        '<image href="https://tracker.example/opened.png" width="40" height="40"/>' +
+        '<rect width="60" height="60" fill="#e11d48"/></svg>';
+    await openFile(page, {
+        name: 'shared.svg',
+        mimeType: 'image/svg+xml',
+        buffer: Buffer.from(svg),
+    });
+    await expect(
+        page.getByText(/1 image that loads from another site was left out of "shared.svg"/),
+    ).toBeVisible();
+    await expect.poll(async () => (await editor.objects()).length).toBe(before + 1);
+    expect(fetched).toEqual([]);
+});

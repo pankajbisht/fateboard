@@ -5,6 +5,8 @@ import * as fabric from 'fabric';
 import { importFabricJSON } from './importFabricJSON';
 import { useStore } from '@/store';
 import { unpackProject } from '@/lib/fileFormat/fateboardFile';
+import { dropRemoteRefs } from '@/lib/fileFormat/localSources';
+import { reportLeftOut } from './leftOut';
 
 // export async function importFile(
 //   canvas: fabric.Canvas,
@@ -62,12 +64,16 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
         /* not JSON: the board importer reports it */
     }
     if (isProjectJSON(data)) {
+        // only images that travel with the file or come from this site (BUG-160)
+        const local = dropRemoteRefs(data);
+        if (local.dropped) text = JSON.stringify(local.value);
         const ok = await useStore.getState().importProject?.(text);
         if (!ok)
             void useStore.getState().alertDialog({
                 title: "Can't open project",
                 message: `"${file.name}" is not a valid Fateboard project.`,
             });
+        else reportLeftOut(file.name, local.dropped);
         return;
     }
     return importFabricJSON(canvas, file);
