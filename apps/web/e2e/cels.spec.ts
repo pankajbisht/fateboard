@@ -95,7 +95,7 @@ test('onion skin shows the other drawings, outlined, with the light table on', a
         .toMatchObject({ on: true, mode: 'keys', outline: true });
 
     // the ghost of drawing 1 is painted over the board (red channel where the rectangle was)
-    const box = await editor.canvasBox();
+    const box = await editor.settledCanvasBox();
     const shot = await page.screenshot({ clip: box });
     expect(shot.byteLength).toBeGreaterThan(0);
     await expect.poll(() => editor.state('lightTable')).toBe(true);
