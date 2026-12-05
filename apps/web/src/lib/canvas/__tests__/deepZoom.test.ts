@@ -13,6 +13,7 @@ import {
     type BoardView,
 } from '../deepZoom';
 import { cacheTooBig, installCrispCache } from '../crispCache';
+import { MAX_BACKSTORE_AREA } from '../renderRatio';
 
 /** A page-sized canvas double with the DOM bits deepZoom touches. */
 function fakeCanvas(pageW = 1000, pageH = 800) {
@@ -67,6 +68,27 @@ describe('board window', () => {
         });
         expect(visibleWindow(board({ page: { w: 0, h: 10 } }))).toBeNull();
         expect(visibleWindow(board({ view: { w: 0, h: 0 } }))).toBeNull(); // not measured yet
+    });
+
+    it('on an iPhone or iPad, a window never passes the area Safari can draw (BUG-238)', () => {
+        // iPadOS Safari on a 1440p external display (Stage Manager): 2560 × 1440 CSS px at 2x
+        const view = { view: { w: 2560, h: 1440 }, scroll: { x: 2000, y: 2000 } };
+        const area = (w: { ww: number; wh: number; ratio: number }) =>
+            Math.ceil(w.ww * w.ratio) * Math.ceil(w.wh * w.ratio);
+        vi.stubGlobal('navigator', {
+            userAgent: 'Macintosh',
+            platform: 'MacIntel',
+            maxTouchPoints: 5,
+        });
+        try {
+            const w = visibleWindow(board(view))!;
+            expect(area(w)).toBeLessThanOrEqual(MAX_BACKSTORE_AREA);
+            expect(windowCovers(w, board(view))).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+        // a desktop browser has no such limit: full density
+        expect(visibleWindow(board(view))!.ratio).toBe(20);
     });
 
     it('reaches past the page into the pasteboard, never past the stage (BUG-234)', () => {
