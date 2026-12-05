@@ -28,7 +28,7 @@ incomplete), **PARTIAL** (part done), **N/A** (does not apply, with the reason).
 | 10  | One render per frame          | USED                                                                                                                                               | Low                  | none            |
 | 11  | Live stroke on the top canvas | PARTIAL                                                                                                                                            | Medium               | P6              |
 | 12  | Object caching                | WRONGLY USED (BUG-149)                                                                                                                             | Medium               | BUG-149         |
-| 13  | Offscreen culling + DPR cap   | WRONGLY USED (area)                                                                                                                                | UNKNOWN              | P12             |
+| 13  | Offscreen culling + DPR cap   | USED (2026-12-05, P12: area cap on iPhone / iPad; device check pending)                                                                            | Low                  | P12             |
 | 14  | Coalesced pointer events      | USED (2026-11-27, P3: Stamp brush)                                                                                                                 | High                 | P3              |
 | 15  | Brush textures cached         | USED                                                                                                                                               | Low                  | none            |
 | 16  | Layer raster caching          | PARTIAL                                                                                                                                            | High                 | design §4.3     |
@@ -129,12 +129,15 @@ cached (`StampStroke.ts:79`, `variableWidthBrush.ts:180`, bucket fill). Shapes, 
 `objectCaching: false` and a full-size bitmap are the worst case (item 6). Follow BUG-149's per-type policy; P1
 removes most of the image cost.
 
-**13. Offscreen culling and DPR: WRONGLY USED (area).** `skipOffscreen`: USED (Fabric default `true`, never
-overridden). DPR: design board backstore = `devicePixelRatio × on-screen scale`, capped at 8192 px **a side**
-(`lib/canvas/renderRatio.ts:2, 27`); the whiteboard uses Fabric's plain DPR at viewport size (fine). Gap: no
-**area** cap. docs/LIMITATIONS.md says iPhone / iPad Safari before iOS 18 blanks canvases above 16.7 M px; a
-1920 × 1080 page at ratio 4 is 7680 × 4320 = 33 M px with every side under 8192, times two canvases (lower +
-upper) plus the stamp layer and compositor buffers. BUG-238, **UNKNOWN - verify on an iPad with iOS 17** (P12).
+**13. Offscreen culling and DPR: USED (2026-12-05, P12).** `skipOffscreen`: USED (Fabric default `true`, never
+overridden). DPR: since BUG-108 the design board draws only the visible window (the view plus a 96 CSS px margin)
+at the screen's density (`boardDensity` in `lib/canvas/renderRatio.ts`, used by `lib/canvas/deepZoom.ts`), so a
+buffer no longer grows with the page or the zoom: about 7.7 M px on a 13" iPad Pro, 6.3 M px on an iPhone. It
+could still pass the 16.7 M px that iPhone / iPad Safari before iOS 18 can draw (docs/LIMITATIONS.md) when an
+iPad shows Safari on a large external display (2560 × 1440 at 2x is 18 M px), so on Apple touch devices only
+(`isAppleTouch`, owner 2026-12-05) the density is also capped by area (`MAX_BACKSTORE_AREA`); desktop is
+unchanged. The whiteboard uses Fabric's plain DPR at viewport size (fine). BUG-238 stays open:
+**UNKNOWN - verify on an iPad with iOS 17** (and total canvas memory in Safari's Web Inspector, Graphics tab).
 
 **14. Input throttling / coalesced events: NOT USED.** Fabric 7 listens to `mouse*` + `touch*` because
 `enablePointerEvents` is never set (default `false`, `Canvas.mjs:73`); the touch layer forwards `TouchEvent`s
@@ -1180,7 +1183,13 @@ Run: `pnpm run e2e perf-budget --reporter=line`. Note the Undo button's accessib
 shape label come from `e2e/data-safety.spec.ts`; if Open Board asks to confirm replacing the board, click that
 button first (`UNKNOWN - verify`, data-safety's `openFile` does not).
 
-### P12. Cap the design backstore by area too (item 13, BUG-238) — verify first
+### P12. Cap the design backstore by area too (item 13, BUG-238) — done 2026-12-05 (Apple touch only)
+
+**Done (2026-12-05):** the owner chose the cap on Apple touch devices only. The code below was written before
+BUG-108; what landed is `boardDensity(dpr, w, h, maxArea)` on the window size (`deepZoom.ts` `densityOf`), with
+`maxArea` = `MAX_BACKSTORE_AREA` when `isAppleTouch()`, else no limit. Still to do: check on an iPad with iOS 17.
+
+Original plan:
 
 Only after BUG-238 is confirmed on an iPad with iOS 17. `lib/canvas/renderRatio.ts`:
 

@@ -52,8 +52,11 @@ export type BoardView = {
     margin?: number;
 };
 
-const densityOf = (o: BoardView) =>
-    boardDensity(o.dpr, Math.max(o.view.w, o.view.h) + 2 * (o.margin ?? WINDOW_MARGIN_CSS));
+/** The window's density: its largest size (the view plus the margin) stays within the canvas limits. */
+const densityOf = (o: BoardView) => {
+    const m = 2 * (o.margin ?? WINDOW_MARGIN_CSS);
+    return boardDensity(o.dpr, o.view.w + m, o.view.h + m);
+};
 
 /** The window for this view: the visible part of the stage plus a margin, on whole device px. */
 export function visibleWindow(o: BoardView): ZoomWindow | null {
