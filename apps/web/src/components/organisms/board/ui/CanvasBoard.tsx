@@ -15,7 +15,7 @@ import { isTextFloatTarget } from '@/lib/textTargets';
 import { useDesignCanvasSize, useKeepBoardView } from '@/hooks/board/useDesignCanvasSize';
 import { usePageShown } from '@/hooks/board/usePageShown';
 import { sceneToClient } from '@/lib/canvas/deepZoom';
-import { fitStage, pageFitScale, stageMargin } from '@/lib/canvas/pageFit';
+import { fitStage, pageFitScale, stageMargin, settledView } from '@/lib/canvas/pageFit';
 import { pageFrameExtent } from '@/lib/document/printMarks';
 import { PageOverlays } from './PageOverlays';
 import NotePins from '@/components/organisms/notes/NotePins';
@@ -315,7 +315,8 @@ function CanvasSurface({ mode, pageSize }: { mode: CanvasMode; pageSize?: Canvas
         if (!el) return;
 
         const onScroll = () => setScrollPos({ x: el.scrollLeft, y: el.scrollTop });
-        const measure = () => setViewport({ w: el.clientWidth, h: el.clientHeight });
+        const measure = () =>
+            setViewport((was) => settledView(was, { w: el.clientWidth, h: el.clientHeight }));
 
         el.addEventListener('scroll', onScroll, { passive: true });
         const ro = new ResizeObserver(measure);

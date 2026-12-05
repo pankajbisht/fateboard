@@ -167,3 +167,23 @@ for (const size of ['default', 'Instagram Post'] as const) {
         expect(sizes).toHaveLength(1);
     });
 }
+
+// BUG-317: a board 757.5 px tall reads clientHeight 757 or 758 on a layout change of a fraction of a px
+test('a 1 px change of the board does not refit the page (BUG-317)', async ({ editor, page }) => {
+    await page.goto('/setting');
+    await page.getByRole('combobox', { name: 'Canvas size' }).click();
+    await page.getByRole('option', { name: /Instagram Post/ }).click(); // fitted by the height
+    await editor.open();
+    await expect.poll(async () => (await geometry(editor)).page).toEqual([1080, 1080]);
+    await page.waitForTimeout(500);
+    const board = page.locator('[data-board-scroll]');
+    const height = () => board.evaluate((el) => el.clientHeight);
+    const before = {
+        height: await height(),
+        page: await editor.page.evaluate(() => window.__fateboard!.pageRect()),
+    };
+    await board.evaluate((el) => (el.style.marginBottom = '1px'));
+    await expect.poll(height).toBe(before.height - 1);
+    await page.waitForTimeout(500); // proves that no refit follows
+    expect(await editor.page.evaluate(() => window.__fateboard!.pageRect())).toEqual(before.page);
+});

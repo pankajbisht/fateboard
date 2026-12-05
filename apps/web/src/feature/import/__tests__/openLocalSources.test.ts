@@ -3,7 +3,7 @@
  * travel with the file or come from this site; the rest is left out before anything is fetched, and a toast says
  * how many.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- the store and canvas are test doubles */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useStore } from '@/store';
 import { createFakeCanvas } from '@/test/fakeCanvas';
