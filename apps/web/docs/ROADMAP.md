@@ -265,3 +265,21 @@ browser extension, mobile apps, analytics (remote service), smudge / paint mixin
 | 10  | Shared styles, components with overrides, auto layout | ✅ |
 | 11  | Vector PDF, PDF / PSD import (pdfjs-dist + ag-psd, owner yes 2026-12-03) | ✅ |
 | 12  | Sharing, live collaboration, SSO, roles, audit log (needs the backend: BACKEND.md; owner 2026-12-03: later) | ⬜ |
+
+## Next (2026-12-05): what is left after PR #61
+
+Owner (2026-12-05): "execute the plan", in this order. Status: ✅ done · ⏳ in progress · ⬜ not started.
+
+| #   | Task | Status |
+| --- | ---- | ------ |
+| 0   | Clean-up: remove the merged `fate-ci-fix` worktree; carry the Firefox bucket-test fix from `feature/symmetry` (`6d63439`, never on `main`); renumber colliding bug IDs (branch BUG-304 / 305 → BUG-313 / 314, second BUG-235 → BUG-315) | ✅ |
+| 1   | Ship `main`: CI passed + GitHub Pages deploy for `c42fb37`; live routes 200 / 404 checked. Left for the owner: re-run Desktop CI's macOS job (no runner), the hand check in "Before the next deploy" | ✅ |
+| 2   | Land pro animation phases 1–4 (F4 9a–d) from the `fate-animation` worktree: commit, merge `main`, checks + unit + animation E2E | ⏳ |
+| 3   | Pro animation phase 5: Character Studio skeleton keyframing (F4 9e) | ⬜ |
+| 4   | Medium bugs BUG-159, BUG-160, BUG-238, BUG-288 + a `fate-perf` pass on the editor route (+66 KB gzip, `store` chunk 208 KB) | ⬜ |
+| 5   | Minor bugs by area: animation (183, 184, 248–251, 284, 302–304, 314; re-check after 9a–d), perf (149, 150, 164, 226, 232, 233, 239), pages / layers / export (231, 235, 236, 237, 240, 242, 245), phones / touch (217, 218, 229, 241, 274, 312), canvas tools (193–195, 198, 203, 207, 223, 225, 230, 244, 278, 293, 315), characters / props (273, 276, 301), tests / a11y / docs / SEO (197, 199, 201, 205, 210, 277, 297, 313) | ⬜ |
+| 6   | i18n (task 17 above): measure what is left, then panel by panel with `i18nCoverage.test.ts` widened each time | ⬜ |
+| 7   | Desktop without certificates: D4 security review; D7 download page + the unsigned parts of D5 (CI matrix, checksums, SBOM) | ⬜ |
+
+Blocked on the owner: signing certificates (D5 signing, D6 auto-update, D8), the backend (gap 12, in-app AI),
+browser extension, mobile apps, smudge / paint mixing (raster layer type). BUG-305 waits on electron-builder + tar 8.
