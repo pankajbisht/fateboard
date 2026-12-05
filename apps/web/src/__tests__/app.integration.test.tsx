@@ -65,6 +65,10 @@ vi.mock('fabric', () => {
     class FabricText extends FabricObject {}
     class Line extends FabricObject {}
     class BaseBrush {}
+    // RootLayout keeps images that cannot load as placeholders (installMissingImages)
+    class FabricImage {
+        static fromObject() {}
+    }
 
     return {
         Canvas,
@@ -81,6 +85,7 @@ vi.mock('fabric', () => {
         Gradient,
         Line,
         BaseBrush,
+        FabricImage,
         classRegistry: { setClass() {} },
         fabric: { Canvas },
     };

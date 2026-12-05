@@ -34,7 +34,7 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 | Area               | Status | Evidence |
 | ------------------ | ------ | -------- |
 | Core editing flows | ✅     | Full E2E, 665 tests (Chromium + Firefox, `--workers=2`, 20.1 min at load 12–18): 659 passed. The 6 failures were all Firefox (symmetry, text, text-tools: timeouts, one console-guard flake as BUG-205); those 3 specs rerun alone on Firefox: 13 / 13 passed. `e2e/acting.spec.ts` passed on both browsers. CI (PR #50, last run): E2E Chromium, Firefox and WebKit, 3 shards each, all green; `main`'s run: one iPad WebKit flake (BUG-311, fixed), one more passed on retry (BUG-312, open). |
-| Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39). Still open: BUG-159 (Medium, load / data loss). |
+| Data safety        | ⚠️     | Much better: BUG-174 (High, persistent storage) and BUG-187 (startup save race) fixed 2026-12-01; one editor tab saves at a time (f51cb39); an image that cannot load stays as a placeholder and template photos travel with the board (BUG-159, 2026-12-05). |
 | Architecture       | ✅     | Guard tests green in the unit run (store keys, store API baseline with the new `placeActingClip`, storage boundary, file budget, guardrails). Clip slices load the scene code with `import()`, not statically. |
 | Robustness         | ✅     | Error boundary with autosave download / reset; failed chunk loads land there. Clips now bake in a worker (`scene/clips/clips.worker.ts`), so a long clip no longer hangs the page. |
 | Performance        | ⚠️     | Startup 136.4 KB gzip in 13 files (+3.1 KB since 11-25). Editor route +401.9 KB (own 75.8 KB) vs +336 KB on 11-25; the `store` chunk is 207.6 KB gzip own (631 kB raw); the build warns about chunks over 500 kB (`store`, `clips.worker` 462 kB raw). Growth over 43 commits, not attributed to one change (`main`'s build not compared). |
@@ -57,7 +57,7 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
    `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the
    Character Studio, Animate, place a walk clip and play it on the timeline.
 
-Should fix soon (not blocking): **BUG-159** (load / data loss), a `fate-perf` pass on the editor route (+66 KB gzip
+Should fix soon (not blocking): a `fate-perf` pass on the editor route (+66 KB gzip
 since 11-25, `store` chunk 208 KB gzip), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
 Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder moves to tar 8).
 

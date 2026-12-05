@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FabricObject } from 'fabric';
+import * as fabric from 'fabric';
 
 import { createTemplateSlice } from '@/store/slices/templateSlice';
 import type { DesignTemplate } from '@/components/organisms/effects/designTemplate.types';
@@ -70,5 +71,29 @@ describe('templateSlice.applyDesignTemplate (BUG-008, BUG-007)', () => {
         expect(bounds(box)).toEqual({ left: 100, top: 50 });
         expect(bounds(dot)).toEqual({ left: 900, top: 400 });
         expect(bounds(title)).toEqual({ left: 80, top: 500 });
+    });
+});
+
+describe('template photos travel with the board (BUG-159)', () => {
+    it('a photo is placed from a data: URL, not from the site address', async () => {
+        const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' });
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            blob: async () => blob,
+        } as Response);
+        const fromURL = vi
+            .spyOn(fabric.FabricImage, 'fromURL')
+            .mockImplementation(async (src) => new fabric.FabricImage(src as never));
+        const canvas = createFakeCanvas();
+        const h = createHarness([createTemplateSlice as any], { canvas });
+        const photo = { id: 'p', type: 'image', left: 0, top: 0, width: 100, height: 80 };
+        h.set({
+            designTemplates: [
+                { ...TEMPLATE, objects: [{ ...photo, src: '/template/morning.jpg' }] },
+            ],
+        });
+        await h.get().applyDesignTemplate('test-template');
+        expect(fromURL).toHaveBeenCalledWith('data:image/jpeg;base64,/9j/4A==', expect.anything());
+        vi.restoreAllMocks();
     });
 });

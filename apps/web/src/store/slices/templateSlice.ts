@@ -13,6 +13,7 @@ import type {
 } from '@/components/organisms/effects/designTemplate.types';
 
 import type { SliceCreator } from '@/store/types';
+import { embedImageSource } from '@/lib/fileFormat/embedImage';
 
 // ============================================================
 // CONFIG
@@ -636,15 +637,11 @@ async function createTemplateObject(object: DesignTemplateObject): Promise<Fabri
 
         case 'image': {
             try {
-                const image = await FabricImage.fromURL(object.src, {
+                const image = await FabricImage.fromURL(await embedImageSource(object.src), {
                     crossOrigin: 'anonymous',
                 });
 
-                const {
-                    width: sourceWidth,
-
-                    height: sourceHeight,
-                } = image.getOriginalSize();
+                const { width: sourceWidth, height: sourceHeight } = image.getOriginalSize();
 
                 if (!sourceWidth || !sourceHeight) {
                     console.warn('Template image has no size:', object.src);

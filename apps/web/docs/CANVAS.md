@@ -110,7 +110,10 @@ survives `clone()` (copy / paste, symmetry copies). Its SVG export is an embedde
 a JS box blur where `ctx.filter` is missing) and `_createBaseSVGMarkup` in an `feGaussianBlur` filter;
 `installCrispCache()` (`lib/canvas/crispCache.ts`) makes `shouldCache()` false for an object whose cache would pass
 Fabric's `maxCacheSideLimit` / `perfLimitSizeTotal` (it would be stretched, so it draws as vectors instead), unless it
-`needsItsOwnCache()`.
+`needsItsOwnCache()`; `installMissingImages()` (`lib/canvas/missingImage.ts`, BUG-159) wraps `FabricImage.fromObject`
+(every load path: page open, undo, paste, clips) so an image that fails to load becomes a grey crossed placeholder
+that saves its original `src`, filters and crop instead of being dropped by `enlivenObjects` (`missingSourceOf(obj)`
+gives that source). Template photos are placed as `data:` URLs (`lib/fileFormat/embedImage.ts`).
 
 `installPaintStack()` (`lib/canvas/paintStackRender.ts`, 2026-12-03; SVG in `paintStackSvg.ts`) draws `paintStack`: each extra
 paint is one more pass of the object's own fill / stroke routine with another paint swapped in; such an object always has its
