@@ -97,8 +97,15 @@ describe('panel consistency', () => {
             '/src/components/organisms/animation/PresetTile.tsx',
             '/src/components/organisms/animation/TimelineTrack.tsx',
         ]);
-        // the curve editor draws its graph; nothing else hand-draws icons
-        const files = ANIMATION.filter((f) => !f.endsWith('/CurveEditor.tsx'));
+        // the curve editor, the graph editor, the motion path handles and the rig's bones draw graphs (data,
+        // not icons); nothing else hand-draws icons
+        const GRAPHS = [
+            '/CurveEditor.tsx',
+            '/GraphEditor.tsx',
+            '/MotionPathHandles.tsx',
+            '/RigOverlay.tsx',
+        ];
+        const files = ANIMATION.filter((f) => !GRAPHS.some((g) => f.endsWith(g)));
         expect(hits(files, /<svg\b|an-hover/)).toEqual([]);
         expect(
             hits(

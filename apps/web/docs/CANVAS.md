@@ -92,10 +92,11 @@ back):
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------ |
 | text box in typing mode                                                     | its `_savedProps` (selectable, movement locks…)                                     | Fabric locks a text box while editing      |
 | shown mid-animation (`__animRest`, set by `animation/engine.applyTracksAt`) | the rest values of the props its track animates, and the full text for a typewriter | saves never hold animated values (BUG-011) |
+| a rig bone shown posed (`__animRest` + runtime `__rigRest`, set by `animation/rig/rigModel.applyRigAt`) | its rest transform (left, top, angle, scale, skew) | the parent's swing is never saved into the part |
 
 Custom props in use: `id`, `name` (layers), `_locked` (lock), `customId`, `customType` (`'shape'`,
 `'connector-handle'`…), `shapeId`, `isTextShape`, `textInset` (text-in-shape), `connectorData` (connectors), `animId`
-(animation), `isFreehand` (brush), `layerBlur` (layer blur radius, BUG-220), `paintStack` (extra fills and strokes, inner shadow;
+(animation; also the bone id of a rig), `rig` (cut-out rig bone: parent, pivot, pin, bind), `isFreehand` (brush), `layerBlur` (layer blur radius, BUG-220), `paintStack` (extra fills and strokes, inner shadow;
 plain data, replaced and never changed in place), `excludeFromExport`/`excludeFromLayers`/`excludeFromSnap`/`isHelper`/`_isHelper`
 (helpers), `linkId` (linked clones, saved), `__thumbRev`, `__text`, `__box`, `__group` (runtime-only refs). The old
 `__master` / `__instances` clone refs are gone (2026-11-07): links are the saved `linkId`.
@@ -263,13 +264,18 @@ helpers (`excludeFromExport` / `excludeFromLayers` / `_isHelper`) draw above all
 Two host hooks (2026-11-17, Document slice): `underlay` (a master page's objects, drawn first in every render
 and in SVG, never in the stack, never hit) and `paintOverlay` (margin / column guides, then the timeline's onion
 skin and motion paths (Timeline slice, `src/animation/overlay/`), only when drawing the editor's own canvas element,
-so never in exports or thumbnails). More canvas-level saved props: `pageSetup`,
+so never in exports or thumbnails). More canvas-level saved props: `rigPoses` (the rig pose library), `pageSetup`,
 `pageRole`, `masterId` (`lib/canvas/canvasProp.ts` accessors), `pageNotes` (note pins, Notes slice, 2026-11-17: drawn
 as DOM over the board by `NotePins`, so never in exports; positions from `sceneToClient` in `lib/canvas/deepZoom.ts`,
 the same mapping the text / node floats use, recomputed once per frame after a render, and an object walk only when a
 note is linked).
 One plain layer (every old document) takes Fabric's own path. Exports, thumbnails and video frames go through
 `_renderObjects`, so they show layers too.
+Two more host hooks (2026-12-04, frame-by-frame animation): `celFilter` (from `lib/canvas/cels.ts`: objects on a cel
+layer whose drawing is not exposed at the canvas time are left out of the render, hit testing and SVG; null and free
+when the page has no cel layer; the objects are never changed, so saving and undo see them as they are) and
+`layerFade` (the light table: a leaf drawn at lower opacity, editor element only). The SVG writer is
+`lib/canvas/layerSvg.ts`.
 
 ## Performance notes
 

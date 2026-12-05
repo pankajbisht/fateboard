@@ -18,7 +18,7 @@ Earlier reviews, short: 2026-11-09 first pipeline red (missing `VITE_SITE_URL`, 
 changes lost on reload) found and fixed before deploy. 2026-11-25 monorepo restructure: deployable after its first
 green CI run (it was: `main` 62b8714, 2026-11-28).
 
-## Verdict: **the live site is safe to keep; merged `main` deploys once its pipeline is green (merge PR #61, or re-run the flaky job)**
+## Verdict: **`main` (`c42fb37`, PR #61) passed CI and is live (deployed 2026-12-04); the next deploy is the pro animation PR**
 
 - **Live site** (`main` 62b8714, merge of PR #46, CI run 46171393330, 2026-11-28): all 17 jobs passed (static
   analysis, unit tests in 3 shards + coverage, web bundle, container image, E2E Chromium + Firefox in 3 shards each,
@@ -49,9 +49,9 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 ## Before the next deploy (checklist)
 
 1. Done: PR #50 merged after green CI (2026-12-04).
-2. Merge PR #61 (`test/ci-after-pr-50`, BUG-311) once its CI passed, or re-run the failed job of `main`'s run
-   47384621909. Either way `main` needs **CI passed**: Quality, the 9 E2E shards (Chromium, Firefox, WebKit), Web
-   bundle and Container image. Re-run Desktop CI's macOS job (it never got a runner).
+2. Done: PR #61 merged; `main`'s run 47393039532 passed (Quality, the 9 E2E shards, Web bundle, Container image)
+   and deployed; live `/`, `/draw` 200 and an unknown page 404 (checked 2026-12-05). Still open: re-run Desktop CI's
+   macOS job (run 47384620431, it never got a runner).
 3. With `CI passed` on `main`, the deploy job publishes `apps/web/dist` to GitHub Pages. Rollback: revert the merge.
 4. After the deploy: the deploy job's **live smoke test** must be green (routes 200, unknown page 404, every
    `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the

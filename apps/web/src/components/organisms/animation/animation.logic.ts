@@ -123,7 +123,10 @@ export type AnimCommand =
     | 'keyframe'
     | 'loop'
     | 'work-in'
-    | 'work-out';
+    | 'work-out'
+    | 'key-all'
+    | 'breakdown'
+    | 'stepped';
 
 interface KeyLike {
     key: string;
@@ -139,7 +142,11 @@ const LETTERS: Record<string, AnimCommand> = {
     l: 'loop',
     i: 'work-in',
     o: 'work-out',
+    b: 'breakdown',
+    t: 'stepped',
 };
+/** Shift + letter (pose-to-pose); any other Shift + letter acts as the plain letter. */
+const SHIFT_LETTERS: Record<string, AnimCommand> = { k: 'key-all' };
 const NAMED: Record<string, AnimCommand> = {
     Delete: 'delete',
     Backspace: 'delete',
@@ -166,5 +173,5 @@ export function keyCommand(e: KeyLike): AnimCommand | null {
         );
     }
     if (e.code === 'Space') return 'toggle-play';
-    return NAMED[e.key] ?? LETTERS[key] ?? null;
+    return NAMED[e.key] ?? (e.shiftKey ? SHIFT_LETTERS[key] : undefined) ?? LETTERS[key] ?? null;
 }

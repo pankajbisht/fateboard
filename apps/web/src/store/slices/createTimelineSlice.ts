@@ -2,6 +2,7 @@ import type { Canvas } from 'fabric';
 import { uiPrefsStorage } from '@/lib/storage';
 import { createAnimationOverlay } from '@/animation/overlay/animationOverlay';
 import type { Tracks } from '@/animation/engine';
+import type { DocLayer } from '@/lib/canvas/docLayers';
 import type { SliceCreator } from '../types';
 
 /**
@@ -29,25 +30,50 @@ export interface OnionSkin {
     step: number;
     /** opacity of the nearest ghost (farther ones fade) */
     opacity: number;
+    /** ghosts every `step` frames, or at the keyframes and drawings next to the playhead (ROADMAP F4 9c) */
+    mode: OnionMode;
+    /** ghosts as outlines (their edges only), so the drawing under them stays clear */
+    outline: boolean;
+    /** colour of the ghosts before the playhead */
+    before: string;
+    /** colour of the ghosts after it */
+    after: string;
 }
+export const ONION_MODES = ['frames', 'keys'] as const;
+export type OnionMode = (typeof ONION_MODES)[number];
 
-export const ONION_DEFAULTS: OnionSkin = { on: false, count: 2, step: 3, opacity: 0.35 };
+export const ONION_DEFAULTS: OnionSkin = {
+    on: false,
+    count: 2,
+    step: 3,
+    opacity: 0.35,
+    mode: 'frames',
+    outline: false,
+    before: '#ef4444',
+    after: '#16a34a',
+};
 export const ONION_LIMITS = {
-    count: [1, 3],
+    count: [1, 5],
     step: [1, 30],
     opacity: [0.05, 0.8],
 } as const;
+/** How strongly the light table shows the layers you are not drawing on. */
+export const LIGHT_TABLE_FADE = 0.3;
 
 export interface TimelinePrefs {
     open: boolean;
     height: number;
     onionSkin: OnionSkin;
     motionPath: boolean;
+    lightTable: boolean;
 }
 
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.min(b, Math.max(a, v));
 const num = (v: unknown, fallback: number) =>
     typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+const hex = (v: unknown) =>
+    typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
 
 function sanitizeOnion(raw: unknown, base: OnionSkin): OnionSkin {
     const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -56,6 +82,10 @@ function sanitizeOnion(raw: unknown, base: OnionSkin): OnionSkin {
         count: Math.round(clamp(num(o.count, base.count), ONION_LIMITS.count)),
         step: Math.round(clamp(num(o.step, base.step), ONION_LIMITS.step)),
         opacity: clamp(num(o.opacity, base.opacity), ONION_LIMITS.opacity),
+        mode: ONION_MODES.includes(o.mode as OnionMode) ? (o.mode as OnionMode) : base.mode,
+        outline: typeof o.outline === 'boolean' ? o.outline : base.outline,
+        before: hex(o.before) ?? base.before,
+        after: hex(o.after) ?? base.after,
     };
 }
 
@@ -72,6 +102,7 @@ export function sanitizeTimelinePrefs(raw: unknown): TimelinePrefs {
         ),
         onionSkin: sanitizeOnion(o.onionSkin, ONION_DEFAULTS),
         motionPath: o.motionPath === true,
+        lightTable: o.lightTable === true,
     };
 }
 
@@ -84,17 +115,23 @@ export interface TimelineSlice {
     onionSkin: OnionSkin;
     /** Show where animated objects travel (dashed path, a dot per frame, a diamond per keyframe). */
     motionPath: boolean;
+    /** Light table: while the timeline is open, layers other than the active one show faded (board only). */
+    lightTable: boolean;
     setTimelineOpen: (open: boolean) => void;
     toggleTimeline: () => void;
     setTimelineHeight: (px: number) => void;
     setOnionSkin: (patch: Partial<OnionSkin>) => void;
     setMotionPath: (on: boolean) => void;
+    setLightTable: (on: boolean) => void;
+    /** Board opacity of a leaf layer (layer compositor `layerFade`): the light table fades the others. */
+    layerFade: (leafId: string) => number;
     /** Paints the overlays on a context in scene coordinates (layer compositor `paintOverlay`). */
     paintAnimationOverlay: (ctx: CanvasRenderingContext2D) => void;
 }
 
 type Peers = TimelineSlice & {
-    canvas?: Canvas | null;
+    canvas?: (Canvas & { docLayers?: DocLayer[] }) | null;
+    activeLayerId?: string | null;
     tracks?: Tracks;
     currentTime?: number;
     animFps?: number;
@@ -119,6 +156,7 @@ export const createTimelineSlice: SliceCreator<TimelineSlice> = (set, get, store
                 height: s.timelineHeight,
                 onionSkin: s.onionSkin,
                 motionPath: s.motionPath,
+                lightTable: s.lightTable,
             };
             if (!uiPrefsStorage.save(PREFS_SECTION, prefs))
                 console.error('[timeline] could not save the timeline preferences');
@@ -131,7 +169,11 @@ export const createTimelineSlice: SliceCreator<TimelineSlice> = (set, get, store
             next.timelineOpen !== prev.timelineOpen ||
             next.onionSkin !== prev.onionSkin ||
             next.motionPath !== prev.motionPath;
-        if (view || next.timelineHeight !== prev.timelineHeight) save();
+        const table = next.lightTable !== prev.lightTable;
+        // the light table fades every layer but the active one
+        if (table || (next.lightTable && next.activeLayerId !== prev.activeLayerId))
+            next.canvas?.requestRenderAll();
+        if (view || table || next.timelineHeight !== prev.timelineHeight) save();
         if (!view) return;
         if (!next.timelineOpen || (!next.onionSkin.on && !next.motionPath)) overlay.release();
         next.canvas?.requestRenderAll();
@@ -142,6 +184,7 @@ export const createTimelineSlice: SliceCreator<TimelineSlice> = (set, get, store
         timelineHeight: saved.height,
         onionSkin: saved.onionSkin,
         motionPath: saved.motionPath,
+        lightTable: saved.lightTable,
 
         setTimelineOpen: (open) => set({ timelineOpen: open }),
         toggleTimeline: () => set({ timelineOpen: !peers().timelineOpen }),
@@ -150,9 +193,17 @@ export const createTimelineSlice: SliceCreator<TimelineSlice> = (set, get, store
             const h = Math.round(clamp(px, [TIMELINE_MIN_HEIGHT, TIMELINE_MAX_HEIGHT]));
             if (h !== peers().timelineHeight) set({ timelineHeight: h });
         },
-        setOnionSkin: (patch) =>
-            set({ onionSkin: sanitizeOnion({ ...peers().onionSkin, ...patch }, ONION_DEFAULTS) }),
+        // a bad value keeps the current setting
+        setOnionSkin: (patch) => {
+            const cur = peers().onionSkin;
+            set({ onionSkin: sanitizeOnion({ ...cur, ...patch }, cur) });
+        },
         setMotionPath: (on) => set({ motionPath: on }),
+        setLightTable: (on) => set({ lightTable: on }),
+        layerFade: (id) => {
+            const s = peers();
+            return s.timelineOpen && s.lightTable && id !== s.activeLayerId ? LIGHT_TABLE_FADE : 1;
+        },
 
         paintAnimationOverlay: (ctx) => {
             const s = peers();
@@ -160,6 +211,7 @@ export const createTimelineSlice: SliceCreator<TimelineSlice> = (set, get, store
             try {
                 overlay.paint(ctx, {
                     canvas: s.canvas,
+                    layers: s.canvas.docLayers ?? [],
                     tracks: s.tracks ?? {},
                     time: s.currentTime ?? 0,
                     fps: s.animFps ?? 30,

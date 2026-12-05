@@ -17,7 +17,7 @@ import {
     insertLayer,
     isLayerEditable,
     isLayerHelper,
-    isLayerVisible,
+    isFlattenable,
     leafOrder,
     makeLayer,
     mergeTarget,
@@ -32,6 +32,7 @@ import {
     type LayerBlend,
     type LayerKind,
 } from '@/lib/canvas/docLayers';
+import { celFilter, celTime } from '@/lib/canvas/cels';
 import { installLayerCompositor } from '@/lib/canvas/layerCompositor';
 import { clearMask } from '@/lib/canvas/layerIsolate';
 
@@ -76,6 +77,8 @@ type Peers = PageLayersSlice & {
     pageUnderlay?: () => FabricObject[];
     paintPageOverlay?: (ctx: CanvasRenderingContext2D) => void;
     paintAnimationOverlay?: (ctx: CanvasRenderingContext2D) => void;
+    adoptCel?: (o: FabricObject) => void; // createCelsSlice: a new object joins the exposed drawing
+    layerFade?: (leafId: string) => number; // createTimelineSlice: the light table
 };
 
 const PATCH_KEYS = [
@@ -190,6 +193,8 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
                 // skin / motion path (createTimelineSlice) over them
                 underlay: () => peers().pageUnderlay?.() ?? [],
                 maskEditing: () => get().maskEditLayerId,
+                celFilter: () => celFilter(stored, celTime(c)),
+                layerFade: (id) => peers().layerFade?.(id) ?? 1,
                 paintOverlay: (ctx) => {
                     peers().paintPageOverlay?.(ctx);
                     peers().paintAnimationOverlay?.(ctx);
@@ -222,6 +227,7 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
                     o.layerId = targetLeaf(stored);
                     tagNew(o); // a new stroke: into the mask being painted, or alpha-locked (Layers v2)
                 }
+                peers().adoptCel?.(o); // on a frame-by-frame layer: into the drawing at the playhead
                 if (!pending.size) queueMicrotask(flush);
                 pending.add(o);
             };
@@ -352,7 +358,7 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
 
         flattenLayers: () =>
             act('flatten', false, (c, layers) => {
-                const shown = leafOrder(layers).filter((id) => isLayerVisible(layers, id));
+                const shown = leafOrder(layers).filter((id) => isFlattenable(layers, id));
                 if (shown.length < 2) return false;
                 const base = shown[0];
                 const merged = new Set(shown);

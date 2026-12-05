@@ -15,7 +15,7 @@ Spread order (it matters):
 1 Canvas  2 Brush  3 UI  4 Layers  5 Page  6 Pages  7 Background  8 Command  9 ShapeStyle  10 UndoRedo
 11 Transform  12 Shape  13 Text  14 BackgroundColor  15 ContextMenu  16 Setting  17 advanceOperation
 19 NodeEditor  20 Filter  22 Template  23 Notebook  24 Dialog  26 DrawingTools  29 PaintTools  27 Generator
-28 Macro  30 PageLayers  31 Document  32 Comic  33 Notes  34 Timeline  35 Character  25 Animation
+28 Macro  30 PageLayers  31 Document  32 Comic  33 Notes  34 Timeline  34b Pose  34c Curves  34d Cels  35 Character  25 Animation
 (each spread once; 18 geometryEngine removed, the second Page spread removed: BUG-002 / BUG-030)
 ```
 
@@ -826,10 +826,12 @@ Cross-slice: reads `canvas`, `studioScene`, `currentTime`, `animDuration`, `show
 tools"; it was the right-dock Animate tab) and its board overlays: onion skin and motion path. View state only;
 the animation itself stays in the Animation slice and the page. Spread before Animation.
 **State:** `timelineOpen`, `timelineHeight` (CSS px, 160 … 1200; the dock also never takes more than 70 % of the
-window), `onionSkin` (`{ on, count 1…3 per side, step 1…30 frames, opacity 0.05…0.8 }`), `motionPath`.
+window), `onionSkin` (`{ on, count 1…5 per side, step 1…30 frames, opacity 0.05…0.8, mode 'frames' | 'keys',
+outline, before, after }`; colours `#rrggbb`; v2 2026-12-04), `motionPath`, `lightTable`.
 **Actions:** `setTimelineOpen`, `toggleTimeline` (footer Timeline button, command `toggle-timeline` = ⌘⌥T /
-Ctrl+Alt+T), `setTimelineHeight`, `setOnionSkin(patch)` (merged and clamped), `setMotionPath`,
-`paintAnimationOverlay(ctx)`.
+Ctrl+Alt+T), `setTimelineHeight`, `setOnionSkin(patch)` (merged and clamped; a bad value keeps the current one),
+`setMotionPath`, `setLightTable`, `layerFade(leafId)` (compositor `layerFade`: 0.3 for every layer but the active one
+while the timeline is open with the light table on, else 1), `paintAnimationOverlay(ctx)`.
 **Persistence:** per browser, `uiPrefsStorage` section `timeline` (`@/lib/storage`, localStorage key `fateboard-ui`),
 one write 400 ms after changes settle (a resize drag is one write). Broken values fall back to the defaults.
 **Overlay:** `paintAnimationOverlay` is called by the layer compositor's `paintOverlay` (PageLayers, after the page
@@ -841,10 +843,113 @@ Showing another time uses `objectLook.ts` (capture → `showSample` → put back
 `finally`; one pass per ghost; no events, `__animRest` untouched; objects in a selection and a text being typed in
 get no ghost, BUG-250). Motion paths sample over the track's absolute `rest`, so they are right inside a
 multi-selection too. A store subscription repaints the board when a view setting changes and frees the bitmaps when off.
+Onion skin v2: `ghostItems` adds the drawings of shown cel layers (every cel, hidden ones included); a ghost draws what
+is shown at its time and not now (a moved object, another drawing); keys mode takes the keyframe times and drawing
+starts nearest the playhead, skipping times that show nothing new, up to `count` a side; outline hollows the tinted
+bitmap (paint minus itself shrunk 2 px, so thin lines stay whole).
 **Depends on:** Canvas (`canvas`), Animation (`tracks`, `currentTime`, `animFps`, `animDuration`, `isPlaying`,
 `exportState`). Closing the dock unmounts `AnimationPanel`, which pauses and turns auto-key off (BUG-181).
 
+## 34b. Pose: `createPoseSlice.ts` (+ `src/animation/keyPoses.ts`, `sampling.ts`, `organisms/animation/PoseTools.tsx`)
+
+**Purpose:** pose-to-pose tools for the keyframe timeline (owner request 2026-12-04, ROADMAP F4 item 9, phase 1):
+blocking with a stepped preview, key roles, keying a whole pose, breakdowns, retiming, insert / remove time, cycles.
+The tracks, their history and the playhead stay in the Animation slice. Spread right after Timeline (before Animation).
+**State:** `steppedPreview` (session only, off on load).
+**Actions:** `setSteppedPreview(on)` (re-shows the playhead); `setKeyKind(kind)` (selected keys: `key` /
+`breakdown` / `inbetween`); `keyAllAnimated()` → count (a key at the playhead on every unmuted animated track, values
+from the live object via `absoluteProps`, so also inside a multi-selection; a key already there keeps its id, curve
+and role); `insertBreakdown(bias)` → count (between the keys before and after the playhead, `bias` 0 … 1; on the
+selected objects' tracks, or all when none is selected; history key `pose:breakdown`, so a slider drag is one undo
+step); `retimeSelectedKeys(factor)` (0.1 … 10 around the playhead; keys landing on a key merge; selection refs
+pruned); `insertTime(ms)` / `removeTime(ms)` (keys after the playhead move; remove deletes the keys in the span);
+`setTrackCycle(objectId, cycle | null)`.
+Every action: one `beginEdit` step → `set({ tracks })` (+ `animDuration` grown to the last key, never past
+`MAX_DURATION`) → `seek(currentTime)`; autosave follows from the Animation slice's tracks subscriber.
+**Cross-slice:** reads `canvas`, `tracks`, `selectedKeyframes`, `currentTime`, `animDuration`; writes `tracks`,
+`selectedKeyframes`, `animDuration` (Animation slice keys); calls `beginEdit`, `seek`. The Animation slice's
+`applyAt` reads `steppedPreview` through `viewTracks(get())` (`animation/sampling.ts`): a memoised copy of the tracks
+with every key on `hold`. Exports (`exportRun`, scenes) pass the raw tracks, so they always keep the curves.
+**Data:** `Keyframe.kind?` and `Track.cycle?` are optional fields of `AnimationData` v2 (no version bump; old pages
+load unchanged; `isAnimationData` passes them through). Easing `auto` = monotone cubic through the neighbouring keys
+of each prop (`sampling.ts`).
+
+## 34c. Curves: `createCurvesSlice.ts` (+ `src/animation/spatial.ts`, `organisms/animation/{GraphEditor,GraphToolbar,MotionPathHandles}.tsx`)
+
+**Purpose:** the graph editor and curved motion paths (ROADMAP F4 item 9b, 2026-12-04). Tracks, history and the
+playhead stay in the Animation slice; same pattern as Pose (one `beginEdit` step, drags pass a coalesce key, then
+`seek(currentTime)`). Spread after Pose, before Animation. No state of its own.
+**Actions:** `setKeyCurve(objectId, keyframeId, prop, curve | null, coalesceKey?)` (`Keyframe.curves[prop]` =
+`{ easing, bezier? }`: that prop's curve to the next key; null = the key's easing again); `setKeyPathHandles(objectId,
+keyframeId, { in?, out? } | null, coalesceKey?)` (scene px relative to the key's left / top; non-finite handles
+dropped); `smoothMotionPath(objectId)` (Catmull-Rom handles on every position key, `smoothTrackPath` in
+`sampling.ts`); `straightenMotionPath(objectId)`; `setTrackOrient(objectId, on)` (`Track.orient`).
+**Cross-slice:** reads `tracks`, `currentTime`; writes `tracks`; calls `beginEdit`, `seek`.
+**Sampling:** a position key sets left or top (the other coordinate is sampled from the track, or its rest). Once
+any position key has handles, left / top follow one bezier per segment, walked by arc length (24-step LUT per
+segment, cached per keyframes array + rest); the segment's `left` curve (or the key easing) sets the speed, `auto`
+gives the distance a monotone cubic so speed carries through curved keys. `orient` adds the travel direction
+(measured around t, wider windows at eased stops, the first / last move outside the keys) to the angle. The stepped
+view drops `curves` too. **UI:** the timeline's Keys / Graph switch (`Timeline.tsx`); `MotionPathHandles` is
+mounted by `board/ui/PageOverlays` (design pages only; DOM, never exported) and shows while the timeline is open
+with Motion path on, not playing, for one selected object whose path has handles.
+
+## 34d. Cels: `createCelsSlice.ts` (+ `src/lib/canvas/cels.ts`, `organisms/animation/{CelLanes,CelTools}.tsx`)
+
+**Purpose:** frame-by-frame (cel) animation (ROADMAP F4 item 9c, 2026-12-04). The drawings are page data, not slice
+state: `DocLayer.cels` (`{ id, time }[]`, whole ms, one per time, by time) and the object prop `celId` (in
+`CUSTOM_PROPS`), so the page's undo, autosave and files carry them. Spread after Curves, before Animation.
+**State:** `celHold` (frames a new drawing holds, 1…12, default 2; session only).
+**Actions:** `setCelHold`; `makeCelLayer(layerId?)` (active leaf layer → one drawing at 0 holding its objects);
+`addCel('blank' | 'duplicate', layerId?)` (`placeCel`: at the playhead mid-hold, or right after the drawing that starts
+there with the later ones moved by the hold; the timeline grows if it lands past the end; duplicate copies the shown
+drawing's objects with new ids and no `animId` / `linkId`; the playhead goes to it); `deleteCel(layerId?)` (the shown
+drawing and its objects; the one before holds longer); `setCelLength(layerId, celId, frames)` (later drawings move;
+the last holds to the end); `exposeCelsOn(frames, layerId?)`; `goToCel(-1 | 1, layerId?)`; `adoptCel(o)` (PageLayers
+`object:added`: a new object on a cel layer goes on the drawing at the canvas time; before the first drawing it starts
+one, inside the add's own undo step; skipped while restoring or switching pages). Each action is one canvas history
+step (`saveState`); a locked layer takes no drawing.
+**Showing:** `applyTimelineAt` sets the canvas time (`setCelTime`, a WeakMap), so the board's playhead and every
+export frame show their own drawings; `celFilter(layers, t)` (cached per layer list + exposure) is the compositor's
+`celFilter` host hook. Merge down and Flatten leave cel layers alone (`mergeTarget`, `isFlattenable`).
+**Cross-slice:** reads `canvas`, `activeLayerId`, `currentTime`, `animFps`, `animDuration`; calls `seek`, `pause`,
+`setAnimDuration`, `saveState`, `syncLayers`.
+
+## 34e. Rig: `createRigSlice.ts` (+ `src/animation/rig/`, `organisms/animation/{RigTools,RigOverlay}.tsx`)
+
+**Purpose:** cut-out rigging of board objects (ROADMAP F4 item 9d, 2026-12-04). The rig is page data: the object prop
+`rig` (`{ parent?, pivot, pinned?, bind? }`, in `CUSTOM_PROPS`; `parent` is the parent's `animId`, `pivot` the joint
+in the object's own space, `bind` the parent's rest matrix it is relative to) and the canvas prop `rigPoses` (the
+pose library, `defineCanvasProp`, reset on `canvas:cleared`). Spread after Cels.
+**State:** `rigPoses`, `showBones` (default on, session), `rigVersion` (bumped by rig edits and drags: the panel and
+the bone overlay re-read the board).
+**Actions:** `hangBone(parentId | null)` (selected object; refuses loops; joint = its edge midpoint nearest the
+parent's centre; bound where it shows, a plain bone re-bound to the parent's rest at once; null unhooks, keeping the
+pivot); `setBonePivot(pivot | null)` (null = that default, or the centre for a root); `setBonePinned`;
+`saveRigPose(name?)` (turn of every bone from its rest, 0.01°); `applyRigPose(id, mirror?)` (angle keys at the
+playhead, one keyframe undo step; mirror swaps left / right bones by name and reverses turns); `renameRigPose`,
+`deleteRigPose`. Rig edits are one canvas history step each (`saveState(true)` around them).
+**Posing:** `applyTimelineAt` runs `applyRigAt` after the tracks: a hanging bone's world = its parent's motion since
+binding × its own sampled rotation / scale / skew, its pivot on the moved joint (its own left / top are ignored).
+Shown posed it keeps its rest in `__rigRest` (runtime) and `__animRest` (saved, BUG-011); back at rest the rest goes
+back exactly and the stash is dropped. Editing a parent never rewrites children's keys: they follow through `bind`.
+**Board (`bindRigInteraction`, bound when `canvas` changes):** `before:transform` captures the bone and the bones
+under it; while transforming they follow, a bone turns about its joint (its snap angle still snaps), scaling keeps a
+hanging bone's joint; with Auto-key on a dragged hanging bone is an IK goal (parent + grandparent, pins respected).
+On `object:modified` (after auto-key and the rest refresh, in a microtask): auto-key keys every bone the drag turned
+in its bind's frame (joining the auto-key undo step); otherwise the bone's rest is where it was left and the plain
+bones under it are re-bound; then `seek(currentTime)`. Edits with no drag (nudges) take the same path.
+**Copies (`bindRigCopies`):** a bone added with an `animId` another object has (duplicate, paste) gets a new id after
+the add; a copy whose parent was copied with it hangs from that copy (bind moved with it). Skipped while restoring.
+**Cross-slice:** reads `canvas`, `tracks`, `autoKey`, `isPlaying`, `currentTime`; calls `beginEdit`, `seek`,
+`saveState`; writes `tracks`.
+
 ## 25. Animation: `createAnimationSlice.ts` (+ `src/animation/engine.ts`, `exportVideo.ts`)
+
+**Engine modules (2026-12-04):** `engine.ts` re-exports `types.ts` (data types, prop lists, `KeyKind`, `CycleMode`),
+`curves.ts` (easings, cubic-bezier, colours) and `sampling.ts` (per-prop key index cached per keyframes array + binary
+search, easing `auto`, cycles, `steppedTracks` / `viewTracks`), so importers keep `@/animation/engine`. The rest-state
+refresh after an edit (BUG-011) is `refreshedRest` in `animation/absoluteProps.ts`.
 
 **Purpose:** keyframe timeline (per-object tracks), presets (entrance/emphasis/exit, typewriter), easing/bezier
 curves, auto-key, playback via `requestAnimationFrame`, its own undo history, video / GIF / PNG export (WebCodecs +

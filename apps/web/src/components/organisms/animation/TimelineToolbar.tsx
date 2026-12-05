@@ -10,13 +10,26 @@ const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-lin
 
 /** Quick switches for the board overlays (their settings are in the View pane). */
 function OverlayToggles() {
-    const { onion, path } = useStore(
-        useShallow((s) => ({ onion: s.onionSkin.on, path: s.motionPath })),
+    const { onion, path, stepped } = useStore(
+        useShallow((s) => ({
+            onion: s.onionSkin.on,
+            path: s.motionPath,
+            stepped: s.steppedPreview,
+        })),
     );
     const setOnionSkin = useStore((s) => s.setOnionSkin);
     const setMotionPath = useStore((s) => s.setMotionPath);
+    const setStepped = useStore((s) => s.setSteppedPreview);
     return (
         <div role="group" aria-label="Board overlays" className="flex items-center gap-0.5">
+            <IconButton
+                icon={<Icon name="node-corner" />}
+                active={stepped}
+                aria-pressed={stepped}
+                onClick={() => setStepped(!stepped)}
+                aria-label="Stepped preview"
+                title="Stepped preview (T): each pose holds until the next key, for blocking. Exports keep the curves."
+            />
             <IconButton
                 icon={<Icon name="onion-skin" />}
                 active={onion}

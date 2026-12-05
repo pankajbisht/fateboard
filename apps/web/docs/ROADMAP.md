@@ -97,6 +97,40 @@ Priority: high (headline feature), but it has the most blockers. Work, in order:
    e. **Character rig and Room builder** from the brief are separate products (SVG rigs, not Fabric; their own
    schema). Owner (2026-11-17): plan them later, with the `fate-architect` agent, in their own session; their JSON
    contracts would be adapted to this app (Fabric 7, React 19, zustand slices), not copied.
+9. **Pro animation** _(owner request 2026-12-04: keyframing, tweening, skeletal / rigging, frame-by-frame, onion
+   skin and pose-to-pose "like a pro tool"; owner chose this order and both kinds of rig)_. One session each:
+   a. ~~**Engine + pose-to-pose**~~ Done 2026-12-04 (Pose slice, `animation/{types,curves,sampling,keyPoses}.ts`,
+   `PoseTools`): per-prop key index + binary search (was a filter per prop per frame), easing Auto (smooth through
+   keys, no overshoot), cycles after the last key (loop / ping-pong / offset), key roles (key pose / breakdown /
+   in-between, drawn apart), stepped blocking preview (board only), Key all animated (Shift+K), breakdown slider (B),
+   retime selected keys, insert / remove time. Data: optional fields on `AnimationData` v2 (DECISIONS 2026-12-04).
+   b. ~~**Graph editor + curved motion paths**~~ Done 2026-12-04 (Curves slice, `animation/spatial.ts`, `GraphEditor`,
+   `MotionPathHandles`): the timeline's Graph view (drag keys and curve handles, per-prop curves `Keyframe.curves`,
+   Auto / Linear / Ease / Hold); curved paths (`Keyframe.path` handles, arc-length speed, Smooth / Straight path,
+   handles dragged on the board); orient along the path. Rotation past 360° already worked (angles are not wrapped).
+   Not done: handles in whiteboard mode (no page overlay there), dragging a path key itself on the board.
+   c. ~~**Frame-by-frame (cel) + onion skin v2**~~ Done 2026-12-04 (Cels slice, `lib/canvas/cels.ts`, `CelLanes`,
+   `CelTools`): a leaf layer with `cels` is frame by frame; what you draw goes on the drawing at the playhead (one
+   is started before the first); the compositor leaves out drawings that are not exposed (board, hit test, SVG,
+   every export) without touching objects. Exposure strip in the timeline (click to show, drag / arrows to hold),
+   Cels pane (make, new / duplicate / delete, previous / next, on 1s…4s, apply to all). Onion skin v2: drawings
+   ghost, up to 5 a side, every few frames or keys and drawings, outlines only, own colours; light table fades the
+   other layers. Not done: drawings in whiteboard mode keep working but have no page overlay extras; cel layers
+   never merge (Merge down / Flatten leave them); moving an object to a cel layer by the Layers panel keeps it on
+   every drawing.
+   d. ~~**Cut-out rigging of board objects**~~ Done 2026-12-04 (Rig slice, `animation/rig/`, `RigTools`,
+   `RigOverlay`): an object hangs from another (Pose › Rig › Hangs from) at a joint (pivot) and is bound to its
+   parent's rest; playback swings it on its parent's motion (forward kinematics after the tracks, every export
+   too), rotating a bone turns it about its joint, the bones under a dragged one follow. Auto-key on: dragging a
+   hanging part bends its parent and grandparent to reach (two-bone IK; a pinned bone stays, leaving a one-bone
+   aim) and keys every bone it turned; off: the part is re-attached where it was left. Bones and joints drawn over
+   the board, the selected joint dragged or nudged. Pose library on the page: save the turns shown, key them at the
+   playhead or mirrored (left / right by name). Onion skin ghosts bones on their parent's swing; copies of bones
+   get their own ids. BUG-011 rest rule kept (tests). Not done: a bone's own motion path (it moves by its joint);
+   a multi-selection drag poses nothing until released; rest edits in the property panel of a posed part are lost.
+   e. **Character skeleton keyframing**: a Pose mode in Character Studio (rotate joints, IK-drag hands and feet, pin,
+   limits), key poses on a rig track in-betweened with `blendPoses` and the phase (a) curves, baked through the
+   `scene/clips` pipeline so saving and export keep working (`poseToKeyframes` exists, unused until then).
    **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md). Open, minor: BUG-183, BUG-184, BUG-248 … BUG-251.
    **Depends on:** M0, M1, M2.1. **Decisions:** Q1, Q5, Q7, Q12.
 
@@ -231,3 +265,21 @@ browser extension, mobile apps, analytics (remote service), smudge / paint mixin
 | 10  | Shared styles, components with overrides, auto layout | ✅ |
 | 11  | Vector PDF, PDF / PSD import (pdfjs-dist + ag-psd, owner yes 2026-12-03) | ✅ |
 | 12  | Sharing, live collaboration, SSO, roles, audit log (needs the backend: BACKEND.md; owner 2026-12-03: later) | ⬜ |
+
+## Next (2026-12-05): what is left after PR #61
+
+Owner (2026-12-05): "execute the plan", in this order. Status: ✅ done · ⏳ in progress · ⬜ not started.
+
+| #   | Task | Status |
+| --- | ---- | ------ |
+| 0   | Clean-up: remove the merged `fate-ci-fix` worktree; carry the Firefox bucket-test fix from `feature/symmetry` (`6d63439`, never on `main`); renumber colliding bug IDs (branch BUG-304 / 305 → BUG-313 / 314, second BUG-235 → BUG-315) | ✅ |
+| 1   | Ship `main`: CI passed + GitHub Pages deploy for `c42fb37`; live routes 200 / 404 checked. Left for the owner: re-run Desktop CI's macOS job (no runner), the hand check in "Before the next deploy" | ✅ |
+| 2   | Land pro animation phases 1–4 (F4 9a–d) from the `fate-animation` worktree: commit, merge `main`, checks + unit + animation E2E | ⏳ |
+| 3   | Pro animation phase 5: Character Studio skeleton keyframing (F4 9e) | ⬜ |
+| 4   | Medium bugs BUG-159, BUG-160, BUG-238, BUG-288 + a `fate-perf` pass on the editor route (+66 KB gzip, `store` chunk 208 KB) | ⬜ |
+| 5   | Minor bugs by area: animation (183, 184, 248–251, 284, 302–304, 314; re-check after 9a–d), perf (149, 150, 164, 226, 232, 233, 239), pages / layers / export (231, 235, 236, 237, 240, 242, 245), phones / touch (217, 218, 229, 241, 274, 312), canvas tools (193–195, 198, 203, 207, 223, 225, 230, 244, 278, 293, 315), characters / props (273, 276, 301), tests / a11y / docs / SEO (197, 199, 201, 205, 210, 277, 297, 313) | ⬜ |
+| 6   | i18n (task 17 above): measure what is left, then panel by panel with `i18nCoverage.test.ts` widened each time | ⬜ |
+| 7   | Desktop without certificates: D4 security review; D7 download page + the unsigned parts of D5 (CI matrix, checksums, SBOM) | ⬜ |
+
+Blocked on the owner: signing certificates (D5 signing, D6 auto-update, D8), the backend (gap 12, in-app AI),
+browser extension, mobile apps, smudge / paint mixing (raster layer type). BUG-305 waits on electron-builder + tar 8.
