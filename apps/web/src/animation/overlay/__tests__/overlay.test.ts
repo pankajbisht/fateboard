@@ -7,8 +7,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ActiveSelection, Rect } from 'fabric';
 import type { Track } from '../../engine';
-import { createAnimationOverlay } from '../animationOverlay';
-import { GHOST_TINT, ghostTimes, renderGhost } from '../ghosts';
+import { makeLayer } from '@/lib/canvas/docLayers';
+import { createAnimationOverlay, ghostItems } from '../animationOverlay';
+import { GHOST_TINT, ghostTimes, keyGhostTimes, renderGhost } from '../ghosts';
 import { MAX_PATH_SAMPLES, computeMotionPath, movesPosition } from '../motionPath';
 import { captureLook, putBackLook, showSample } from '../objectLook';
 
@@ -265,5 +266,138 @@ describe('overlay painter', () => {
         const muted = { a1: { ...slide(), muted: true } };
         overlay.paint(ctx, input({ getObjects: () => [r] }, { tracks: muted, motionPath: true }));
         expect(ctx.calls).toEqual([]);
+    });
+});
+
+describe('onion skin v2: drawings, outline, colours, keys', () => {
+    const CELS = [
+        { id: 'c1', time: 0 },
+        { id: 'c2', time: 400 },
+        { id: 'c3', time: 800 },
+    ];
+    /** A still drawing on cel `celId` of layer 'ink'. */
+    const drawing = (celId: string, left = 10) => {
+        const r = box({ left });
+        delete (r as any).animId;
+        Object.assign(r, { layerId: 'ink', celId });
+        r.setCoords();
+        return r;
+    };
+    const item = (obj: any) => ({ obj, cel: { cels: CELS, id: obj.celId } });
+
+    it('a drawing ghosts at the times it is shown and is not now; the drawing shown now never does', () => {
+        const one = drawing('c1');
+        const two = drawing('c2', 60);
+        const seen: string[] = [];
+        vi.spyOn(one, 'render').mockImplementation(() => void seen.push('one'));
+        vi.spyOn(two, 'render').mockImplementation(() => void seen.push('two'));
+        const at = (time: number) => ({ time, side: 'before' as const, alpha: 0.3 });
+        expect(renderGhost([item(one), item(two)], at(100), 500, 1, fakeBuffer)).not.toBeNull();
+        expect(seen).toEqual(['one']);
+        expect(renderGhost([item(one), item(two)], at(450), 500, 1, fakeBuffer)).toBeNull();
+    });
+
+    it('own colour; outline hollows the paint with a second bitmap', () => {
+        const one = drawing('c1');
+        vi.spyOn(one, 'render').mockImplementation(() => {});
+        const bufs: any[] = [];
+        const make = () => {
+            const b = fakeBuffer();
+            bufs.push(b);
+            return b;
+        };
+        const at = { time: 0, side: 'after' as const, alpha: 0.3 };
+        renderGhost([item(one)], at, 500, 1, make, { tint: '#123456', outline: true });
+        expect(bufs).toHaveLength(2);
+        expect(bufs[0].ctx.fillStyle).toBe('#123456');
+        expect(bufs[0].ctx.calls).toContain('drawImage'); // the shrunk copy taken out
+        expect(bufs[1].width).toBe(0); // and freed
+    });
+
+    it('keys mode: keyframe times and drawing starts on each side, nearest first', () => {
+        const items = [{ obj: box(), track: slide(0, 300, 1000) }, item(drawing('c2'))];
+        expect(keyGhostTimes(500, items)).toEqual({ before: [400, 0], after: [800, 1000] });
+    });
+
+    it('collects drawings of shown cel layers (all of them) with the animated objects', () => {
+        const one = drawing('c1');
+        const off = drawing('c1');
+        (off as any).layerId = 'hidden';
+        const stray = drawing('zzz');
+        const moving = box();
+        const layers = [
+            makeLayer({ name: 'ink', cels: CELS }, 'ink'),
+            makeLayer({ name: 'hidden', cels: CELS, visible: false }, 'hidden'),
+        ];
+        const canvas: any = { getObjects: () => [one, off, stray, moving] };
+        const items = ghostItems(canvas, { a1: slide() }, layers);
+        expect(items.map((i) => i.obj)).toEqual([moving, one]);
+        expect(items[1].cel?.id).toBe('c1');
+    });
+
+    it('the painter keeps `count` ghosts a side, skipping times that show nothing new', () => {
+        const objs = CELS.map((c, i) => drawing(c.id, i * 50));
+        for (const o of objs) vi.spyOn(o, 'render').mockImplementation(() => {});
+        const layers = [makeLayer({ name: 'ink', cels: CELS }, 'ink')];
+        const createBuffer = vi.fn(fakeBuffer);
+        createAnimationOverlay(createBuffer).paint(fakeCtx(), {
+            canvas: { getObjects: () => objs } as any,
+            layers,
+            tracks: {},
+            time: 500,
+            fps: 25,
+            duration: 2000,
+            busy: false,
+            onionSkin: { on: true, count: 5, step: 1, opacity: 0.4, mode: 'keys' },
+            motionPath: false,
+        });
+        // before: 400 is the drawing shown now (skipped), 0 is drawing 1; after: 800 is drawing 3
+        expect(createBuffer).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('onion skin: cut-out rigs (9d)', () => {
+    it('a bone ghosts where its parent swings it, though it has no track; the board is left as it was', () => {
+        const upper = new Rect({ left: 50, top: 0, width: 100, height: 20, strokeWidth: 0 });
+        (upper as any).animId = 'up';
+        (upper as any).rig = { pivot: [-50, 0] };
+        const fore = new Rect({ left: 150, top: 0, width: 100, height: 20, strokeWidth: 0 });
+        (fore as any).animId = 'fore';
+        (fore as any).rig = { parent: 'up', pivot: [-50, 0], bind: upper.calcTransformMatrix() };
+        const swing: Track = {
+            objectId: 'up',
+            label: 'Upper',
+            rest: {
+                left: 50,
+                top: 0,
+                scaleX: 1,
+                scaleY: 1,
+                angle: 0,
+                skewX: 0,
+                skewY: 0,
+                opacity: 1,
+            },
+            keyframes: [
+                { id: 'k1', time: 0, props: { angle: 0 }, easing: 'linear' },
+                { id: 'k2', time: 1000, props: { angle: 90 }, easing: 'linear' },
+            ],
+        };
+        const canvas: any = { getObjects: () => [upper, fore] };
+        const items = ghostItems(canvas, { up: swing }, []);
+        expect(items.map((i) => i.obj)).toEqual([upper, fore]);
+        const at1000 = items[1].rigAt!(1000)!;
+        expect(at1000[4]).toBeCloseTo(50, 6); // hangs straight down from the swung arm's end (50, 50)
+        expect(at1000[5]).toBeCloseTo(100, 6);
+
+        const drawn: [number, number][] = [];
+        vi.spyOn(fore, 'render').mockImplementation(() => drawn.push([fore.left, fore.top]));
+        vi.spyOn(upper, 'render').mockImplementation(() => {});
+        const before = fore.calcTransformMatrix();
+        const g = renderGhost(items, { time: 1000, side: 'after', alpha: 0.5 }, 0, 1, fakeBuffer);
+        expect(g).not.toBeNull();
+        expect(drawn[0][0]).toBeCloseTo(50, 6);
+        expect(drawn[0][1]).toBeCloseTo(100, 6);
+        expect(fore.calcTransformMatrix()).toEqual(before);
+        expect((fore as any).__rigRest).toBeUndefined();
     });
 });

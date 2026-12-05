@@ -1,5 +1,7 @@
 import type { Canvas, FabricObject } from 'fabric';
+import { setCelTime } from '@/lib/canvas/cels';
 import { applyTracksAt, type Tracks } from './engine';
+import { applyRigAt } from './rig/rigModel';
 
 /**
  * Fight clips on the timeline (docs/COMBAT_PACK.md, owner decision Q1): a clip group holds one cached drawing per
@@ -72,8 +74,10 @@ export function applyClipsAt(canvas: Canvas, t: number): boolean {
     return changed;
 }
 
-/** The timeline at time t: keyframed tracks, then fight clips. */
+/** The timeline at time t: the drawings exposed, keyframed tracks, rigged bones on their parents, fight clips. */
 export function applyTimelineAt(canvas: Canvas, tracks: Tracks, t: number, updateCoords = true) {
+    setCelTime(canvas, t); // the drawings of frame-by-frame layers shown at t (lib/canvas/cels)
     applyTracksAt(canvas, tracks, t, updateCoords);
+    applyRigAt(canvas.getObjects(), tracks, t, updateCoords);
     applyClipsAt(canvas, t);
 }

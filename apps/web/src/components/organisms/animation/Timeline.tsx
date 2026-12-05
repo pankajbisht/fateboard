@@ -7,9 +7,12 @@ import { shortcut } from '@/lib/utils/isMac';
 import { Button } from '../../atoms/Button';
 import { NumberField } from '../../atoms/NumberField';
 import { Slider } from '../../atoms/Slider';
+import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { LANE_PAD, LANE_X, MAX_PPS, MIN_PPS, clampPps, snapTime } from './animation.logic';
+import { GraphEditor } from './GraphEditor';
 import { TimelineRuler } from './TimelineRuler';
 import { AudioLanes } from './AudioLanes';
+import { CelLanes } from './CelLanes';
 import { TimelineTrack } from './TimelineTrack';
 import { usePresentIds } from './useAnimationCanvas';
 import { useKeyframeDrag } from './useKeyframeDrag';
@@ -41,7 +44,9 @@ export function Timeline({ selectedIds }: { selectedIds: string[] }) {
     const setAnimDuration = useStore((st) => st.setAnimDuration);
     const unit = useUnit();
     const present = usePresentIds();
+    const hasCels = useStore((st) => st.pageLayers.some((l) => !!l.cels));
 
+    const [view, setView] = useState<'sheet' | 'graph'>('sheet');
     const [pps, setPps] = useState(90); // pixels per second
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -118,34 +123,55 @@ export function Timeline({ selectedIds }: { selectedIds: string[] }) {
                     value={+(s.duration / 1000).toFixed(2)}
                     onCommit={(v) => setAnimDuration(v * 1000)}
                 />
-                <Button
-                    variant="secondary"
+                <SegmentedControl<'sheet' | 'graph'>
+                    aria-label="Timeline view"
                     size="sm"
-                    className="ml-auto"
-                    onClick={fit}
-                    title="Fit the whole timeline in the panel"
-                >
-                    Fit
-                </Button>
-                <Slider
-                    min={MIN_PPS}
-                    max={MAX_PPS}
-                    value={pps}
-                    onChange={setPps}
-                    className="w-20"
-                    aria-label="Timeline zoom"
+                    block={false}
+                    value={view}
+                    onChange={setView}
+                    options={[
+                        { value: 'sheet', label: 'Keys' },
+                        { value: 'graph', label: 'Graph' },
+                    ]}
                 />
+                {view === 'sheet' && (
+                    <>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="ml-auto"
+                            onClick={fit}
+                            title="Fit the whole timeline in the panel"
+                        >
+                            Fit
+                        </Button>
+                        <Slider
+                            min={MIN_PPS}
+                            max={MAX_PPS}
+                            value={pps}
+                            onChange={setPps}
+                            className="w-20"
+                            aria-label="Timeline zoom"
+                        />
+                    </>
+                )}
             </div>
+            {view === 'graph' && <GraphEditor selectedIds={selectedIds} />}
 
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto border-t an-bd">
+            <div
+                ref={scrollRef}
+                hidden={view === 'graph'}
+                className="min-h-0 flex-1 overflow-auto border-t an-bd"
+            >
                 <div
                     ref={innerRef}
                     className="relative"
                     style={{ width: LANE_X + laneW, minWidth: '100%' }}
                 >
                     <TimelineRuler pps={pps} timeAt={timeAt} />
+                    <CelLanes pps={pps} />
 
-                    {rows.length === 0 && (
+                    {rows.length === 0 && !hasCels && (
                         <p className="px-3 py-6 text-center text-[11px] text-ink-muted">
                             No animation yet. Select an object and pick an animation above, or press
                             K to add a keyframe.

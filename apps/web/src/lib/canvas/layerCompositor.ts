@@ -8,8 +8,10 @@
  * - drag cache: while an object is transformed, the layers below it are drawn once into a cached picture (and
  *   the ones above too, when none of them blends), so each drag frame redraws only the edited layers.
  * - `_checkTarget` + a selection guard: objects on hidden or locked layers cannot be clicked or kept selected.
- * - `_setSVGObjects`: SVG export leaves out hidden layers and wraps layer opacity / blend in `<g>`. Clipping is
+ * - `_setSVGObjects`: SVG export leaves out hidden layers and wraps layer opacity / blend in `<g>` (layerSvg). Clipping is
  *   not exported to SVG (the clipped layer is written whole; BUG-231).
+ * - frame-by-frame layers (lib/canvas/cels): objects of a drawing that is not exposed are left out of the
+ *   render, hit testing and SVG through the host's `celFilter`; the objects themselves are never changed.
  * It also keeps `canvas._objects` in layer order (hit testing walks that array), helpers always on top.
  */
 import { ActiveSelection, type FabricObject, type Point, type StaticCanvas } from 'fabric';
@@ -24,6 +26,7 @@ import {
 } from './docLayers';
 import { drawIsolated, isolates } from './layerIsolate';
 import { planLayers, splitForCache, stepLeaves, type Step } from './layerPlan';
+import { writeLayerSvg } from './layerSvg';
 
 export interface LayerCompositorHost {
     /** The page's layers (`canvas.docLayers`); a new array means they changed. */
@@ -38,6 +41,10 @@ export interface LayerCompositorHost {
     paintOverlay?: (ctx: CanvasRenderingContext2D) => void;
     /** The layer whose mask is being painted: its mask shows as a red tint on the board (2026-12-01). */
     maskEditing?: () => string | null;
+    /** Objects to leave out now (drawings of cel layers that are not exposed); null = none. */
+    celFilter?: () => ((o: FabricObject) => boolean) | null;
+    /** Board-only opacity of a leaf layer (the light table fades the other layers); 1 = as it is. */
+    layerFade?: (leafId: string) => number;
 }
 
 type Obj = FabricObject & Record<string, unknown> & { parent?: FabricObject };
@@ -134,8 +141,14 @@ export function installLayerCompositor(
     const allowed = (o: FabricObject) => {
         const t = topLevel(o as Obj);
         if (isSelection(t) || isLayerHelper(t)) return true;
+        if (host.celFilter?.()?.(t)) return false;
         const v = derive();
         return v.open.get(leafOf(v, t)) !== false;
+    };
+    /** The objects without the drawings that are not exposed (the same array when nothing is hidden). */
+    const exposed = (objects: FabricObject[]) => {
+        const hide = host.celFilter?.();
+        return hide ? objects.filter((o) => !o || !hide(o)) : objects;
     };
 
     const take = (like: Ctx): Buffer => {
@@ -266,13 +279,15 @@ export function installLayerCompositor(
         return { buckets, helpers };
     };
 
-    c._renderObjects = function (ctx: Ctx, objects: FabricObject[]) {
+    c._renderObjects = function (ctx: Ctx, all: FabricObject[]) {
         const v = derive();
+        const objects = exposed(all);
+        const board = ctx.canvas === c.getElement();
         const under = () => {
             for (const o of host.underlay?.() ?? []) o.render(ctx);
         };
         const overlay = () => {
-            if (host.paintOverlay && ctx.canvas === c.getElement()) host.paintOverlay(ctx);
+            if (host.paintOverlay && board) host.paintOverlay(ctx);
         };
         if (v.trivial && !(objects as Obj[]).some(isolates)) {
             dropCache();
@@ -283,7 +298,7 @@ export function installLayerCompositor(
         }
         reorder(v);
         const { buckets, helpers } = bucket(v, objects);
-        const draw: Draw = (target, id) => {
+        const paint: Draw = (target, id) => {
             const list = buckets.get(id) ?? [];
             if (!list.some(isolates)) {
                 for (const o of list) o.render(target);
@@ -292,8 +307,16 @@ export function installLayerCompositor(
             drawIsolated(target, list, {
                 take,
                 give,
-                tint: ctx.canvas === c.getElement() && host.maskEditing?.() === id,
+                tint: board && host.maskEditing?.() === id,
             });
+        };
+        const draw: Draw = (target, id) => {
+            const fade = board ? (host.layerFade?.(id) ?? 1) : 1;
+            if (fade >= 1) return paint(target, id);
+            target.save();
+            target.globalAlpha *= fade;
+            paint(target, id);
+            target.restore();
         };
         if (!runCached(ctx, v, buckets, draw, under)) {
             dropCache();
@@ -312,38 +335,12 @@ export function installLayerCompositor(
     c._setSVGObjects = function (markup: string[], reviver?: unknown) {
         const v = derive();
         for (const o of host.underlay?.() ?? []) c._setSVGObject(markup, o, reviver);
-        if (v.trivial) return origSVG.call(c, markup, reviver);
+        if (v.trivial && !host.celFilter?.()) return origSVG.call(c, markup, reviver);
         const { buckets, helpers } = bucket(
             v,
-            c._objects.filter((o) => !o.excludeFromExport),
+            exposed(c._objects).filter((o) => !o.excludeFromExport),
         );
-        const open = (opacity: number, blend: LayerBlend) =>
-            markup.push(
-                `<g opacity="${opacity}"${blend === 'normal' ? '' : ` style="mix-blend-mode: ${blend}"`}>\n`,
-            );
-        const leaf = (id: string) => {
-            for (const o of buckets.get(id) ?? []) c._setSVGObject(markup, o, reviver);
-        };
-        const emit = (steps: Step[]) => {
-            for (const s of steps) {
-                if (s.kind === 'leaf') leaf(s.id);
-                else if (s.kind === 'group') {
-                    open(s.opacity, s.blend);
-                    emit(s.steps);
-                    markup.push('</g>\n');
-                } else {
-                    open(s.opacity, s.blend);
-                    leaf(s.base);
-                    for (const k of s.clipped) {
-                        open(k.opacity, k.blend);
-                        leaf(k.id);
-                        markup.push('</g>\n');
-                    }
-                    markup.push('</g>\n');
-                }
-            }
-        };
-        emit(v.steps);
+        writeLayerSvg(markup, v.steps, buckets, (o) => c._setSVGObject(markup, o, reviver));
         for (const h of helpers) c._setSVGObject(markup, h, reviver);
     };
 

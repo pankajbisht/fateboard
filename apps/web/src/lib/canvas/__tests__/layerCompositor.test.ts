@@ -6,6 +6,7 @@
  */
 import * as fabric from 'fabric';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { celFilter } from '../cels';
 import { makeLayer, type DocLayer } from '../docLayers';
 import { installLayerCompositor, type LayerCompositorHost } from '../layerCompositor';
 
@@ -229,5 +230,73 @@ describe('layer compositor', () => {
         renderTo(fakeCtx('main'));
         expect(drawn).toEqual(['x@main']);
         expect(Object.prototype.hasOwnProperty.call(canvas, '_renderObjects')).toBe(false);
+    });
+});
+
+describe('frame-by-frame layers and the light table', () => {
+    const CELS = [
+        { id: 'c1', time: 0 },
+        { id: 'c2', time: 100 },
+    ];
+    let time = 0;
+    const celled = (name: string, celId?: string, fill = '#000000') => {
+        const r = obj(name, 'ink', 0, 0, 100);
+        Object.assign(r, { celId, fill });
+        r.setCoords();
+        return r;
+    };
+
+    it('only the exposed drawing draws, can be clicked and is exported; the objects stay as they are', () => {
+        setup([L('ink', { cels: CELS })], { celFilter: () => celFilter(layers, time) });
+        const one = celled('one', 'c1', '#ff0000');
+        const two = celled('two', 'c2', '#00ff00');
+        const free = celled('free');
+        canvas.add(one, two, free);
+        time = 0;
+        renderTo(fakeCtx('main'));
+        expect(drawn).toEqual(['one@main', 'free@main']);
+        drawn.length = 0;
+        time = 150;
+        renderTo(fakeCtx('main'));
+        expect(drawn).toEqual(['two@main', 'free@main']);
+        const check = (o: fabric.FabricObject) =>
+            (
+                canvas as unknown as { _checkTarget: (o: unknown, p: fabric.Point) => boolean }
+            )._checkTarget(o, new fabric.Point(10, 10));
+        expect(check(one)).toBe(false);
+        expect(check(two)).toBe(true);
+        (one.render as unknown as { mockRestore: () => void }).mockRestore();
+        (two.render as unknown as { mockRestore: () => void }).mockRestore();
+        const svg = canvas.toSVG();
+        expect(svg).toContain('rgb(0,255,0)');
+        expect(svg).not.toContain('rgb(255,0,0)');
+        expect(one.visible).toBe(true);
+        expect(canvas.getObjects()).toHaveLength(3);
+    });
+
+    it('the light table fades the other layers on the board only', () => {
+        setup([L('a'), L('b')], { layerFade: (id) => (id === 'a' ? 0.3 : 1) });
+        const alphas: string[] = [];
+        for (const [name, id] of [
+            ['x', 'a'],
+            ['y', 'b'],
+        ]) {
+            const r = obj(name, id);
+            vi.spyOn(r, 'render').mockImplementation(
+                (ctx) => void alphas.push(`${name}=${(ctx as Fake).globalAlpha}`),
+            );
+            canvas.add(r);
+        }
+        const withStack = (ctx: Fake) => {
+            const stack: number[] = [];
+            ctx.save = () => void stack.push(ctx.globalAlpha);
+            ctx.restore = () => void (ctx.globalAlpha = stack.pop() ?? 1);
+            return ctx;
+        };
+        renderTo(withStack(fakeCtx('main', canvas.getElement())));
+        expect(alphas).toEqual(['x=0.3', 'y=1']);
+        alphas.length = 0;
+        renderTo(withStack(fakeCtx('export')));
+        expect(alphas).toEqual(['x=1', 'y=1']);
     });
 });

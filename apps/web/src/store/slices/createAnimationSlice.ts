@@ -6,7 +6,6 @@ import {
     buildPreset,
     ensureAnimId,
     getAnimId,
-    isShownAnimated,
     isTextObject,
     labelOf,
     mergeKeyframes,
@@ -14,7 +13,7 @@ import {
     restoreObject,
     sortKeyframes,
     uid,
-    usedProps,
+    viewTracks,
     type AnimationData,
     type Bezier,
     type EasingName,
@@ -24,7 +23,7 @@ import {
     type Track,
     type Tracks,
 } from '@/animation/engine';
-import { absoluteProps } from '@/animation/absoluteProps';
+import { refreshedRest } from '@/animation/absoluteProps';
 import { applyTimelineAt } from '@/animation/clips';
 import type { ExportSettings } from '@/animation/exportRun';
 
@@ -174,33 +173,6 @@ export const createAnimationSlice: StateCreator<
         }
     });
 
-    const refreshOne = (obj: fabric.FabricObject, tracks: Tracks): Tracks | null => {
-        const id = getAnimId(obj);
-        const tr = id ? tracks[id] : undefined;
-        if (!tr) return null;
-        const live = absoluteProps(obj);
-        let rest: Track['rest'];
-        let fullText = tr.fullText;
-        if (!isShownAnimated(obj)) {
-            // shown at rest: what you see IS the rest state
-            rest = live;
-            if (isTextObject(obj)) fullText = (obj as unknown as { text: string }).text;
-        } else {
-            // shown animated: only the props this track does not animate are rest values
-            const animated = new Set<string>(usedProps(tr));
-            rest = { ...tr.rest };
-            for (const [k, v] of Object.entries(live)) {
-                if (!animated.has(k)) (rest as Record<string, unknown>)[k] = v;
-            }
-        }
-        if (JSON.stringify(rest) === JSON.stringify(tr.rest) && fullText === tr.fullText)
-            return null;
-        return {
-            ...tracks,
-            [tr.objectId]: { ...tr, rest, ...(fullText !== undefined ? { fullText } : {}) },
-        };
-    };
-
     /** Keeps `rest` in step with edits made outside the animation (see registerAnimationEvents). */
     const refreshRest = (obj: fabric.FabricObject | undefined) => {
         const s = get();
@@ -209,7 +181,7 @@ export const createAnimationSlice: StateCreator<
         let tracks = s.tracks;
         let changed = false;
         for (const o of objs) {
-            const next = refreshOne(o, tracks);
+            const next = refreshedRest(o, tracks);
             if (next) {
                 tracks = next;
                 changed = true;
@@ -227,7 +199,7 @@ export const createAnimationSlice: StateCreator<
     const applyAt = (t: number) => {
         const c = getCanvas();
         if (!c) return;
-        applyTimelineAt(c, get().tracks, t);
+        applyTimelineAt(c, viewTracks(get()), t); // stepped while blocking (Pose slice)
         c.requestRenderAll();
     };
 

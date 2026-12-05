@@ -1637,7 +1637,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         summary:
             'Keyframes and ready-made motion on a timeline under the board, exported as video.',
         keywords:
-            'animation timeline keyframe video mp4 webm motion preset entrance exit emphasis onion skin motion path dock bottom',
+            'animation timeline keyframe video mp4 webm motion preset entrance exit emphasis onion skin motion path dock bottom pose to pose blocking stepped breakdown in-between tween smooth loop cycle retime graph editor curve bezier handles path orient frame by frame cel drawing flipbook exposure hold on twos light table rig rigging bone skeleton puppet cut-out joint pivot ik inverse kinematics pin pose library mirror',
         open: { tab: 'animate', label: 'Open the timeline' },
         demo: 'animate',
         sections: [
@@ -1646,7 +1646,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                 items: [
                     'The timeline sits under the board, as in other animation tools. Open it with the Timeline button in the footer or `mod+alt+T` (on Linux desktops where that key opens a terminal, use the button)',
                     'Drag its top edge to make it taller or shorter. Double-click the edge for the default height',
-                    'Beside the timeline: Animate (presets), Keyframe (easing and values), View (onion skin, motion path) and Export',
+                    'Beside the timeline: Animate (presets), Pose (pose-to-pose tools and the rig), Cels (frame by frame), Keyframe (easing and values), View (onion skin, motion path, light table) and Export',
                     'On a narrow screen the timeline and these panes take turns',
                     'Closing the timeline pauses playback and turns auto-key off',
                 ],
@@ -1679,6 +1679,49 @@ export const HELP_TOPICS: HelpTopic[] = [
                     'Click a keyframe to jump to it and edit its values',
                     'Drag keyframes to retime them, `Delete` to remove them',
                     'Arrow keys step one frame, or nudge selected keyframes. `shift` makes bigger steps',
+                ],
+            },
+            {
+                title: 'Pose to pose',
+                items: [
+                    'Block the key poses first: `T` (or the Stepped button) holds each pose until the next key, so you judge poses and timing without in-betweens. Exports always keep the curves',
+                    '`shift+K` keys every animated object at the playhead, so the whole pose holds there',
+                    '`B` adds a breakdown halfway between the keys around the playhead. In Pose, the Breakdown slider favours the pose before or after; move it again to re-blend that key',
+                    'A keyframe is a key pose, a breakdown or an in-between (Keyframe pane). Breakdowns show smaller in the accent colour, in-betweens small and grey',
+                    'Easing Auto (smooth) flows through middle keys without stopping and never overshoots a key',
+                    'Timing in Pose: Retime selected spreads or tightens keyframes around the playhead; Insert and Remove add or cut frames after it',
+                    'After the last key, an object can hold, loop, ping-pong, or loop and carry on (walk cycles): select it and pick Repeat in Pose',
+                ],
+            },
+            {
+                title: 'Graph and curved paths',
+                items: [
+                    'Graph (next to Keys above the timeline) draws one property of the selected object as value over time',
+                    'Drag a key to change its time and value (`shift`: value only). Arrow keys nudge a focused key',
+                    'Select a key to drag the handles of its curve, or pick Auto, Linear, Ease or Hold. This changes that property only; Key goes back to the keyframe easing',
+                    'Pose › Motion path › Smooth path bends the path through the keys. With Motion path shown, drag the handles on the board (`alt`: one side only). Straight path takes the bends out',
+                    'Orient along path turns the object to face where it travels, on top of its own rotation',
+                ],
+            },
+            {
+                title: 'Frame by frame',
+                items: [
+                    'Cels › Make frame by frame turns the active layer into a flipbook: what it holds becomes drawing 1',
+                    'The layer shows the drawing at the playhead, and what you draw goes on it. Each drawing holds until the next one',
+                    'New drawing adds a blank one at the playhead (right after the drawing that starts there). Duplicate copies the drawing to change a little. Delete removes it',
+                    'On 1s, 2s, 3s or 4s sets how many frames new drawings hold; Apply to every drawing retimes the whole layer',
+                    'The timeline shows a row per frame-by-frame layer: click a drawing to show it, drag its end (or press the arrow keys on it) to hold it longer',
+                    'Onion skin shows the drawings before and after; View › Keys and drawings ghosts only those, Outlines only keeps the lines. Light table fades the other layers while you draw',
+                ],
+            },
+            {
+                title: 'Rigging (cut-out puppets)',
+                items: [
+                    'Pose › Rig: select a part and pick what it Hangs from. It joins at the edge nearest its parent and follows it',
+                    'The ring on the board is the joint: drag it (or press the arrow keys on it) to move where the part turns. Rotating a part turns it about its joint',
+                    'With Auto-key on, drag a hand: the forearm and upper arm bend to reach it and are keyed. Pin a bone to keep it still',
+                    'With Auto-key off, moving a part attaches it where you leave it; the parts hanging from it come along',
+                    'Poses: name and save the pose on the board, then Key it at the playhead, or Mirror it (Left and Right parts swap by name)',
                 ],
             },
             {

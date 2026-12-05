@@ -231,7 +231,7 @@ describe('panes beside the timeline', () => {
         ).toBe('true');
 
         pane('View');
-        const frames = screen.getByRole('slider', { name: 'Frames each side' });
+        const frames = screen.getByRole('slider', { name: 'Ghosts each side' });
         fireEvent.change(frames, { target: { value: '3' } });
         expect(useStore.getState().onionSkin.count).toBe(3);
         fireEvent.click(screen.getByRole('switch', { name: 'Show motion paths' }));
@@ -260,7 +260,7 @@ describe('narrow docks (phones)', () => {
             within(panes)
                 .getAllByRole('radio')
                 .map((r) => r.textContent),
-        ).toEqual(['Timeline', 'Animate', 'Keyframe', 'View', 'Export']);
+        ).toEqual(['Timeline', 'Animate', 'Pose', 'Cels', 'Keyframe', 'View', 'Export']);
         // starts on Animate: the timeline is hidden until picked
         expect(screen.queryByRole('spinbutton', { name: 'Timeline length' })).toBeNull();
         pane('Timeline');

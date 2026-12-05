@@ -1,8 +1,13 @@
 import { useStore } from '@store';
+import { MotionPathHandles } from '../../animation/MotionPathHandles';
+import { RigOverlay } from '../../animation/RigOverlay';
 import { PageFrame } from './PageFrame';
 import { RulerGuides } from './RulerGuides';
 
-/** What lies over the design page on the board only: print frames, crop marks and ruler guides. */
+/**
+ * What lies over the design page on the board only: print frames, crop marks, ruler guides, motion path handles,
+ * the bones of cut-out rigs.
+ */
 export function PageOverlays(p: {
     left: number;
     top: number;
@@ -15,6 +20,8 @@ export function PageOverlays(p: {
         <>
             {setup && <PageFrame {...at} {...p.size} setup={setup} />}
             <RulerGuides {...at} />
+            <MotionPathHandles {...at} />
+            <RigOverlay {...at} />
         </>
     );
 }

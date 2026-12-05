@@ -46,13 +46,12 @@ const LEGACY_CEILINGS: Record<string, number> = {
     '/src/components/organisms/effects/ui/ExportCanvas.tsx': 1150, // was 1183: export bounds moved to lib/export/exportBounds.ts (2026-11-17)
     '/src/store/slices/createLayersSlice.ts': 1018, // was 1024: align boxes, lock badges → lib/canvas (2026-12-03)
     '/src/store/slices/templateSlice.ts': 933,
-    '/src/store/slices/createAnimationSlice.ts': 806, // was 861: export runner → animation/exportRun.ts (GIF export, 2026-11-17)
+    '/src/store/slices/createAnimationSlice.ts': 778, // was 806: rest refresh → animation/absoluteProps.ts (pose-to-pose, 2026-12-04)
     '/src/lib/utils/shapeConnectors.ts': 851,
     '/src/components/organisms/effects/ui/TemplateGallery.tsx': 818,
     '/src/components/organisms/layer/LayersPanel.tsx': 791, // -23: key labels moved to layer/layerKeys.ts (2026-11-13)
     '/src/store/slices/createNotebookSlice.ts': 756,
     '/src/store/slices/advanceOperationSlice.ts': 726,
-    '/src/animation/engine.ts': 647, // was 725: preset catalogue → animation/presets.ts, ambient presets → ambientPresets.ts (2026-11-26)
     '/src/store/slices/createShapeSlice.ts': 699,
     '/src/components/organisms/board/ui/CanvasBoard.tsx': 625, // was 645: fit maths moved to lib/canvas/pageFit.ts (2026-11-17); 634 → 625: float anchor maths → deepZoom sceneToClient (notes)
     '/src/components/pages/web/WhiteboardMarketingSite.tsx': 558, // -2: gallery nav map (2026-11-12)

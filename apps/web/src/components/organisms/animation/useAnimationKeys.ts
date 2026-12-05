@@ -40,6 +40,12 @@ function run(cmd: AnimCommand, big: boolean) {
             return st.setWorkArea(st.currentTime, st.workOut);
         case 'work-out':
             return st.setWorkArea(st.workIn, st.currentTime);
+        case 'key-all':
+            return st.keyAllAnimated();
+        case 'breakdown':
+            return st.insertBreakdown(0.5);
+        case 'stepped':
+            return st.setSteppedPreview(!st.steppedPreview);
     }
 }
 

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiPrefsStorage } from '@/lib/storage';
 import { createHarness } from '@/test/sliceHarness';
 import {
+    LIGHT_TABLE_FADE,
     ONION_DEFAULTS,
     TIMELINE_DEFAULT_HEIGHT,
     TIMELINE_MAX_HEIGHT,
@@ -63,9 +64,42 @@ describe('timeline dock state', () => {
     it('onion skin settings are merged and clamped', () => {
         const h = make();
         h.get().setOnionSkin({ on: true, count: 9, opacity: 2 });
-        expect(h.get().onionSkin).toEqual({ ...ONION_DEFAULTS, on: true, count: 3, opacity: 0.8 });
+        expect(h.get().onionSkin).toEqual({ ...ONION_DEFAULTS, on: true, count: 5, opacity: 0.8 });
         h.get().setOnionSkin({ step: 0 });
         expect(h.get().onionSkin.step).toBe(1);
+    });
+
+    it('onion skin v2: keys mode, outline, own colours (bad values fall back)', () => {
+        const h = make();
+        h.get().setOnionSkin({ mode: 'keys', outline: true, before: '#AABBCC', after: '#00ff00' });
+        expect(h.get().onionSkin).toMatchObject({
+            mode: 'keys',
+            outline: true,
+            before: '#aabbcc',
+            after: '#00ff00',
+        });
+        h.get().setOnionSkin({ mode: 'nope' as never, before: 'red', after: '#12345' });
+        expect(h.get().onionSkin).toMatchObject({
+            mode: 'keys',
+            before: '#aabbcc',
+            after: '#00ff00',
+        });
+    });
+
+    it('light table: fades every layer but the active one, only while the timeline is open', () => {
+        const requestRenderAll = vi.fn();
+        const h = make({ canvas: { requestRenderAll }, activeLayerId: 'ink' });
+        expect(h.get().layerFade('bg')).toBe(1);
+        h.get().setLightTable(true);
+        expect(requestRenderAll).toHaveBeenCalledTimes(1);
+        expect(h.get().layerFade('bg')).toBe(1); // timeline closed
+        h.get().setTimelineOpen(true);
+        expect(h.get().layerFade('bg')).toBe(LIGHT_TABLE_FADE);
+        expect(h.get().layerFade('ink')).toBe(1);
+        requestRenderAll.mockClear();
+        h.set({ activeLayerId: 'bg' });
+        expect(requestRenderAll).toHaveBeenCalledTimes(1);
+        expect(h.get().layerFade('ink')).toBe(LIGHT_TABLE_FADE);
     });
 
     it('is remembered for this browser (one write after the change settles)', () => {
@@ -97,6 +131,7 @@ describe('timeline dock state', () => {
             height: TIMELINE_DEFAULT_HEIGHT,
             onionSkin: { ...ONION_DEFAULTS, count: 1 },
             motionPath: false,
+            lightTable: false,
         });
     });
 

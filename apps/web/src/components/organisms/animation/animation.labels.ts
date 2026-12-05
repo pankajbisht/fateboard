@@ -1,5 +1,5 @@
 /** What people read in the Animation panel instead of the engine's property and easing ids. */
-import type { AnimProp, EasingName, NumProp } from '@/animation/engine';
+import type { AnimProp, CycleMode, EasingName, KeyKind, NumProp } from '@/animation/engine';
 import { fromUnit, toUnit, unitPrecision, type Unit } from '@/lib/units';
 
 export const PROP_LABELS: Record<AnimProp, string> = {
@@ -87,4 +87,20 @@ export const EASING_LABELS: Record<EasingName, string> = {
     easeOutElastic: 'Elastic',
     easeOutBounce: 'Bounce',
     spring: 'Spring',
+    auto: 'Auto (smooth through keys)',
+};
+
+/** Pose-to-pose roles of a keyframe (`Keyframe.kind`). */
+export const KIND_LABELS: Record<KeyKind, string> = {
+    key: 'Key pose',
+    breakdown: 'Breakdown',
+    inbetween: 'In-between',
+};
+
+/** What a track does after its last key (`Track.cycle`; hold = no cycle). */
+export const CYCLE_LABELS: Record<CycleMode | 'hold', string> = {
+    hold: 'Hold the last key',
+    loop: 'Loop',
+    pingpong: 'Ping-pong (back and forth)',
+    offset: 'Loop and carry on (walks)',
 };

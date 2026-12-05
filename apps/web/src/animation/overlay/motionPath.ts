@@ -28,12 +28,7 @@ const isPositionKey = (k: Track['keyframes'][number]) =>
 
 export const movesPosition = (track: Track) => track.keyframes.filter(isPositionKey).length > 1;
 
-/**
- * Samples the object's centre between its first and last position keyframe. The object's geometry is
- * set directly (no `set`, so no cache is marked dirty) and put back before returning. Every geometry value
- * comes from the track (its absolute rest + the sample), so the path is in scene coordinates even for an
- * object inside a multi-selection, whose own values are relative to the selection.
- */
+/** Samples the object's centre between its first and last position keyframe (see `centreSampler`). */
 export function computeMotionPath(obj: FabricObject, track: Track, fps: number): MotionPath | null {
     const keyed = track.keyframes.filter(isPositionKey);
     if (keyed.length < 2) return null;
@@ -41,15 +36,7 @@ export function computeMotionPath(obj: FabricObject, track: Track, fps: number):
     const to = keyed[keyed.length - 1].time;
     if (!(to > from)) return null;
 
-    const o = obj as Obj;
-    const saved = GEOMETRY.map((k) => o[k]);
-    const center = (t: number): [number, number] => {
-        const s = { ...track.rest, ...sampleTrack(track, t) } as Record<string, unknown>;
-        for (const k of GEOMETRY) if (typeof s[k] === 'number') o[k] = s[k];
-        const p = obj.getRelativeCenterPoint();
-        return [p.x, p.y];
-    };
-
+    const { center, restore } = centreSampler(obj, track);
     const frame = 1000 / fps;
     const frames = Math.ceil((to - from) / frame);
     const stride = Math.max(1, Math.ceil(frames / MAX_PATH_SAMPLES));
@@ -60,11 +47,40 @@ export function computeMotionPath(obj: FabricObject, track: Track, fps: number):
         points.push(...center(to));
         for (const k of keyed) keys.push(...center(k.time));
     } finally {
+        restore();
+    }
+    return { points, keys, frameDots: stride === 1 };
+}
+
+/**
+ * The object's centre at a time, from the track alone. Its geometry is set directly (no `set`, so no cache is
+ * marked dirty) and must be put back with `restore`. Every value comes from the track (its absolute rest + the
+ * sample), so it is in scene coordinates even for an object inside a multi-selection.
+ */
+function centreSampler(obj: FabricObject, track: Track) {
+    const o = obj as Obj;
+    const saved = GEOMETRY.map((k) => o[k]);
+    const center = (t: number): [number, number] => {
+        const s = { ...track.rest, ...sampleTrack(track, t) } as Record<string, unknown>;
+        for (const k of GEOMETRY) if (typeof s[k] === 'number') o[k] = s[k];
+        const p = obj.getRelativeCenterPoint();
+        return [p.x, p.y];
+    };
+    const restore = () =>
         GEOMETRY.forEach((k, i) => {
             o[k] = saved[i];
         });
+    return { center, restore };
+}
+
+/** The object's scene centre at each time (the curved-path handles hang off these). */
+export function centresAt(obj: FabricObject, track: Track, times: number[]): [number, number][] {
+    const { center, restore } = centreSampler(obj, track);
+    try {
+        return times.map(center);
+    } finally {
+        restore();
     }
-    return { points, keys, frameDots: stride === 1 };
 }
 
 /** Draws a path on a context in scene coordinates; `px` = one device pixel in scene units. */

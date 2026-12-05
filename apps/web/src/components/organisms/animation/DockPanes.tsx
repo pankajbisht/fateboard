@@ -6,16 +6,20 @@ import { ClearAllAnimations } from './ClearAllAnimations';
 import { ExportSection } from './ExportSection';
 import { CameraSection } from './CameraSection';
 import { KeyframeInspector } from './KeyframeInspector';
+import { PoseTools } from './PoseTools';
+import { CelTools } from './CelTools';
 import { PresetPicker } from './PresetPicker';
 import { SelectionSummary } from './SelectionSummary';
 import { Timeline } from './Timeline';
 import type { AnimSelection } from './useAnimationCanvas';
 import { ViewSettings } from './ViewSettings';
 
-export type DockPane = 'timeline' | 'animate' | 'keyframe' | 'view' | 'export';
+export type DockPane = 'timeline' | 'animate' | 'pose' | 'cels' | 'keyframe' | 'view' | 'export';
 
 const SIDE_PANES: SegmentOption<DockPane>[] = [
     { value: 'animate', label: 'Animate' },
+    { value: 'pose', label: 'Pose' },
+    { value: 'cels', label: 'Cels' },
     { value: 'keyframe', label: 'Keyframe' },
     { value: 'view', label: 'View' },
     { value: 'export', label: 'Export' },
@@ -55,7 +59,7 @@ function NoKeyframe() {
 
 /**
  * The dock body: the timeline, and beside it (or, when narrow, in turn with it) the panes Animate (presets),
- * Keyframe, View (onion skin, motion path) and Export. Panes stay mounted while hidden, so their settings
+ * Pose (pose-to-pose tools), Cels (frame by frame), Keyframe, View (onion skin, motion path) and Export. Panes stay mounted while hidden, so their settings
  * survive switching (BUG-185).
  */
 export function DockPanes({ selection }: { selection: AnimSelection }) {
@@ -94,7 +98,7 @@ export function DockPanes({ selection }: { selection: AnimSelection }) {
                     hidden={!wide && pane === 'timeline'}
                     className={clsx(
                         'flex min-h-0 min-w-0 flex-col',
-                        wide ? 'w-80 shrink-0 border-l border-line' : 'flex-1',
+                        wide ? 'w-96 shrink-0 border-l border-line' : 'flex-1',
                     )}
                 >
                     {wide && <div className="shrink-0 p-1.5">{switcher}</div>}
@@ -103,6 +107,12 @@ export function DockPanes({ selection }: { selection: AnimSelection }) {
                             <SelectionSummary selection={selection} />
                             <PresetPicker selection={selection} />
                             <ClearAllAnimations />
+                        </div>
+                        <div hidden={side !== 'pose'}>
+                            <PoseTools selection={selection} />
+                        </div>
+                        <div hidden={side !== 'cels'}>
+                            <CelTools />
                         </div>
                         <div hidden={side !== 'keyframe'}>
                             {hasKeyframe ? <KeyframeInspector /> : <NoKeyframe />}

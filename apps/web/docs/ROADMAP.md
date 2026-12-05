@@ -97,6 +97,40 @@ Priority: high (headline feature), but it has the most blockers. Work, in order:
    e. **Character rig and Room builder** from the brief are separate products (SVG rigs, not Fabric; their own
    schema). Owner (2026-11-17): plan them later, with the `fate-architect` agent, in their own session; their JSON
    contracts would be adapted to this app (Fabric 7, React 19, zustand slices), not copied.
+9. **Pro animation** _(owner request 2026-12-04: keyframing, tweening, skeletal / rigging, frame-by-frame, onion
+   skin and pose-to-pose "like a pro tool"; owner chose this order and both kinds of rig)_. One session each:
+   a. ~~**Engine + pose-to-pose**~~ Done 2026-12-04 (Pose slice, `animation/{types,curves,sampling,keyPoses}.ts`,
+   `PoseTools`): per-prop key index + binary search (was a filter per prop per frame), easing Auto (smooth through
+   keys, no overshoot), cycles after the last key (loop / ping-pong / offset), key roles (key pose / breakdown /
+   in-between, drawn apart), stepped blocking preview (board only), Key all animated (Shift+K), breakdown slider (B),
+   retime selected keys, insert / remove time. Data: optional fields on `AnimationData` v2 (DECISIONS 2026-12-04).
+   b. ~~**Graph editor + curved motion paths**~~ Done 2026-12-04 (Curves slice, `animation/spatial.ts`, `GraphEditor`,
+   `MotionPathHandles`): the timeline's Graph view (drag keys and curve handles, per-prop curves `Keyframe.curves`,
+   Auto / Linear / Ease / Hold); curved paths (`Keyframe.path` handles, arc-length speed, Smooth / Straight path,
+   handles dragged on the board); orient along the path. Rotation past 360° already worked (angles are not wrapped).
+   Not done: handles in whiteboard mode (no page overlay there), dragging a path key itself on the board.
+   c. ~~**Frame-by-frame (cel) + onion skin v2**~~ Done 2026-12-04 (Cels slice, `lib/canvas/cels.ts`, `CelLanes`,
+   `CelTools`): a leaf layer with `cels` is frame by frame; what you draw goes on the drawing at the playhead (one
+   is started before the first); the compositor leaves out drawings that are not exposed (board, hit test, SVG,
+   every export) without touching objects. Exposure strip in the timeline (click to show, drag / arrows to hold),
+   Cels pane (make, new / duplicate / delete, previous / next, on 1s…4s, apply to all). Onion skin v2: drawings
+   ghost, up to 5 a side, every few frames or keys and drawings, outlines only, own colours; light table fades the
+   other layers. Not done: drawings in whiteboard mode keep working but have no page overlay extras; cel layers
+   never merge (Merge down / Flatten leave them); moving an object to a cel layer by the Layers panel keeps it on
+   every drawing.
+   d. ~~**Cut-out rigging of board objects**~~ Done 2026-12-04 (Rig slice, `animation/rig/`, `RigTools`,
+   `RigOverlay`): an object hangs from another (Pose › Rig › Hangs from) at a joint (pivot) and is bound to its
+   parent's rest; playback swings it on its parent's motion (forward kinematics after the tracks, every export
+   too), rotating a bone turns it about its joint, the bones under a dragged one follow. Auto-key on: dragging a
+   hanging part bends its parent and grandparent to reach (two-bone IK; a pinned bone stays, leaving a one-bone
+   aim) and keys every bone it turned; off: the part is re-attached where it was left. Bones and joints drawn over
+   the board, the selected joint dragged or nudged. Pose library on the page: save the turns shown, key them at the
+   playhead or mirrored (left / right by name). Onion skin ghosts bones on their parent's swing; copies of bones
+   get their own ids. BUG-011 rest rule kept (tests). Not done: a bone's own motion path (it moves by its joint);
+   a multi-selection drag poses nothing until released; rest edits in the property panel of a posed part are lost.
+   e. **Character skeleton keyframing**: a Pose mode in Character Studio (rotate joints, IK-drag hands and feet, pin,
+   limits), key poses on a rig track in-betweened with `blendPoses` and the phase (a) curves, baked through the
+   `scene/clips` pipeline so saving and export keep working (`poseToKeyframes` exists, unused until then).
    **Blocking bugs:** none open (all fixed by 2026-11-09, see BUGS.md). Open, minor: BUG-183, BUG-184, BUG-248 … BUG-251.
    **Depends on:** M0, M1, M2.1. **Decisions:** Q1, Q5, Q7, Q12.
 

@@ -1,11 +1,16 @@
-import type { FabricObject } from 'fabric';
+import type { FabricObject, TMat2D } from 'fabric';
+import { exposedCel, type Cel } from '@/lib/canvas/cels';
 import { sampleTrack, type PropValues, type Track } from '../engine';
+import { near, setWorld } from '../rig/rigModel';
 import { captureLook, putBackLook, showSample } from './objectLook';
 
 /**
  * Onion skin: the frames before (red) and after (green) the playhead, drawn faintly over the board. Each
  * ghost is rendered once into its own small bitmap in scene coordinates (only the box the moving objects
  * cover), so panning only redraws the bitmaps; a new frame, an edit or a big zoom change renders them again.
+ * v2 (ROADMAP F4 9c): drawings of frame-by-frame layers ghost too (the drawing shown at the ghost time, when it
+ * is not the one shown now), colours are the user's, and a ghost can be an outline (fills hollowed out, lines
+ * kept) so it never hides the drawing under it. Bones of a cut-out rig (9d) ghost where their parent swings them.
  */
 export interface GhostTime {
     time: number;
@@ -28,7 +33,33 @@ export interface Animated {
     track: Track;
 }
 
+/** An object that may ghost: animated by a track, drawn on a cel of a frame-by-frame layer, or both. */
+export interface GhostItem {
+    obj: FabricObject;
+    track?: Track;
+    cel?: { cels: Cel[]; id: string };
+    /** a bone of a cut-out rig: where it is at a time (its parent's swing included) */
+    rigAt?: (t: number) => TMat2D | undefined;
+}
+
+export interface GhostStyle {
+    tint: string;
+    outline: boolean;
+}
+
 export const GHOST_TINT = { before: '#ef4444', after: '#16a34a' } as const;
+/** Inner edge kept by an outline ghost, in bitmap px. */
+const OUTLINE_PX = 2;
+const DIRS = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+] as const;
 /** How strongly the tint covers the ghost's own colours (details stay readable). */
 const TINT_STRENGTH = 0.6;
 /** Pixel cap per ghost bitmap; past it the bitmap is rendered at a lower resolution. */
@@ -60,7 +91,7 @@ export function sameSample(a: PropValues, b: PropValues): boolean {
 }
 
 /** Scene box of the objects as they look now. */
-function sceneBox(items: Animated[]) {
+function sceneBox(items: GhostItem[]) {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -75,10 +106,28 @@ function sceneBox(items: Animated[]) {
     return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
 }
 
+/** Keeps only the edges of what is painted: the paint minus itself shrunk by `r` px (thin lines stay whole). */
+function hollow(canvas: HTMLCanvasElement, r: number, createBuffer: () => HTMLCanvasElement) {
+    const inner = createBuffer();
+    inner.width = canvas.width;
+    inner.height = canvas.height;
+    const i = inner.getContext('2d');
+    const b = canvas.getContext('2d');
+    if (!i || !b) return;
+    i.drawImage(canvas, 0, 0);
+    i.globalCompositeOperation = 'destination-in';
+    for (const [dx, dy] of DIRS) i.drawImage(canvas, dx * r, dy * r);
+    b.globalCompositeOperation = 'destination-out';
+    b.drawImage(inner, 0, 0);
+    b.globalCompositeOperation = 'source-over';
+    inner.width = 0;
+    inner.height = 0;
+}
+
 /** Draws the objects (shown at the ghost time) into a new tinted bitmap over their scene box. */
 function paintGhost(
-    items: Animated[],
-    side: GhostTime['side'],
+    items: GhostItem[],
+    style: GhostStyle,
     scale: number,
     createBuffer: () => HTMLCanvasElement,
 ) {
@@ -101,37 +150,72 @@ function paintGhost(
     b.setTransform(1, 0, 0, 1, 0, 0);
     b.globalCompositeOperation = 'source-atop';
     b.globalAlpha = TINT_STRENGTH;
-    b.fillStyle = GHOST_TINT[side];
+    b.fillStyle = style.tint;
     b.fillRect(0, 0, canvas.width, canvas.height);
     b.globalCompositeOperation = 'source-over';
     b.globalAlpha = 1;
+    if (style.outline) hollow(canvas, OUTLINE_PX, createBuffer);
     return { canvas, x, y, w, h };
 }
 
+/** True when the item is part of the picture at `t` (a drawing that is not exposed is not). */
+const shownAt = (i: GhostItem, t: number) => !i.cel || exposedCel(i.cel.cels, t)?.id === i.cel.id;
+
 /**
- * Renders the objects that look different at `at.time` than at `now` into one tinted bitmap.
- * `scale` = device px per scene unit of the board (the bitmap is as sharp as the board).
+ * Renders what looks different at `at.time` than at `now` (an object that moved, a drawing that is not the one
+ * shown now) into one tinted bitmap. `scale` = device px per scene unit of the board (the bitmap is as sharp as
+ * the board).
  */
 export function renderGhost(
-    items: Animated[],
+    items: GhostItem[],
     at: GhostTime,
     now: number,
     scale: number,
     createBuffer: () => HTMLCanvasElement,
+    style: GhostStyle = { tint: GHOST_TINT[at.side], outline: false },
 ): Ghost | null {
-    const moving = items.filter(
-        ({ track }) => !sameSample(sampleTrack(track, at.time), sampleTrack(track, now)),
-    );
+    // bones first, before anything is moved: where the rig puts them at the ghost time
+    const bones = new Map(items.map((i) => [i, i.rigAt?.(at.time)]));
+    const moved = (i: GhostItem) => {
+        const world = bones.get(i);
+        if (world && !near(world, i.obj.calcTransformMatrix())) return true;
+        return !!i.track && !sameSample(sampleTrack(i.track, at.time), sampleTrack(i.track, now));
+    };
+    const moving = items.filter((i) => shownAt(i, at.time) && (!shownAt(i, now) || moved(i)));
     if (!moving.length) return null;
-    // one pass: show every object at the ghost time, measure, draw, then always put them back
-    const looks = moving.map(({ obj }) => captureLook(obj));
+    // one pass: show every animated object at the ghost time, measure, draw, then always put them back
+    const posed = moving.filter((i) => i.track || bones.get(i));
+    const looks = posed.map(({ obj }) => captureLook(obj));
     try {
-        for (const { obj, track } of moving) showSample(obj, track, at.time);
-        const g = paintGhost(moving, at.side, scale, createBuffer);
+        for (const i of posed) {
+            if (i.track) showSample(i.obj, i.track, at.time);
+            const world = bones.get(i);
+            if (world) setWorld(i.obj, world);
+        }
+        const g = paintGhost(moving, style, scale, createBuffer);
         return g ? { ...g, alpha: at.alpha } : null;
     } finally {
-        moving.forEach(({ obj }, i) => putBackLook(obj, looks[i]));
+        posed.forEach(({ obj }, i) => putBackLook(obj, looks[i]));
     }
+}
+
+/**
+ * Keys mode: the keyframe times and drawing starts on each side of `t`, nearest first (the painter keeps the
+ * first `count` that show something).
+ */
+export function keyGhostTimes(t: number, items: GhostItem[]) {
+    const times = new Set<number>();
+    const celLists = new Set<Cel[]>();
+    for (const i of items) {
+        if (i.track) for (const k of i.track.keyframes) times.add(k.time);
+        if (i.cel) celLists.add(i.cel.cels);
+    }
+    for (const cels of celLists) for (const c of cels) times.add(c.time);
+    const all = [...times].sort((a, b) => a - b);
+    return {
+        before: all.filter((x) => x < t - 0.5).reverse(),
+        after: all.filter((x) => x > t + 0.5),
+    };
 }
 
 /** Draws ghost bitmaps on a context that is in scene coordinates (the board's own render). */

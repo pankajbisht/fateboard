@@ -1,6 +1,14 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
-import { COLOR_PROPS, NUM_PROPS, toHex, type PropValues } from '@/animation/engine';
+import {
+    COLOR_PROPS,
+    KEY_KINDS,
+    NUM_PROPS,
+    toHex,
+    type KeyKind,
+    type PropValues,
+} from '@/animation/engine';
+import { kindOf } from '@/animation/keyPoses';
 import { useUnit } from '@hooks/useUnit';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
@@ -9,8 +17,9 @@ import { NumberField } from '../../atoms/NumberField';
 import { Field } from '../../molecules/Field';
 import { PaintTargetSwatch } from '../../molecules/PaintTargetSwatch';
 import { PanelSection } from '../../molecules/PanelSection';
+import { SegmentedControl } from '../../molecules/SegmentedControl';
 import CurveEditor from './CurveEditor';
-import { PROP_LABELS, propField } from './animation.labels';
+import { KIND_LABELS, PROP_LABELS, propField } from './animation.labels';
 
 /** Edits the selected keyframe(s): easing for all of them, time and values for a single one. */
 export function KeyframeInspector() {
@@ -29,6 +38,7 @@ export function KeyframeInspector() {
             deleteSelected: s.deleteSelected,
             copyKeyframes: s.copyKeyframes,
             pasteKeyframes: s.pasteKeyframes,
+            setKeyKind: s.setKeyKind,
         })),
     );
     const unit = useUnit();
@@ -61,6 +71,13 @@ export function KeyframeInspector() {
             title={single ? `Keyframe · ${tr.label}` : `${items.length} keyframes selected`}
             collapsible
         >
+            <SegmentedControl<KeyKind>
+                aria-label="Keyframe role"
+                size="sm"
+                value={kindOf(first.kf)}
+                onChange={a.setKeyKind}
+                options={KEY_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+            />
             <div>
                 <span className="mb-1 block text-[11px] text-ink-muted">
                     Motion from this keyframe to the next

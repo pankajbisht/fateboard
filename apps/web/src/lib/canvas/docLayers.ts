@@ -7,6 +7,7 @@
  * - every object points at a leaf layer with `layerId` (a folder never holds objects directly);
  * - rendering (lib/canvas/layerPlan + layerCompositor) walks the tree bottom-first.
  */
+import { normalizeCels, type Cel } from './cels';
 
 export const LAYER_BLENDS = [
     'normal',
@@ -48,6 +49,8 @@ export interface DocLayer {
     alphaLock: boolean;
     /** Folder closed in the panel. */
     collapsed: boolean;
+    /** Frame-by-frame layer (ROADMAP F4 9c): its drawings, by time (lib/canvas/cels). Absent on other layers. */
+    cels?: Cel[];
 }
 
 /** Anything that may carry a `layerId` (a Fabric object). */
@@ -79,6 +82,12 @@ export function makeLayer(
 
 export const defaultLayers = (): DocLayer[] => [makeLayer({ name: 'Layer 1' })];
 
+/** `cels` of a leaf layer when it has a list (folders never do). */
+function celsOf(r: Record<string, unknown>): { cels?: Cel[] } {
+    const cels = r.kind === 'folder' ? undefined : normalizeCels(r.cels);
+    return cels ? { cels } : {};
+}
+
 const clamp01 = (n: unknown) =>
     Number.isFinite(Number(n)) ? Math.min(1, Math.max(0, Number(n))) : 1;
 
@@ -108,6 +117,7 @@ export function normalizeLayers(input: unknown): DocLayer[] {
                     reference: r.reference === true,
                     alphaLock: r.alphaLock === true,
                     collapsed: r.collapsed === true,
+                    ...celsOf(r),
                 },
                 r.id,
             ),
@@ -271,11 +281,16 @@ export function removeLayer(
 /** The layer a layer merges into: its sibling just below, when that is a layer (not a folder). */
 export function mergeTarget(layers: DocLayer[], id: string): string | null {
     const node = self(layers, id);
-    if (!node || node.kind !== 'layer') return null;
+    if (!node || node.kind !== 'layer' || node.cels) return null;
     const siblings = childrenOf(layers, node.parentId);
     const below = siblings[siblings.indexOf(node) - 1];
-    return below && below.kind === 'layer' ? below.id : null;
+    // a frame-by-frame layer keeps its drawings apart: it never merges, either way
+    return below && below.kind === 'layer' && !below.cels ? below.id : null;
 }
+
+/** Shown and not frame-by-frame: what Flatten merges (cel layers keep their drawings). */
+export const isFlattenable = (layers: DocLayer[], id: string) =>
+    isLayerVisible(layers, id) && !self(layers, id)?.cels;
 
 /** The leaf an object belongs to: its own `layerId` when that is a leaf here, else `fallback`. */
 export function resolveLayerId(obj: LayerOwner, layers: DocLayer[], fallback: string): string {
