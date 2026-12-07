@@ -312,3 +312,13 @@ fighter had four fixed routines; a pair had exchanges and saved combos. Now the 
   `SOLO_PRESETS`; the user's own in `soloComboStorage` (`createSoloComboSlice`).
 - **Tests**: `scene/__tests__/soloCombo.test.ts`, E2E `e2e/solo-combo.spec.ts`.
 - **Not yet**: reordering moves (remove and add again), a different combo per character in one clip.
+
+### 10.3 One place for animation (2026-12-07)
+
+Owner: "all animation should be in one place, for single, both or together". The Scene Studio's **Animate** tab has
+**Who moves: One · Two · Group**. One = the selected character's motions; Group = everyone; **Two** = fight combos,
+the still exchange and its effects (moved from the Cast tab, which now only places people; still pair poses stay
+there). Fight combos work like solo combos: start from a preset or saved one, edit the steps (`Clear steps`),
+stances, speed (`FightCombo.speed`) and effects on / off (`FightCombo.effects`), **Preview** in the stage
+(`comboRecipe`, the same recipe that is placed), **Place animation**, save by name. Who fights: the two selects when
+the scene has three or more.

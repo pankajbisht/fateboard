@@ -1,3 +1,4 @@
+import { speedRate } from '@/character/acting/soloCombo';
 import { apply, rotY, type V3 } from '@/character/rig/math';
 import type { Pose } from '@/character/schema/types';
 import { distanceOf, makeView, project, type P2, type View } from '../camera/projection';
@@ -212,7 +213,7 @@ export function buildFightClip(
     return {
         base: bare(scene, others),
         frames,
-        fps: BAKE_FPS / every,
+        fps: (BAKE_FPS / every) * speedRate(combo.speed ?? 'normal'),
         hits,
         near,
         fullFrom: koStep && koFrom >= 0 ? koFrom : frames.length,

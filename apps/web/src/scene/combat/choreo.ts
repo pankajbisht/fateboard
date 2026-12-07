@@ -1,3 +1,4 @@
+import { SOLO_SPEEDS, type SoloSpeed } from '@/character/acting/soloCombo';
 import { bakeKeys } from '@/character/combat/bake';
 import type { Stance } from '@/character/combat/types';
 import type { V3 } from '@/character/rig/math';
@@ -25,6 +26,10 @@ export interface FightCombo {
     stanceA: Stance;
     stanceB: Stance;
     steps: ComboStep[];
+    /** how fast the clip plays; missing = normal */
+    speed?: SoloSpeed;
+    /** false = no impact effects or camera shake; missing = the scene's fight effects */
+    effects?: boolean;
 }
 
 export interface BakedStep {
@@ -140,7 +145,10 @@ export function parseCombo(json: unknown): FightCombo | null {
           })
         : [];
     if (!steps.length) return null;
+    const speed = SOLO_SPEEDS.find((s) => s.id === o.speed)?.id;
     return {
+        ...(speed && speed !== 'normal' ? { speed } : {}),
+        ...(o.effects === false ? { effects: false } : {}),
         id: typeof o.id === 'string' && o.id ? o.id : 'combo',
         name: typeof o.name === 'string' && o.name ? o.name : 'Fight combo',
         tags: Array.isArray(o.tags) ? o.tags.filter((t): t is string => typeof t === 'string') : [],

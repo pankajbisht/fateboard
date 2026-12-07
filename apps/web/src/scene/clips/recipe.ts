@@ -130,6 +130,31 @@ export function fightRecipe(
     return normal({ scene, a, b, combo, options });
 }
 
+/**
+ * The clip of a combo in this scene, as previewed and placed: the two chosen fighters, else the last exchange's
+ * pair, else the first two characters. Null when the scene has fewer than two.
+ */
+export function comboRecipe(
+    scene: Scene,
+    combo: FightCombo,
+    pair?: readonly [string, string],
+): FightClipRecipe | null {
+    const has = (id: string) => scene.actors.some((x) => x.id === id);
+    const last = scene.fight ? ([scene.fight.attacker, scene.fight.defender] as const) : null;
+    const [a, b] = [pair, last, scene.actors.map((x) => x.id)].find(
+        (p) => p && p.length > 1 && p[0] !== p[1] && has(p[0]) && has(p[1]),
+    ) ?? ['', ''];
+    if (!a) return null;
+    const options: ClipOptions =
+        combo.effects === false
+            ? { intensity: 'off' }
+            : {
+                  intensity: scene.fight?.intensity ?? 'normal',
+                  ...(scene.fight ? { effects: scene.fight.effects } : {}),
+              };
+    return fightRecipe(scene, a, b, combo, options);
+}
+
 /** JSON with the keys of every object sorted: the same recipe always reads the same. */
 function stable(v: unknown): string {
     if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;

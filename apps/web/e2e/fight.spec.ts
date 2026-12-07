@@ -27,6 +27,9 @@ async function twoFighters(
     await studio.getByRole('radio', { name: 'Cast' }).click();
     await studio.getByRole('button', { name: 'Add character' }).click();
     await studio.getByRole('button', { name: 'Add character' }).click();
+    // everything that moves is in the Animate tab (2026-12-07)
+    await studio.getByRole('radio', { name: 'Animate' }).click();
+    await studio.getByRole('radio', { name: 'Two' }).click();
     return studio;
 }
 const fight = (page: import('@playwright/test').Page) =>
@@ -61,7 +64,7 @@ test('an exchange poses both fighters; its effects can be tuned; one undo puts i
 test('a combo plays on the page as a clip the timeline steps through', async ({ editor, page }) => {
     test.setTimeout(120_000);
     const studio = await twoFighters(editor, page);
-    await studio.getByRole('button', { name: 'Play on page' }).click();
+    await studio.getByRole('button', { name: 'Place animation' }).click();
     const clip = () =>
         page.evaluate(() => {
             const objs = (
@@ -99,13 +102,13 @@ test('a combo plays on the page as a clip the timeline steps through', async ({ 
 // autosave) and the timeline had to be found by hand. Now the clip plays on the timeline right away, is saved as
 // a poster + recipe, and an undo / redo brings it back. 2026-12-04: the clip is one image painted from cached
 // frames, so a redo paints from the same frames (nothing is drawn again).
-test('Play on page opens the timeline and plays; the clip stays light through undo and redo', async ({
+test('Placing opens the timeline and plays; the clip stays light through undo and redo', async ({
     editor,
     page,
 }) => {
     test.setTimeout(120_000);
     const studio = await twoFighters(editor, page);
-    await studio.getByRole('button', { name: 'Play on page' }).click();
+    await studio.getByRole('button', { name: 'Place animation' }).click();
     await expect(studio).toHaveCount(0, { timeout: 60_000 });
     const dock = page.getByRole('region', { name: 'Timeline' });
     await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();
@@ -140,8 +143,17 @@ test('Play on page opens the timeline and plays; the clip stays light through un
     await expect.poll(live, { timeout: 30_000 }).toEqual({ kids: 1, painted: true });
 });
 
+test('a fight combo previews in the stage before it is placed', async ({ editor, page }) => {
+    const studio = await twoFighters(editor, page);
+    await studio.getByRole('button', { name: 'Preview' }).click();
+    await expect(studio.getByRole('img', { name: /animation preview/i })).toBeVisible();
+    await studio.getByRole('button', { name: 'Stop preview' }).click();
+    await expect(studio.getByRole('img', { name: /animation preview/i })).toHaveCount(0);
+});
+
 test('a combo you build is saved and still there after a reload', async ({ editor, page }) => {
     const studio = await twoFighters(editor, page);
+    await studio.getByRole('button', { name: 'Clear steps' }).click();
     await studio.getByRole('button', { name: 'Add step' }).click();
     await studio.getByRole('button', { name: 'Add step' }).click();
     await expect(

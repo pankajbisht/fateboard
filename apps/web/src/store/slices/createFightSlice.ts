@@ -26,7 +26,10 @@ export interface FightSlice {
     saveFightCombo: (combo: FightCombo) => Promise<boolean>;
     deleteFightCombo: (id: string) => Promise<boolean>;
     /** places the combo as a clip on the page, starting at the playhead, and stretches the timeline to fit */
-    placeFightClip: (comboId: string) => Promise<boolean>;
+    placeFightClip: (
+        combo: string | FightCombo,
+        pair?: readonly [string, string],
+    ) => Promise<boolean>;
     /** places the chosen Scene Studio characters acting (body, eyes, mouth, hair) as a clip, like a fight clip */
     placeActingClip: (ids: string[], acting: Acting) => Promise<boolean>;
     /** places the Character Studio's character acting on its own (no place around it) as a clip */
@@ -170,28 +173,22 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             }
         },
 
-        placeFightClip: async (comboId) => {
+        placeFightClip: async (wanted, pair) => {
             const { canvas, studioScene: scene } = peers();
             if (!canvas || !scene) return false;
             const m = await load();
             if (!m) return false;
             const combo =
-                peers().fightCombos.find((c) => c.id === comboId) ??
-                m.choreo.COMBO_PRESETS.all.find((c) => c.id === comboId);
-            // the fighters: the last exchange's pair, else the first two characters
-            const ids = scene.fight
-                ? [scene.fight.attacker, scene.fight.defender]
-                : scene.actors.slice(0, 2).map((a) => a.id);
-            if (!combo || ids.length < 2) {
-                toast('A fight clip needs two characters in the scene.');
-                return false;
-            }
+                typeof wanted === 'string'
+                    ? (peers().fightCombos.find((c) => c.id === wanted) ??
+                      m.choreo.COMBO_PRESETS.all.find((c) => c.id === wanted))
+                    : wanted;
             try {
-                const options = {
-                    intensity: scene.fight?.intensity ?? 'normal',
-                    ...(scene.fight ? { effects: scene.fight.effects } : {}),
-                };
-                const recipe = m.recipes.fightRecipe(scene, ids[0], ids[1], combo, options);
+                const recipe = combo && m.recipes.comboRecipe(scene, combo, pair);
+                if (!combo || !recipe) {
+                    toast('A fight clip needs two characters in the scene.');
+                    return false;
+                }
                 if (!(await putOnPage(m, canvas, recipe, combo.name))) {
                     toast('This combo could not be drawn for these characters.');
                     return false;

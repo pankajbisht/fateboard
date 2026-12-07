@@ -25,6 +25,9 @@ import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { SoloComboEditor } from './SoloComboEditor';
 import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
+import { SceneFight } from '../scene/SceneFight';
+import { SceneFightCombos } from '../scene/SceneFightCombos';
+import { SceneFightFx } from '../scene/SceneFightFx';
 
 const LENGTHS = [2, 3, 4, 6, 8].map((s) => ({ value: s, label: `${s} seconds` }));
 const options = <T extends string>(list: readonly { id: T; name: string }[]) =>
@@ -58,7 +61,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
             playTimeline: st.play,
         })),
     );
-    const [everyone, setEveryone] = useState(false);
+    const [who, setWho] = useState<'one' | 'two' | 'group'>('one');
     const [acting, setActing] = useState<Acting>(DEFAULT_ACTING);
     const [previewing, setPreviewing] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -73,8 +76,8 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     );
     const me = actors.find((x) => x.id === s.selected) ?? actors[0];
     const ids = useMemo(
-        () => (everyone && actors.length > 1 ? actors.map((x) => x.id) : me ? [me.id] : []),
-        [everyone, actors, me],
+        () => (who === 'group' ? actors.map((x) => x.id) : me ? [me.id] : []),
+        [who, actors, me],
     );
     const several = ids.length > 1;
     // taking turns needs someone to take turns with
@@ -91,8 +94,9 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     // the stage shows the preview while it is on; leaving the tab puts the stage back
     // (Pose keys drives the stage itself)
     useEffect(() => {
-        if (how === 'motions') setPreview(previewing ? recipe : null);
-    }, [how, previewing, recipe, setPreview]);
+        // for two, the fight panel drives the stage
+        if (how === 'motions' && who !== 'two') setPreview(previewing ? recipe : null);
+    }, [how, who, previewing, recipe, setPreview]);
     useEffect(() => () => setPreview(null), [setPreview]);
 
     if (mode === 'scene' && !me)
@@ -124,6 +128,42 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                 <StudioPoseKeys />
             </>
         );
+    const whoControl = mode === 'scene' && (
+        <div className="mb-2 flex flex-col gap-1">
+            <SegmentedControl<'one' | 'two' | 'group'>
+                aria-label="Who moves"
+                value={who}
+                onChange={(v) => {
+                    setPreviewing(false);
+                    setPreview(null);
+                    setWho(v);
+                }}
+                options={[
+                    { value: 'one', label: 'One' },
+                    { value: 'two', label: 'Two' },
+                    { value: 'group', label: 'Group' },
+                ]}
+            />
+            <p className="text-xs text-ink-muted">
+                {who !== 'one' && actors.length < 2
+                    ? 'Add a second character in the Cast tab first.'
+                    : who === 'one'
+                      ? `${me?.character.name ?? ''} moves. Click another character in the picture to choose it.`
+                      : who === 'two'
+                        ? 'Two characters fight each other.'
+                        : `Everyone (${actors.length}) does this, each with their own timing.`}
+            </p>
+        </div>
+    );
+    if (whoControl && who === 'two')
+        return (
+            <>
+                {whoControl}
+                <SceneFightCombos />
+                <SceneFight />
+                <SceneFightFx />
+            </>
+        );
     const change = (o: Partial<Acting>) => setActing({ ...acting, ...o });
     // a motion that goes with a mouth (talking with the hands, laughing, crying) sets it; it can be changed after
     const changeBody = (posture: PostureId) => {
@@ -150,21 +190,11 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     return (
         <>
             {modes}
+            {whoControl}
             <PanelSection
                 title="Animate"
                 description="Walking, running, talking with the hands, gestures, feelings and fighting moves, with blinking, talking and hair in the wind. Preview it here, then place it on the page as a clip on the timeline."
             >
-                {actors.length > 1 && me && (
-                    <Select<string>
-                        aria-label="Who moves"
-                        value={everyone ? 'all' : 'one'}
-                        onChange={(v) => setEveryone(v === 'all')}
-                        options={[
-                            { value: 'one', label: `Just ${me.character.name}` },
-                            { value: 'all', label: `Everyone (${actors.length})` },
-                        ]}
-                    />
-                )}
                 <Select<PostureId>
                     aria-label="Body"
                     value={acting.posture}
