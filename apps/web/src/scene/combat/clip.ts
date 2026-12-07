@@ -1,3 +1,5 @@
+import { hashId } from '@/character/acting/act';
+import { posturePose } from '@/character/acting/posture';
 import { speedRate } from '@/character/acting/soloCombo';
 import { apply, rotY, type V3 } from '@/character/rig/math';
 import type { Pose } from '@/character/schema/types';
@@ -46,6 +48,8 @@ export interface FightClip {
 }
 
 export interface ClipOptions {
+    /** what the people not fighting do (missing: they stand still) */
+    others?: 'cheer' | 'clap';
     intensity?: FxIntensity | 'off';
     effects?: Partial<FxToggles>;
     /** at most this many drawings (memory on a 4 GB phone): longer combos are drawn at a lower frame rate */
@@ -205,13 +209,36 @@ export function buildFightClip(
             f.shake = zoomed.shake;
         }
     }
+    // the people watching cheer or clap, each in their own time: they move, so they are drawn with every frame
+    const watching = o.others ? others : [];
+    if (o.others && watching.length) {
+        const seconds = frames.length / ((BAKE_FPS / every) * speedRate(combo.speed ?? 'normal'));
+        frames.forEach((f, i) => {
+            const moved = watching.map((x) => ({
+                ...x,
+                character: {
+                    ...x.character,
+                    rig: {
+                        pose: posturePose(
+                            o.others!,
+                            x.character.rig.pose,
+                            { i, n: frames.length, seconds, lag: (hashId(x.id) % 100) / 100 },
+                            x.character.body,
+                        ).pose,
+                    },
+                },
+            }));
+            const rest = f.scene.actors.filter((x) => !watching.some((w) => w.id === x.id));
+            f.scene = { ...f.scene, actors: [...moved, ...rest] };
+        });
+    }
     // the nearest the fighters ever come to the camera, less a body depth: set pieces nearer than that are in front
     let near = Infinity;
     for (const f of frames)
         for (const x of f.scene.actors) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
     near = Number.isFinite(near) ? near - 40 : 0;
     return {
-        base: bare(scene, others),
+        base: bare(scene, watching.length ? [] : others),
         frames,
         fps: (BAKE_FPS / every) * speedRate(combo.speed ?? 'normal'),
         hits,

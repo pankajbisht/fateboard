@@ -2,6 +2,7 @@ import type { Canvas, FabricObject, Group } from 'fabric';
 import { applyClipsAt } from '@/animation/clips';
 import { creationScaleOf } from '@/lib/canvas/creationScale';
 import { comboStorage } from '@/lib/storage';
+import type { ActingPlans } from '@/character/acting/sequence';
 import type { Acting } from '@/character/acting/types';
 import type { PoseTrack } from '@/character/rig/poseTrack';
 import type { Character, CharacterCamera } from '@/character/schema/types';
@@ -29,11 +30,12 @@ export interface FightSlice {
     placeFightClip: (
         combo: string | FightCombo,
         pair?: readonly [string, string],
+        others?: 'cheer' | 'clap',
     ) => Promise<boolean>;
     /** places two characters doing something together (a pair pose in motion, a conversation) as a clip */
     placePairClip: (a: string, b: string, action: string, seconds: number) => Promise<boolean>;
     /** places the chosen Scene Studio characters acting (body, eyes, mouth, hair) as a clip, like a fight clip */
-    placeActingClip: (ids: string[], acting: Acting) => Promise<boolean>;
+    placeActingClip: (ids: string[], acting: Acting, plans?: ActingPlans) => Promise<boolean>;
     /** places the Character Studio's character acting on its own (no place around it) as a clip */
     placeCharacterClip: (acting: Acting) => Promise<boolean>;
     /** The studio character's keyed poses as a clip on the page (pro animation phase 5). */
@@ -175,7 +177,7 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             }
         },
 
-        placeFightClip: async (wanted, pair) => {
+        placeFightClip: async (wanted, pair, others) => {
             const { canvas, studioScene: scene } = peers();
             if (!canvas || !scene) return false;
             const m = await load();
@@ -186,7 +188,7 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
                       m.choreo.COMBO_PRESETS.all.find((c) => c.id === wanted))
                     : wanted;
             try {
-                const recipe = combo && m.recipes.comboRecipe(scene, combo, pair);
+                const recipe = combo && m.recipes.comboRecipe(scene, combo, pair, others);
                 if (!combo || !recipe) {
                     toast('A fight clip needs two characters in the scene.');
                     return false;
@@ -228,7 +230,7 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             }
         },
 
-        placeActingClip: async (ids, acting) => {
+        placeActingClip: async (ids, acting, plans) => {
             const { canvas, studioScene: scene } = peers();
             if (!canvas || !scene || !ids.length) return false;
             const m = await load();
@@ -243,7 +245,7 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
                     who.length === 1
                         ? `${who[0].character.name} acting`
                         : `${who.length} people acting`;
-                const recipe = m.recipes.actingRecipe(scene, ids, acting);
+                const recipe = m.recipes.actingRecipe(scene, ids, acting, plans);
                 if (!(await putOnPage(m, canvas, recipe, name))) {
                     toast(
                         'These characters could not be animated. Check they are still in the scene.',

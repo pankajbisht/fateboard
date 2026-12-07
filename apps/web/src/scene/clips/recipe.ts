@@ -1,3 +1,4 @@
+import { parsePlans, type ActingPlans } from '@/character/acting/sequence';
 import { parseActing, type Acting } from '@/character/acting/types';
 import { parseCamera, parseCharacter } from '@/character/schema/parse';
 import type { Character, CharacterCamera } from '@/character/schema/types';
@@ -97,7 +98,17 @@ export function readClipRecipe(raw: unknown): ClipRecipe | null {
         const ids =
             Array.isArray(r.ids) && r.ids.every((x) => typeof x === 'string') ? r.ids : null;
         if (!scene || !acting || !ids?.length) return null;
-        return { kind: 'acting', scene, ids, acting, options: options as ActingOptions };
+        const plans = parsePlans((options as ActingOptions).plans);
+        return {
+            kind: 'acting',
+            scene,
+            ids,
+            acting,
+            options: {
+                ...(options as ActingOptions),
+                ...(Object.keys(plans).length ? { plans } : { plans: undefined }),
+            },
+        };
     }
     if (r.kind === 'pair') {
         const { a, b, action, seconds } = r;
@@ -116,8 +127,14 @@ function normal<T extends ClipRecipe>(r: T): T {
 }
 
 /** Actors of a scene acting: the Scene Studio's Animate tab previews and places this same recipe. */
-export function actingRecipe(scene: Scene, ids: string[], acting: Acting): ActingClipRecipe {
-    return normal({ kind: 'acting', scene, ids: [...ids], acting, options: {} });
+export function actingRecipe(
+    scene: Scene,
+    ids: string[],
+    acting: Acting,
+    plans?: ActingPlans,
+): ActingClipRecipe {
+    const options = plans && Object.keys(plans).length ? { plans } : {};
+    return normal({ kind: 'acting', scene, ids: [...ids], acting, options });
 }
 
 /** The studio's character acting on its own (Character mode's Animate tab). */
@@ -158,6 +175,7 @@ export function comboRecipe(
     scene: Scene,
     combo: FightCombo,
     pair?: readonly [string, string],
+    others?: ClipOptions['others'],
 ): FightClipRecipe | null {
     const has = (id: string) => scene.actors.some((x) => x.id === id);
     const last = scene.fight ? ([scene.fight.attacker, scene.fight.defender] as const) : null;
@@ -172,7 +190,7 @@ export function comboRecipe(
                   intensity: scene.fight?.intensity ?? 'normal',
                   ...(scene.fight ? { effects: scene.fight.effects } : {}),
               };
-    return fightRecipe(scene, a, b, combo, options);
+    return fightRecipe(scene, a, b, combo, { ...options, ...(others ? { others } : {}) });
 }
 
 /** Two actors doing something together (the Animate tab for two). */

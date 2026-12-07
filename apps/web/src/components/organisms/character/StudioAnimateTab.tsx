@@ -15,6 +15,7 @@ import {
     type MouthId,
     type PostureId,
 } from '@/character/acting/types';
+import type { ActingPlans } from '@/character/acting/sequence';
 import { SOLO_PRESETS, comboSeconds } from '@/character/acting/soloCombo';
 import { actingRecipe, characterRecipe } from '@/scene/clips/recipe';
 import { Button } from '../../atoms/Button';
@@ -22,6 +23,7 @@ import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
 import { PanelSection } from '../../molecules/PanelSection';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
+import { SequenceEditor } from './SequenceEditor';
 import { SoloComboEditor } from './SoloComboEditor';
 import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
@@ -62,6 +64,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     const [who, setWho] = useState<'one' | 'two' | 'group'>('one');
     const [acting, setActing] = useState<Acting>(DEFAULT_ACTING);
     const [previewing, setPreviewing] = useState(false);
+    const [plans, setPlans] = useState<ActingPlans>({});
     const [busy, setBusy] = useState(false);
     // back from posing in the Poses tab: keys already keyed open in Pose keys
     const [how, setHow] = useState<'motions' | 'keys'>(() =>
@@ -83,11 +86,16 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
         () => ({ ...acting, mouth: acting.mouth === 'turns' && !several ? 'talk' : acting.mouth }),
         [acting, several],
     ) as Acting;
+    // the sequences of the people this clip moves
+    const mine = useMemo(
+        () => Object.fromEntries(Object.entries(plans).filter(([id]) => ids.includes(id))),
+        [plans, ids],
+    );
     const recipe = useMemo(() => {
         if (mode === 'character')
             return s.character ? characterRecipe(s.character, s.camera, final) : null;
-        return s.scene && ids.length ? actingRecipe(s.scene, ids, final) : null;
-    }, [mode, s.character, s.camera, s.scene, ids, final]);
+        return s.scene && ids.length ? actingRecipe(s.scene, ids, final, mine) : null;
+    }, [mode, s.character, s.camera, s.scene, ids, final, mine]);
 
     // the stage shows the preview while it is on; leaving the tab puts the stage back
     // (Pose keys drives the stage itself)
@@ -174,7 +182,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
             const ok =
                 mode === 'character'
                     ? await a.placeCharacter(final)
-                    : await a.placeActing(ids, final);
+                    : await a.placeActing(ids, final, mine);
             if (!ok) return;
             a.closeStudio();
             a.openTimeline(true);
@@ -240,6 +248,14 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                         />
                     )}
                 </div>
+                {mode === 'scene' && (
+                    <SequenceEditor
+                        people={actors.filter((x) => ids.includes(x.id))}
+                        acting={final}
+                        plans={plans}
+                        onChange={setPlans}
+                    />
+                )}
                 <div className="grid grid-cols-2 gap-1">
                     <Button
                         size="sm"

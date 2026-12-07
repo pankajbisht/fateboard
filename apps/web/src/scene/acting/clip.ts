@@ -1,5 +1,11 @@
 import { actCharacter, actPose, actTiming, hashId, skeletonOf } from '@/character/acting/act';
 import { faceTracks, type FaceFrame } from '@/character/acting/face';
+import {
+    sequenceTrack,
+    stepsSeconds,
+    type ActingPlans,
+    type Moment,
+} from '@/character/acting/sequence';
 import type { Moved } from '@/character/acting/gait';
 import { travelOf } from '@/character/acting/travel';
 import { ACTING_SECONDS, TRAVELS, type Acting } from '@/character/acting/types';
@@ -23,6 +29,8 @@ import { soloFx } from './soloFx';
 export interface ActingOptions {
     /** at most this many drawings (memory on a 4 GB phone): longer clips are drawn at a lower frame rate */
     maxDrawings?: number;
+    /** characters with their own list of actions (by actor id); the others do the clip's motion */
+    plans?: ActingPlans;
 }
 
 interface Track {
@@ -32,6 +40,8 @@ interface Track {
     body: Moved[];
     /** where it has walked to by each frame, world cm from where it stood */
     went: [number, number][] | null;
+    /** what each drawing is, for a character with its own list of actions */
+    moments?: Moment[];
 }
 
 /** The scene with these actors and no single-exchange effects. */
@@ -50,7 +60,12 @@ export function buildActingClip(
     const wanted = new Set(ids);
     const chosen = scene.actors.filter((a) => wanted.has(a.id));
     if (!chosen.length || chosen.length !== wanted.size) return null;
-    const seconds = Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, acting.seconds));
+    // sequences make the clip as long as the longest of them
+    const longest = Math.max(0, ...chosen.map((a) => stepsSeconds(o.plans?.[a.id] ?? [])));
+    const seconds = Math.min(
+        ACTING_SECONDS.max,
+        Math.max(ACTING_SECONDS.min, longest || acting.seconds),
+    );
     const { n, fps } = actTiming(seconds, o.maxDrawings);
     const timed = { ...acting, seconds };
     const byId = new Map(scene.actors.map((a) => [a.id, a]));
@@ -62,6 +77,17 @@ export function buildActingClip(
         const start = target ? lookToward(actor, target) : actor.character;
         const turn = chosen.length > 1 ? { k, of: chosen.length } : null;
         const seed = hashId(actor.id) ^ scene.set.seed;
+        const plan = o.plans?.[actor.id];
+        if (plan?.length) {
+            const t = sequenceTrack(start, timed, plan, n, seconds, seed);
+            const went =
+                t.went?.map(([x, z]) => {
+                    const w = apply(rotY(actor.facing), [x, 0, z]);
+                    return [w[0], w[2]] as [number, number];
+                }) ?? null;
+            tracks.set(actor.id, { start, face: t.face, body: t.body, went, moments: t.moments });
+            return;
+        }
         const face = faceTracks(timed, n, fps, seeded(seed), start.face, turn);
         const lag = (k * 0.37) % 1;
         const body = Array.from({ length: n }, (_, i) =>
@@ -84,11 +110,12 @@ export function buildActingClip(
         const actors = scene.actors.map((a) => {
             const t = tracks.get(a.id);
             if (!t) return a;
+            const now = t.moments?.[i] ?? { acting: timed, beat: { i, n, seconds } };
             const character = actCharacter(
                 t.start,
-                timed,
+                now.acting,
                 t.face[i],
-                { i, n, seconds },
+                now.beat,
                 { base, dir: rigWindDir(scene.set.windDir ?? 0, a.facing) },
                 t.body[i],
             );
@@ -98,7 +125,7 @@ export function buildActingClip(
                 const q = project(view, [a.x + dx + w[0], w[1], a.z + dz + w[2]]);
                 return q && [q[0], q[1]];
             };
-            const shapes = soloFx(a.character.body, timed, { i, n, seconds }, toFrame, view.height);
+            const shapes = soloFx(a.character.body, now.acting, now.beat, toFrame, view.height);
             // keys stay unique with several fighters
             fx.push(...shapes.map((s) => ({ ...s, key: `${s.key}-${a.id}` })));
             // the look is baked into the head (lookToward), so the nod or glance goes on top of it

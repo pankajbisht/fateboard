@@ -4,25 +4,20 @@ import { useStore } from '@store';
 import { SOLO_SPEEDS, type SoloSpeed } from '@/character/acting/soloCombo';
 import type { Stance } from '@/character/combat/types';
 import { comboRecipe } from '@/scene/clips/recipe';
-import { COMBO_PRESETS, type ComboStep, type FightCombo } from '@/scene/combat/choreo';
-import { EXCHANGES } from '@/scene/combat/exchanges';
+import { COMBO_PRESETS, type FightCombo } from '@/scene/combat/choreo';
 import { Button } from '../../atoms/Button';
 import { Input } from '../../atoms/Input';
 import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
 import { PanelSection } from '../../molecules/PanelSection';
 import { StudioPreview } from '../character/studioPreview';
+import { FightSteps } from './FightSteps';
 
-const BY: { value: ComboStep['by']; label: string }[] = [
-    { value: 'a', label: 'First fighter attacks' },
-    { value: 'b', label: 'Second fighter attacks' },
-];
 const STANCES: { value: Stance; label: string }[] = [
     { value: 'orthodox', label: 'Orthodox' },
     { value: 'southpaw', label: 'Southpaw' },
 ];
 const SPEEDS = SOLO_SPEEDS.map((s) => ({ value: s.id as SoloSpeed, label: s.name }));
-const nameOf = (id: string) => EXCHANGES.all.find((x) => x.id === id)?.name ?? id;
 
 type Draft = Pick<FightCombo, 'steps' | 'stanceA' | 'stanceB' | 'speed' | 'effects'>;
 const draftOf = (c: FightCombo): Draft => ({
@@ -57,11 +52,10 @@ export function SceneFightCombos() {
     );
     const [pick, setPick] = useState<string>(COMBO_PRESETS.all[0].id);
     const [draft, setDraft] = useState<Draft>(() => draftOf(COMBO_PRESETS.all[0]));
-    const [by, setBy] = useState<ComboStep['by']>('a');
-    const [exchange, setExchange] = useState<string>(EXCHANGES.all[0].id);
     const [name, setName] = useState('');
     const [fighters, setFighters] = useState<[string, string]>(['', '']);
     const [previewing, setPreviewing] = useState(false);
+    const [others, setOthers] = useState<'' | 'cheer' | 'clap'>('');
     const [busy, setBusy] = useState(false);
     useEffect(() => {
         if (status === 'idle') void a.load();
@@ -91,8 +85,9 @@ export function SceneFightCombos() {
         [first, second],
     );
     const recipe = useMemo(
-        () => (scene && combo && pair ? comboRecipe(scene, combo, pair) : null),
-        [scene, combo, pair],
+        () =>
+            scene && combo && pair ? comboRecipe(scene, combo, pair, others || undefined) : null,
+        [scene, combo, pair, others],
     );
     // the stage shows the preview while it is on; leaving puts the stage back
     useEffect(() => {
@@ -116,7 +111,7 @@ export function SceneFightCombos() {
         setBusy(true);
         try {
             // placed: the studio closes and the clip plays on the timeline under the board
-            if (!(await a.place(combo, pair))) return;
+            if (!(await a.place(combo, pair, others || undefined))) return;
             a.closeStudio();
             a.openTimeline(true);
             a.playTimeline();
@@ -175,56 +170,7 @@ export function SceneFightCombos() {
                     ...saved.map((c) => ({ value: c.id, label: `${c.name} (yours)` })),
                 ]}
             />
-            <ol className="list-decimal pl-5 text-sm text-ink" aria-label="Your combo">
-                {draft.steps.map((s, i) => (
-                    <li key={i}>
-                        <div className="flex items-center justify-between gap-1">
-                            <span>
-                                {s.by === 'a' ? 'First' : 'Second'}: {nameOf(s.exchange)}
-                            </span>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                aria-label={`Remove step ${i + 1}`}
-                                onClick={() =>
-                                    change({ steps: draft.steps.filter((_, j) => j !== i) })
-                                }
-                            >
-                                Remove
-                            </Button>
-                        </div>
-                    </li>
-                ))}
-            </ol>
-            <Select<ComboStep['by']>
-                aria-label="Who attacks"
-                value={by}
-                onChange={setBy}
-                options={BY}
-            />
-            <Select<string>
-                aria-label="Exchange to add"
-                value={exchange}
-                onChange={setExchange}
-                options={EXCHANGES.all.map((x) => ({ value: x.id, label: x.name }))}
-            />
-            <div className="grid grid-cols-2 gap-1">
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => change({ steps: [...draft.steps, { by, exchange }] })}
-                >
-                    Add step
-                </Button>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={!draft.steps.length}
-                    onClick={() => change({ steps: [] })}
-                >
-                    Clear steps
-                </Button>
-            </div>
+            <FightSteps steps={draft.steps} onChange={(steps) => change({ steps })} />
             <div className="grid grid-cols-2 gap-1">
                 <Select<Stance>
                     aria-label="First fighter stance"
@@ -245,6 +191,18 @@ export function SceneFightCombos() {
                 onChange={(speed) => change({ speed })}
                 options={SPEEDS}
             />
+            {actors.length > 2 && (
+                <Select<'' | 'cheer' | 'clap'>
+                    aria-label="Everyone else"
+                    value={others}
+                    onChange={setOthers}
+                    options={[
+                        { value: '', label: 'Others stand still' },
+                        { value: 'cheer', label: 'Others cheer' },
+                        { value: 'clap', label: 'Others clap' },
+                    ]}
+                />
+            )}
             <SwitchField
                 label="Impact effects in the clip"
                 checked={draft.effects !== false}

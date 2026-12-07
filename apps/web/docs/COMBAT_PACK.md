@@ -328,3 +328,14 @@ the scene has three or more.
 Animate > Two > **Friendly**: every pair pose (`PAIR_POSES`) as a clip (`scene/acting/pairClip.ts`): step in, meet,
 hold (a handshake and fist bump pump), step back; and **Conversation** (face each other, take turns talking). Recipe
 `kind: 'pair'`, placed by `placePairClip`; 3 to 8 s. Tests: `scene/__tests__/pairClip.test.ts`, `e2e/fight.spec.ts`.
+
+### 10.5 Sequences and bystanders (2026-12-07)
+
+- **Sequences** (Scene Studio, One or Group): pick a motion and length, **Add to …'s sequence**; each character can
+  have its own list (`character/acting/sequence.ts`, up to 6 steps and 10 s). The clip is as long as the longest
+  list; whoever has none does the panel's motion; after a list ends they breathe. Walking steps add up, poses blend
+  over a quarter second between steps. Saved in the recipe (`options.plans`).
+- **Bystanders** (fight combos, three or more characters): Everyone else stands still, cheers or claps
+  (`ClipOptions.others`).
+- **Not yet**: reordering steps, sequences in Character mode, a fight as one step of a sequence (walk in, then fight
+  is two clips on the timeline).
