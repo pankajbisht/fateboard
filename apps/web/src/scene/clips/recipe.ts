@@ -51,8 +51,22 @@ export interface CharacterKeysClipRecipe {
     stepped?: boolean;
 }
 
+/** Two actors doing something together (2026-12-07): a pair pose in motion, or a conversation. */
+export interface PairClipRecipe {
+    kind: 'pair';
+    scene: Scene;
+    a: string;
+    b: string;
+    action: string;
+    seconds: number;
+}
+
 export type ClipRecipe =
-    FightClipRecipe | ActingClipRecipe | CharacterClipRecipe | CharacterKeysClipRecipe;
+    | FightClipRecipe
+    | ActingClipRecipe
+    | PairClipRecipe
+    | CharacterClipRecipe
+    | CharacterKeysClipRecipe;
 
 /** The recipe on a page clip, validated, or null. */
 export function readClipRecipe(raw: unknown): ClipRecipe | null {
@@ -84,6 +98,12 @@ export function readClipRecipe(raw: unknown): ClipRecipe | null {
             Array.isArray(r.ids) && r.ids.every((x) => typeof x === 'string') ? r.ids : null;
         if (!scene || !acting || !ids?.length) return null;
         return { kind: 'acting', scene, ids, acting, options: options as ActingOptions };
+    }
+    if (r.kind === 'pair') {
+        const { a, b, action, seconds } = r;
+        if (!scene || typeof a !== 'string' || typeof b !== 'string') return null;
+        if (typeof action !== 'string' || typeof seconds !== 'number') return null;
+        return { kind: 'pair', scene, a, b, action, seconds };
     }
     const combo = parseCombo(r.combo);
     if (!scene || !combo || typeof r.a !== 'string' || typeof r.b !== 'string') return null;
@@ -153,6 +173,17 @@ export function comboRecipe(
                   ...(scene.fight ? { effects: scene.fight.effects } : {}),
               };
     return fightRecipe(scene, a, b, combo, options);
+}
+
+/** Two actors doing something together (the Animate tab for two). */
+export function pairRecipe(
+    scene: Scene,
+    a: string,
+    b: string,
+    action: string,
+    seconds: number,
+): PairClipRecipe {
+    return normal({ kind: 'pair', scene, a, b, action, seconds });
 }
 
 /** JSON with the keys of every object sorted: the same recipe always reads the same. */

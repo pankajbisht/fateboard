@@ -30,6 +30,8 @@ export interface FightSlice {
         combo: string | FightCombo,
         pair?: readonly [string, string],
     ) => Promise<boolean>;
+    /** places two characters doing something together (a pair pose in motion, a conversation) as a clip */
+    placePairClip: (a: string, b: string, action: string, seconds: number) => Promise<boolean>;
     /** places the chosen Scene Studio characters acting (body, eyes, mouth, hair) as a clip, like a fight clip */
     placeActingClip: (ids: string[], acting: Acting) => Promise<boolean>;
     /** places the Character Studio's character acting on its own (no place around it) as a clip */
@@ -198,6 +200,30 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             } catch (err) {
                 console.error('[fight] clip not placed', err);
                 toast('Could not place the fight clip on the page.');
+                return false;
+            }
+        },
+
+        placePairClip: async (a, b, action, seconds) => {
+            const { canvas, studioScene: scene } = peers();
+            if (!canvas || !scene) return false;
+            const m = await load();
+            if (!m) return false;
+            try {
+                const recipe = m.recipes.pairRecipe(scene, a, b, action, seconds);
+                const names = [a, b].map(
+                    (id) => scene.actors.find((x) => x.id === id)?.character.name,
+                );
+                const name = `${names.join(' and ')} together`;
+                if (!(await putOnPage(m, canvas, recipe, name))) {
+                    toast('These two cannot do this. Try characters of closer heights.');
+                    return false;
+                }
+                toast(`"${name}" placed on the page as a clip.`);
+                return true;
+            } catch (err) {
+                console.error('[fight] pair clip not placed', err);
+                toast('Could not place the animation on the page.');
                 return false;
             }
         },

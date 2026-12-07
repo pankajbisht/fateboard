@@ -9,6 +9,7 @@ import { project, viewMatrix } from '@/character/render/camera';
 import type { Character, CharacterCamera } from '@/character/schema/types';
 import { seeded } from '@fateboard/core/random';
 import { buildActingClip } from '../acting/clip';
+import { buildPairClip } from '../acting/pairClip';
 import { soloFx } from '../acting/soloFx';
 import { FRAME_W, SCENE_PX } from '../camera/projection';
 import { buildFightClip, type FightClip } from '../combat/clip';
@@ -60,6 +61,7 @@ const FX_HEIGHT = 720;
 /** The clip a scene recipe bakes (null when it no longer fits its scene). */
 export function bakeSceneRecipe(r: ClipRecipe): FightClip | null {
     if (r.kind === 'character' || r.kind === 'keys') return null;
+    if (r.kind === 'pair') return buildPairClip(r.scene, r.a, r.b, r.action, r.seconds);
     return r.kind === 'acting'
         ? buildActingClip(r.scene, r.ids, r.acting, r.options)
         : buildFightClip(r.scene, r.a, r.b, r.combo, r.options);

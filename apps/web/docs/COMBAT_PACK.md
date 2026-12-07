@@ -322,3 +322,9 @@ there). Fight combos work like solo combos: start from a preset or saved one, ed
 stances, speed (`FightCombo.speed`) and effects on / off (`FightCombo.effects`), **Preview** in the stage
 (`comboRecipe`, the same recipe that is placed), **Place animation**, save by name. Who fights: the two selects when
 the scene has three or more.
+
+### 10.4 Two together (2026-12-07)
+
+Animate > Two > **Friendly**: every pair pose (`PAIR_POSES`) as a clip (`scene/acting/pairClip.ts`): step in, meet,
+hold (a handshake and fist bump pump), step back; and **Conversation** (face each other, take turns talking). Recipe
+`kind: 'pair'`, placed by `placePairClip`; 3 to 8 s. Tests: `scene/__tests__/pairClip.test.ts`, `e2e/fight.spec.ts`.

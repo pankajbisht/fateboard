@@ -25,9 +25,7 @@ import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { SoloComboEditor } from './SoloComboEditor';
 import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
-import { SceneFight } from '../scene/SceneFight';
-import { SceneFightCombos } from '../scene/SceneFightCombos';
-import { SceneFightFx } from '../scene/SceneFightFx';
+import { SceneTwo } from '../scene/SceneTwo';
 
 const LENGTHS = [2, 3, 4, 6, 8].map((s) => ({ value: s, label: `${s} seconds` }));
 const options = <T extends string>(list: readonly { id: T; name: string }[]) =>
@@ -150,7 +148,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                     : who === 'one'
                       ? `${me?.character.name ?? ''} moves. Click another character in the picture to choose it.`
                       : who === 'two'
-                        ? 'Two characters fight each other.'
+                        ? 'Two characters, together or against each other.'
                         : `Everyone (${actors.length}) does this, each with their own timing.`}
             </p>
         </div>
@@ -159,9 +157,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
         return (
             <>
                 {whoControl}
-                <SceneFightCombos />
-                <SceneFight />
-                <SceneFightFx />
+                <SceneTwo />
             </>
         );
     const change = (o: Partial<Acting>) => setActing({ ...acting, ...o });

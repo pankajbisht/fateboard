@@ -467,6 +467,7 @@
     "placeCharacterKeysClip",
     "placeClipData",
     "placeFightClip",
+    "placePairClip",
     "placeStudioCharacter",
     "placeStudioScene",
     "play",

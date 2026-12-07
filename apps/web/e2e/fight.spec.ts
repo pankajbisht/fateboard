@@ -173,3 +173,29 @@ test('a combo you build is saved and still there after a reload', async ({ edito
     );
     await expect.poll(saved).toEqual(['Double jab']);
 });
+
+test('two characters do something friendly: preview and place', async ({ editor, page }) => {
+    test.setTimeout(120_000);
+    const studio = await twoFighters(editor, page);
+    await studio.getByRole('radio', { name: 'Friendly' }).click();
+    await studio.getByRole('combobox', { name: 'What they do' }).click();
+    await page.getByRole('option', { name: 'Hug', exact: true }).click();
+    await studio.getByRole('button', { name: 'Preview' }).click();
+    await expect(studio.getByRole('img', { name: /animation preview/i })).toBeVisible();
+    await studio.getByRole('button', { name: 'Place animation' }).click();
+    await expect(studio).toHaveCount(0, { timeout: 60_000 });
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                (
+                    window.__fateboard!.state('canvas') as {
+                        getObjects: () => { fightClip?: { recipe?: { action?: string } } }[];
+                    }
+                )
+                    .getObjects()
+                    .map((o) => o.fightClip?.recipe?.action)
+                    .filter(Boolean),
+            ),
+        )
+        .toEqual(['hug']);
+});
