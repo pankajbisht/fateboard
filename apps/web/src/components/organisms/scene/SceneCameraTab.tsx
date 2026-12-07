@@ -1,5 +1,13 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
+import {
+    distanceTo,
+    frameEveryone,
+    orbitBy,
+    dollyBy,
+    targetOf,
+    PITCH,
+} from '@/scene/camera/control';
 import { VIEWS } from '@/scene/camera/views';
 import { Button } from '../../atoms/Button';
 import LabeledToggle from '../../molecules/LabeledToggle';
@@ -9,12 +17,14 @@ import { SegmentedControl } from '../../molecules/SegmentedControl';
 
 /** Where the camera stands and what lens it has; named views frame everyone in one click. Guides help compose. */
 export function SceneCameraTab() {
-    const cam = useStore((s) => s.studioScene?.camera);
+    const scene = useStore((s) => s.studioScene);
+    const cam = scene?.camera;
     const selected = useStore((s) => s.sceneSelectedActor);
     const guides = useStore(useShallow((s) => s.sceneGuides));
     const edit = useStore((s) => s.editStudioScene);
     const toggle = useStore((s) => s.toggleSceneGuide);
-    if (!cam) return null;
+    if (!scene || !cam) return null;
+    const target = targetOf(scene);
     const perspective = cam.lens.kind === 'perspective';
     const patch = (p: Partial<typeof cam>, key: string) => edit({ kind: 'camera', patch: p }, key);
     return (
@@ -36,7 +46,17 @@ export function SceneCameraTab() {
                     ))}
                 </div>
             </PanelSection>
-            <PanelSection title="Camera">
+            <PanelSection
+                title="Camera"
+                description="Drag the empty picture to circle round, Shift-drag to slide, scroll to come closer."
+            >
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => edit({ kind: 'camera', patch: frameEveryone(scene) })}
+                >
+                    Frame everyone
+                </Button>
                 <SliderField
                     label="Turn"
                     min={0}
@@ -44,17 +64,32 @@ export function SceneCameraTab() {
                     step={1}
                     unit="°"
                     value={Math.round(cam.yaw)}
-                    onChange={(yaw) => patch({ yaw }, 'cam-yaw')}
+                    onChange={(yaw) => patch(orbitBy(cam, target, yaw - cam.yaw, 0), 'cam-yaw')}
                 />
                 <SliderField
                     label="Tilt"
-                    min={-60}
-                    max={89}
+                    min={PITCH.min}
+                    max={PITCH.max}
                     step={1}
                     unit="°"
                     value={Math.round(cam.pitch)}
-                    onChange={(pitch) => patch({ pitch }, 'cam-pitch')}
+                    onChange={(pitch) =>
+                        patch(orbitBy(cam, target, 0, pitch - cam.pitch), 'cam-pitch')
+                    }
                 />
+                {perspective && (
+                    <SliderField
+                        label="Distance"
+                        min={60}
+                        max={3000}
+                        step={5}
+                        unit=" cm"
+                        value={Math.round(distanceTo(cam, target))}
+                        onChange={(d) =>
+                            patch(dollyBy(cam, target, d / distanceTo(cam, target)), 'cam-distance')
+                        }
+                    />
+                )}
                 <SliderField
                     label="Roll"
                     min={-30}

@@ -2,11 +2,13 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
 import { PAIR_ACTIONS } from '@/scene/acting/pairClip';
+import type { CameraMoveId } from '@/scene/camera/moves';
 import { pairRecipe } from '@/scene/clips/recipe';
 import { Button } from '../../atoms/Button';
 import { Select } from '../../atoms/Select';
 import { PanelSection } from '../../molecules/PanelSection';
 import { StudioPreview } from '../character/studioPreview';
+import { CameraMoveSelect } from './CameraMoveSelect';
 
 const LENGTHS = [3, 4, 6, 8].map((s) => ({ value: s, label: `${s} seconds` }));
 
@@ -24,6 +26,7 @@ export function ScenePairActions() {
     );
     const [action, setAction] = useState(PAIR_ACTIONS[1].id);
     const [seconds, setSeconds] = useState(4);
+    const [camera, setCamera] = useState<CameraMoveId>();
     const [fighters, setFighters] = useState<[string, string]>(['', '']);
     const [previewing, setPreviewing] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -36,9 +39,9 @@ export function ScenePairActions() {
     const recipe = useMemo(
         () =>
             scene && first && second
-                ? pairRecipe(scene, first.id, second.id, action, seconds)
+                ? pairRecipe(scene, first.id, second.id, action, seconds, camera)
                 : null,
-        [scene, first, second, action, seconds],
+        [scene, first, second, action, seconds, camera],
     );
     useEffect(() => {
         setPreview(previewing ? recipe : null);
@@ -50,7 +53,7 @@ export function ScenePairActions() {
     const place = async () => {
         setBusy(true);
         try {
-            if (!(await a.place(first.id, second.id, action, seconds))) return;
+            if (!(await a.place(first.id, second.id, action, seconds, camera))) return;
             a.closeStudio();
             a.openTimeline(true);
             a.playTimeline();
@@ -88,6 +91,7 @@ export function ScenePairActions() {
                 onChange={setSeconds}
                 options={LENGTHS}
             />
+            <CameraMoveSelect value={camera} onChange={setCamera} />
             <div className="grid grid-cols-2 gap-1">
                 <Button
                     size="sm"

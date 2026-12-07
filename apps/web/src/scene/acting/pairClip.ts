@@ -6,6 +6,7 @@ import { EASES } from '@/character/combat/ease';
 import { blendPoses } from '@/character/rig/poseOps';
 import type { Pose } from '@/character/schema/types';
 import { seeded } from '@fateboard/core/random';
+import { applyCameraMove } from '../camera/moves';
 import { distanceOf, makeView } from '../camera/projection';
 import type { ClipFrame, FightClip } from '../combat/clip';
 import { PAIR_POSES } from '../layout/pairPoseDefs';
@@ -160,7 +161,7 @@ export function buildPairClip(
     let near = Infinity;
     for (const f of frames)
         for (const x of f.scene.actors) near = Math.min(near, distanceOf(view, [x.x, 100, x.z]));
-    return {
+    const clip = {
         base: base(scene, []),
         frames,
         fps: n / time,
@@ -168,4 +169,5 @@ export function buildPairClip(
         near: Number.isFinite(near) ? near - 40 : 0,
         fullFrom: frames.length,
     };
+    return applyCameraMove(clip, scene, o.camera);
 }

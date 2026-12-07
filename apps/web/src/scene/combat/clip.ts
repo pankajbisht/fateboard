@@ -1,3 +1,4 @@
+import { applyCameraMove, type CameraMoveId } from '../camera/moves';
 import { hashId } from '@/character/acting/act';
 import { posturePose } from '@/character/acting/posture';
 import { LONG_DRAWINGS, MAX_DRAWINGS } from '@/character/acting/act';
@@ -34,6 +35,8 @@ export interface ClipFrame {
     fx: FxShape[];
     /** camera shake offset in frame units */
     shake: [number, number];
+    /** the effects as another camera sees them (a moving camera redraws them) */
+    redraw?: (view: View) => FxShape[];
 }
 
 export interface FightClip {
@@ -52,6 +55,8 @@ export interface FightClip {
 export interface ClipOptions {
     /** what the people not fighting do (missing: they stand still) */
     others?: 'cheer' | 'clap';
+    /** how the camera moves through the clip (missing: it holds still; a knockout zooms) */
+    camera?: CameraMoveId;
     /** what the fighters do before the first exchange */
     intro?: FightIntro;
     intensity?: FxIntensity | 'off';
@@ -193,14 +198,15 @@ export function buildFightClip(
         ];
         const { fx, shake } = fxAt(v, i);
         if (baked.steps.some((s) => s.hit >= i && s.hit < i + every)) hits.push(frames.length);
-        frames.push({ scene: bare(scene, actors), fx, shake });
+        frames.push({ scene: bare(scene, actors), fx, shake, redraw: (vw) => fxAt(vw, i).fx });
     }
     // a knockout ends on a slow push-in: from its impact on, frames are drawn whole through a zooming camera
     const others = scene.actors.filter((x) => x.id !== aId && x.id !== bId);
     const koStep = baked.steps.find(
         (st) => EXCHANGES.all.find((x) => x.id === st.exchange)?.defend === 'cs-knockdown',
     );
-    const koFrom = koStep ? frames.findIndex((_, i) => i * every >= koStep.hit) : -1;
+    // a chosen camera move takes the place of the knockout's own zoom
+    const koFrom = koStep && !o.camera ? frames.findIndex((_, i) => i * every >= koStep.hit) : -1;
     if (koStep && koFrom >= 0) {
         const at = placement(koStep, cx, cz);
         const point = toWorld(at.attacker === 'a' ? at.a : at.b, koStep.impact);
@@ -259,7 +265,7 @@ export function buildFightClip(
     for (const f of frames)
         for (const x of f.scene.actors) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
     near = Number.isFinite(near) ? near - 40 : 0;
-    return {
+    const clip: FightClip = {
         base: bare(scene, watching.length ? [] : others),
         frames,
         fps: (BAKE_FPS / every) * rate,
@@ -267,4 +273,5 @@ export function buildFightClip(
         near,
         fullFrom: koStep && koFrom >= 0 ? koFrom + intro : frames.length,
     };
+    return applyCameraMove(clip, scene, o.camera);
 }

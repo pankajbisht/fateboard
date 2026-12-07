@@ -16,6 +16,7 @@ import {
     type PostureId,
 } from '@/character/acting/types';
 import type { ActingPlans } from '@/character/acting/sequence';
+import type { CameraMoveId } from '@/scene/camera/moves';
 import { SOLO_PRESETS, comboSeconds } from '@/character/acting/soloCombo';
 import { actingRecipe, characterRecipe } from '@/scene/clips/recipe';
 import { Button } from '../../atoms/Button';
@@ -27,6 +28,7 @@ import { SequenceEditor } from './SequenceEditor';
 import { SoloComboEditor } from './SoloComboEditor';
 import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
+import { CameraMoveSelect } from '../scene/CameraMoveSelect';
 import { SceneTwo } from '../scene/SceneTwo';
 
 const LENGTHS = [2, 3, 4, 6, 8].map((s) => ({ value: s, label: `${s} seconds` }));
@@ -65,6 +67,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     const [acting, setActing] = useState<Acting>(DEFAULT_ACTING);
     const [previewing, setPreviewing] = useState(false);
     const [plans, setPlans] = useState<ActingPlans>({});
+    const [camera, setCamera] = useState<CameraMoveId>();
     const [busy, setBusy] = useState(false);
     // back from posing in the Poses tab: keys already keyed open in Pose keys
     const [how, setHow] = useState<'motions' | 'keys'>(() =>
@@ -96,8 +99,8 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
             return s.character
                 ? characterRecipe(s.character, s.camera, final, plans[s.character.id])
                 : null;
-        return s.scene && ids.length ? actingRecipe(s.scene, ids, final, mine) : null;
-    }, [mode, s.character, s.camera, s.scene, ids, final, mine, plans]);
+        return s.scene && ids.length ? actingRecipe(s.scene, ids, final, mine, camera) : null;
+    }, [mode, s.character, s.camera, s.scene, ids, final, mine, plans, camera]);
 
     // the stage shows the preview while it is on; leaving the tab puts the stage back
     // (Pose keys drives the stage itself)
@@ -184,7 +187,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
             const ok =
                 mode === 'character'
                     ? await a.placeCharacter(final, s.character ? plans[s.character.id] : undefined)
-                    : await a.placeActing(ids, final, mine);
+                    : await a.placeActing(ids, final, mine, camera);
             if (!ok) return;
             a.closeStudio();
             a.openTimeline(true);
@@ -250,6 +253,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                         />
                     )}
                 </div>
+                {mode === 'scene' && <CameraMoveSelect value={camera} onChange={setCamera} />}
                 {(mode === 'scene' || s.character) && (
                     <SequenceEditor
                         people={

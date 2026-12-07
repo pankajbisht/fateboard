@@ -62,7 +62,8 @@ const FX_HEIGHT = 720;
 /** The clip a scene recipe bakes (null when it no longer fits its scene). */
 export function bakeSceneRecipe(r: ClipRecipe): FightClip | null {
     if (r.kind === 'character' || r.kind === 'keys') return null;
-    if (r.kind === 'pair') return buildPairClip(r.scene, r.a, r.b, r.action, r.seconds);
+    if (r.kind === 'pair')
+        return buildPairClip(r.scene, r.a, r.b, r.action, r.seconds, { camera: r.camera });
     return r.kind === 'acting'
         ? buildActingClip(r.scene, r.ids, r.acting, r.options)
         : buildFightClip(r.scene, r.a, r.b, r.combo, r.options);

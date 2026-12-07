@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@store';
 import { SOLO_SPEEDS, type SoloSpeed } from '@/character/acting/soloCombo';
 import type { Stance } from '@/character/combat/types';
+import type { CameraMoveId } from '@/scene/camera/moves';
 import { comboRecipe } from '@/scene/clips/recipe';
 import { COMBO_PRESETS, type FightCombo } from '@/scene/combat/choreo';
 import type { FightIntro } from '@/scene/combat/intro';
@@ -12,6 +13,7 @@ import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
 import { PanelSection } from '../../molecules/PanelSection';
 import { StudioPreview } from '../character/studioPreview';
+import { CameraMoveSelect } from './CameraMoveSelect';
 import { FightSteps } from './FightSteps';
 
 const STANCES: { value: Stance; label: string }[] = [
@@ -58,9 +60,10 @@ export function SceneFightCombos() {
     const [previewing, setPreviewing] = useState(false);
     const [others, setOthers] = useState<'' | 'cheer' | 'clap'>('');
     const [intro, setIntro] = useState<'' | FightIntro>('');
+    const [camera, setCamera] = useState<CameraMoveId>();
     const extra = useMemo(
-        () => ({ others: others || undefined, intro: intro || undefined }),
-        [others, intro],
+        () => ({ others: others || undefined, intro: intro || undefined, camera }),
+        [others, intro, camera],
     );
     const [busy, setBusy] = useState(false);
     useEffect(() => {
@@ -196,6 +199,7 @@ export function SceneFightCombos() {
                 onChange={(speed) => change({ speed })}
                 options={SPEEDS}
             />
+            <CameraMoveSelect value={camera} onChange={setCamera} hits />
             <Select<'' | FightIntro>
                 aria-label="Before the fight"
                 value={intro}

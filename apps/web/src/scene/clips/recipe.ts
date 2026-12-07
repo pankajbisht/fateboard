@@ -4,6 +4,7 @@ import { parseCamera, parseCharacter } from '@/character/schema/parse';
 import type { Character, CharacterCamera } from '@/character/schema/types';
 import { parsePoseTrack, type PoseTrack } from '@/character/rig/poseTrack';
 import type { ActingOptions } from '../acting/clip';
+import { readMove, type CameraMoveId } from '../camera/moves';
 import { parseCombo, type FightCombo } from '../combat/choreo';
 import type { ClipOptions } from '../combat/clip';
 import { parseScene } from '../schema/parse';
@@ -62,6 +63,7 @@ export interface PairClipRecipe {
     b: string;
     action: string;
     seconds: number;
+    camera?: CameraMoveId;
 }
 
 export type ClipRecipe =
@@ -123,7 +125,8 @@ export function readClipRecipe(raw: unknown): ClipRecipe | null {
         const { a, b, action, seconds } = r;
         if (!scene || typeof a !== 'string' || typeof b !== 'string') return null;
         if (typeof action !== 'string' || typeof seconds !== 'number') return null;
-        return { kind: 'pair', scene, a, b, action, seconds };
+        const camera = readMove(r.camera);
+        return { kind: 'pair', scene, a, b, action, seconds, ...(camera ? { camera } : {}) };
     }
     const combo = parseCombo(r.combo);
     if (!scene || !combo || typeof r.a !== 'string' || typeof r.b !== 'string') return null;
@@ -141,8 +144,12 @@ export function actingRecipe(
     ids: string[],
     acting: Acting,
     plans?: ActingPlans,
+    camera?: CameraMoveId,
 ): ActingClipRecipe {
-    const options = plans && Object.keys(plans).length ? { plans } : {};
+    const options = {
+        ...(plans && Object.keys(plans).length ? { plans } : {}),
+        ...(camera ? { camera } : {}),
+    };
     return normal({ kind: 'acting', scene, ids: [...ids], acting, options });
 }
 
@@ -191,7 +198,7 @@ export function comboRecipe(
     scene: Scene,
     combo: FightCombo,
     pair?: readonly [string, string],
-    extra: Pick<ClipOptions, 'others' | 'intro'> = {},
+    extra: Pick<ClipOptions, 'others' | 'intro' | 'camera'> = {},
 ): FightClipRecipe | null {
     const has = (id: string) => scene.actors.some((x) => x.id === id);
     const last = scene.fight ? ([scene.fight.attacker, scene.fight.defender] as const) : null;
@@ -217,8 +224,17 @@ export function pairRecipe(
     b: string,
     action: string,
     seconds: number,
+    camera?: CameraMoveId,
 ): PairClipRecipe {
-    return normal({ kind: 'pair', scene, a, b, action, seconds });
+    return normal({
+        kind: 'pair',
+        scene,
+        a,
+        b,
+        action,
+        seconds,
+        ...(camera ? { camera } : {}),
+    });
 }
 
 /** JSON with the keys of every object sorted: the same recipe always reads the same. */
