@@ -1200,3 +1200,9 @@ and other components. Auto layout: `autoLayout` on a group, `layoutFrame` on its
 stacking order; dragging a part changes it (`orderAsSeen`). Limit: Ctrl+Z takes back the copies of the open page, not the component itself (as with shared styles).
 **Depends on:** Canvas, Pages (`pages`), Layers (`groupLayers`), Shape (`fitTextShape`), UndoRedo (which calls `syncAutoLayout`
 before every recorded step, then `syncLinkedClones`).
+
+## 41. Solo combo: `createSoloComboSlice.ts` (docs/COMBAT_PACK.md §10.2)
+
+`soloCombos`: the user's own move sequences for one fighter. `loadSoloCombos`, `saveSoloCombo`, `deleteSoloCombo`
+(storage `soloComboStorage`). Cross-slice: `showToast`. Used by `SoloComboEditor`.
+

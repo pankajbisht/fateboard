@@ -15,12 +15,14 @@ import {
     type MouthId,
     type PostureId,
 } from '@/character/acting/types';
+import { SOLO_PRESETS, comboSeconds } from '@/character/acting/soloCombo';
 import { actingRecipe, characterRecipe } from '@/scene/clips/recipe';
 import { Button } from '../../atoms/Button';
 import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
 import { PanelSection } from '../../molecules/PanelSection';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
+import { SoloComboEditor } from './SoloComboEditor';
 import { StudioPoseKeys } from './StudioPoseKeys';
 import { StudioPreview } from './studioPreview';
 
@@ -126,7 +128,9 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     // a motion that goes with a mouth (talking with the hands, laughing, crying) sets it; it can be changed after
     const changeBody = (posture: PostureId) => {
         const mouth = postureDef(posture).mouth;
-        change({ posture, ...(mouth ? { mouth } : {}) });
+        const combo = posture === 'combo' ? (acting.combo ?? SOLO_PRESETS[0]) : acting.combo;
+        const seconds = LENGTHS.some((l) => l.value === acting.seconds) ? acting.seconds : 4;
+        change({ posture, combo, seconds, ...(mouth ? { mouth } : {}) });
     };
     const place = async () => {
         setBusy(true);
@@ -175,6 +179,12 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                         onChange={(on) => change({ across: on })}
                     />
                 )}
+                {acting.posture === 'combo' && acting.combo && (
+                    <SoloComboEditor
+                        value={acting.combo}
+                        onChange={(combo) => change({ combo, seconds: comboSeconds(combo) })}
+                    />
+                )}
                 <div className="grid grid-cols-2 gap-1">
                     <Select<EyesId>
                         aria-label="Eyes"
@@ -194,12 +204,15 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                         onChange={(hair) => change({ hair })}
                         options={options(HAIRS)}
                     />
-                    <Select<number>
-                        aria-label="Length"
-                        value={acting.seconds}
-                        onChange={(seconds) => change({ seconds })}
-                        options={LENGTHS}
-                    />
+                    {/* a combo's length comes from its moves */}
+                    {acting.posture !== 'combo' && (
+                        <Select<number>
+                            aria-label="Length"
+                            value={acting.seconds}
+                            onChange={(seconds) => change({ seconds })}
+                            options={LENGTHS}
+                        />
+                    )}
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                     <Button

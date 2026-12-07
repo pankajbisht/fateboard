@@ -5,12 +5,13 @@ import { travelOf } from '@/character/acting/travel';
 import { ACTING_SECONDS, TRAVELS, type Acting } from '@/character/acting/types';
 import { apply, rotY } from '@/character/rig/math';
 import type { Character } from '@/character/schema/types';
-import { distanceOf, makeView } from '../camera/projection';
+import { distanceOf, makeView, project, type P2 } from '../camera/projection';
 import type { ClipFrame, FightClip } from '../combat/clip';
 import { lookToward } from '../layout/lookAt';
 import { rigWindDir } from '../render/renderActors';
 import type { Scene, SceneActor } from '../schema/types';
 import { seeded } from '../world/random';
+import { soloFx } from './soloFx';
 
 /**
  * An acting clip in a scene (docs/COMBAT_PACK.md §10; owner decision Q1: baked, cached drawings): one to five
@@ -77,7 +78,9 @@ export function buildActingClip(
     // the hair blows the scene's way, on top of the scene's own wind (else withSceneWind would win)
     const base = scene.set.wind ?? 0;
     const frames: ClipFrame[] = [];
+    const view = makeView(scene.camera, scene.frame.aspect);
     for (let i = 0; i < n; i++) {
+        const fx: ClipFrame['fx'] = [];
         const actors = scene.actors.map((a) => {
             const t = tracks.get(a.id);
             if (!t) return a;
@@ -90,16 +93,23 @@ export function buildActingClip(
                 t.body[i],
             );
             const [dx, dz] = t.went?.[i] ?? [0, 0];
+            const toFrame = (p: [number, number, number]): P2 | null => {
+                const w = apply(rotY(a.facing), p);
+                const q = project(view, [a.x + dx + w[0], w[1], a.z + dz + w[2]]);
+                return q && [q[0], q[1]];
+            };
+            const shapes = soloFx(a.character.body, timed, { i, n, seconds }, toFrame, view.height);
+            // keys stay unique with several fighters
+            fx.push(...shapes.map((s) => ({ ...s, key: `${s.key}-${a.id}` })));
             // the look is baked into the head (lookToward), so the nod or glance goes on top of it
             return { ...a, x: a.x + dx, z: a.z + dz, lookAt: null, character };
         });
-        frames.push({ scene: bare(scene, actors), fx: [], shake: [0, 0] });
+        frames.push({ scene: bare(scene, actors), fx, shake: [0, 0] });
     }
     // the nearest anyone comes to the camera, less a body depth: set pieces nearer than that are drawn in front
-    const v = makeView(scene.camera, scene.frame.aspect);
     let near = Infinity;
     for (const f of frames)
-        for (const x of f.scene.actors) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
+        for (const x of f.scene.actors) near = Math.min(near, distanceOf(view, [x.x, 100, x.z]));
     near = Number.isFinite(near) ? near - 40 : 0;
     return { base: bare(scene, []), frames, fps, hits: [], near, fullFrom: frames.length };
 }

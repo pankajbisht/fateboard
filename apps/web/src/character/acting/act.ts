@@ -43,7 +43,7 @@ function airborne(body: Body, pose: Pose, lift: number): Pose {
 
 /** The body of frame `beat`: its pose (raised when in the air) and the foot it stands on (for walking across). */
 export function actPose(c: Character, acting: Acting, beat: Beat): Moved {
-    const m = posturePose(acting.posture, c.rig.pose, beat, c.body);
+    const m = posturePose(acting.posture, c.rig.pose, beat, c.body, acting.combo);
     return m.lift === null ? m : { ...m, pose: airborne(c.body, m.pose, m.lift) };
 }
 

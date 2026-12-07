@@ -295,3 +295,20 @@ punches, kicks and knees, dodge and weave). Files in `src/character/acting/`:
   and back; kicks lift the knee and return to the guard; same every time, different per person; the saved choice),
   `StudioAnimate.test.tsx` (grouped list, the across switch, a motion setting the mouth), E2E `e2e/acting.spec.ts`
   (a scene character walks across on the page; a lone character shadow boxes, baked in the clip worker).
+
+### 10.2 Solo combos (2026-12-07)
+
+Owner: "my martial art animation are for couple but not single character … all boxing, Muay Thai and MMA". One
+fighter had four fixed routines; a pair had exchanges and saved combos. Now the Body list has **Your combo**.
+
+- **Moves** (`character/acting/soloCombo.ts`): 19 boxing, 14 Muay Thai, 14 MMA (with wrestling and BJJ). Hit
+  reactions, the pad holder and the bare stance are left out. At most 10 moves and 10 s; the length comes from the
+  moves and the speed (slow 0.7, normal 1, fast 1.35), so there is no Length select.
+- **Playing** (`fightMoves.ts`): guard, the moves in order, guard. Floor moves blend in and out over 8 frames. A
+  drawing whose span holds a strike's full stretch shows that frame, so the low drawing rate never skips a punch.
+- **Motion lines** (`scene/acting/soloFx.ts`): speed lines and a limb smear on each strike, in Character and Scene
+  clips. No flash or shake: nothing is hit.
+- **Data**: `Acting.combo` in the clip recipe (preview, page clip, save, video export as before). Presets in
+  `SOLO_PRESETS`; the user's own in `soloComboStorage` (`createSoloComboSlice`).
+- **Tests**: `scene/__tests__/soloCombo.test.ts`, E2E `e2e/solo-combo.spec.ts`.
+- **Not yet**: reordering moves (remove and add again), a different combo per character in one clip.

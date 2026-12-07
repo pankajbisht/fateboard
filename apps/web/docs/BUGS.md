@@ -25,7 +25,7 @@ fixed with tests (BUG-154 to BUG-158) and BUG-152 was closed. Seven more were fo
 browser.
 
 **Archive (2026-11-13):** fixed bugs moved to [BUGS_ARCHIVE.md](BUGS_ARCHIVE.md) to keep this file short to read. This
-file lists only bugs that are not fixed. Highest ID so far: **BUG-318**; new bugs take the next one. Look up any
+file lists only bugs that are not fixed. Highest ID so far: **BUG-319**; new bugs take the next one. Look up any
 ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to the archive with its new status.
 
 ## Summary
@@ -95,6 +95,7 @@ ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to t
 | BUG-312 | Minor  | tests / flaky (`e2e/responsive.spec.ts:95`, ipad-webkit) | open | Found 2026-12-04 in the first `main` run with WebKit (after PR #50; passed on retry, so CI stayed green for it): "side panels fit on screen and keep the canvas reachable" at 1920×1080 reported `covered: Close Export panel by button.inline-flex ...`, i.e. the Export panel's close button was under another element once. Not investigated yet: compare the trace (`test-results/responsive-desktop-1920×10-...-ipad-webkit/trace.zip`) with a passing run |
 | BUG-316 | Minor  | export / iOS | open | Found while fixing BUG-238 (2026-12-05, by reading; **UNKNOWN - verify on an iPad with iOS 17**): exports draw on one canvas capped by side only: print up to 12000 px a side (`lib/export/printPage.ts`), PNG up to 8192 (`lib/export/svgToPng.ts`), PDF pictures up to 12000 (`lib/export/vectorPdf/pictures.ts`). iPhone / iPad Safari before iOS 18 blanks a canvas above 16.7 M px (4096 × 4096), so a large export there may come out blank. Fix: the same Apple-touch area cap (`MAX_BACKSTORE_AREA`, `isAppleTouch` in `lib/canvas/renderRatio.ts`) on the export scale |
 | BUG-318 | Minor | scene objects / e2e | open | Found 2026-12-05 in the full E2E run (Firefox, `--workers=2`, under load): `e2e/scene-objects.spec.ts` "click a prop to add it; undo removes it; it stays after a reload" failed once: after undo on the empty canvas the prop was still there (the Undo did not reach the prop; the test waited 5 s). It passed 2 of 2 on rerun, so the cause is not known yet. Check whether the undo keystroke and the first click race under load, and whether the prop add is in the history at once. |
+| BUG-319 | Minor | characters / skirt render | open | Found 2026-12-07 (solo combo check): a skirt on a raised knee (cast Meera, anime style, front view, knee or kick of a combo) shows a see-through hole between the legs. |
 
 ## Details
 
