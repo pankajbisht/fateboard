@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { stepFits, stepOf, stepsSeconds, type ActingPlans } from '@/character/acting/sequence';
-import { postureDef, type Acting } from '@/character/acting/types';
+import { LONG_SECONDS, postureDef, type Acting } from '@/character/acting/types';
 import type { SceneActor } from '@/scene/schema/types';
 import { Button } from '../../atoms/Button';
 import { Select } from '../../atoms/Select';
+import { OrderedList } from '../../molecules/OrderedList';
 
 /**
  * One list of actions per character (docs/COMBAT_PACK.md §10.5): pick a motion and its length above, add it to
@@ -15,7 +16,7 @@ export function SequenceEditor({
     plans,
     onChange,
 }: {
-    people: SceneActor[];
+    people: Pick<SceneActor, 'id' | 'character'>[];
     acting: Acting;
     plans: ActingPlans;
     onChange: (p: ActingPlans) => void;
@@ -48,25 +49,12 @@ export function SequenceEditor({
                 />
             )}
             {steps.length > 0 && (
-                <ol className="list-decimal pl-5 text-sm text-ink" aria-label="Sequence">
-                    {steps.map((s, i) => (
-                        <li key={i}>
-                            <div className="flex items-center justify-between gap-1">
-                                <span>
-                                    {postureDef(s.posture).name}, {s.seconds} s
-                                </span>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    aria-label={`Remove action ${i + 1}`}
-                                    onClick={() => set(steps.filter((_, j) => j !== i))}
-                                >
-                                    Remove
-                                </Button>
-                            </div>
-                        </li>
-                    ))}
-                </ol>
+                <OrderedList
+                    label="Sequence"
+                    noun="action"
+                    items={steps.map((s) => `${postureDef(s.posture).name}, ${s.seconds} s`)}
+                    onChange={(order) => set(order.map((i) => steps[i]))}
+                />
             )}
             <Button
                 variant="secondary"
@@ -77,7 +65,9 @@ export function SequenceEditor({
                 Add to {who.character.name}’s sequence
             </Button>
             {steps.length > 0 && (
-                <p className="text-xs text-ink-muted">{stepsSeconds(steps)} of 10 seconds used.</p>
+                <p className="text-xs text-ink-muted">
+                    {stepsSeconds(steps)} of {LONG_SECONDS} seconds used.
+                </p>
             )}
         </div>
     );

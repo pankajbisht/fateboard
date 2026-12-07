@@ -1,9 +1,10 @@
 import { actCharacter, actTiming, hashId } from '@/character/acting/act';
 import { faceTracks } from '@/character/acting/face';
-import { ACTING_SECONDS, reachesFar } from '@/character/acting/types';
+import { ACTING_SECONDS, LONG_SECONDS, reachesFar } from '@/character/acting/types';
 import { PX_PER_CM } from '@/character/render/pageScale';
 import { renderCharacter } from '@/character/render/renderCharacter';
 import { characterSvg } from '@/character/render/toSvg';
+import { sequenceTrack, stepsSeconds } from '@/character/acting/sequence';
 import { clampSeconds, samplePoseTrack } from '@/character/rig/poseTrack';
 import { project, viewMatrix } from '@/character/render/camera';
 import type { Character, CharacterCamera } from '@/character/schema/types';
@@ -133,18 +134,22 @@ function bakeScene(clip: FightClip): BakedClip {
 }
 
 function bakeCharacter(r: CharacterClipRecipe): BakedClip {
-    const seconds = Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, r.acting.seconds));
+    const wanted = r.steps ? stepsSeconds(r.steps) : r.acting.seconds;
+    const seconds = Math.min(LONG_SECONDS, Math.max(ACTING_SECONDS.min, wanted));
     const { n, fps } = actTiming(seconds);
     const timed = { ...r.acting, seconds };
     const seed = hashId(r.character.id);
-    const face = faceTracks(timed, n, fps, seeded(seed), r.character.face, null);
+    const own = r.steps && sequenceTrack(r.character, timed, r.steps, n, seconds, seed);
+    const face = own?.face ?? faceTracks(timed, n, fps, seeded(seed), r.character.face, null);
+    const now = (i: number) => own?.moments[i] ?? { acting: timed, beat: { i, n, seconds, seed } };
     // the hair blows on top of the character's own wind, its way (Effects tab)
     const wind = { base: r.character.effects?.wind ?? 0, dir: r.character.effects?.windDir ?? 0 };
     // on its own the character walks or runs on the spot (there is no floor to cross)
     const at = (i: number): Character =>
-        actCharacter(r.character, timed, face[i], { i, n, seconds, seed }, wind);
+        actCharacter(r.character, now(i).acting, face[i], now(i).beat, wind, own?.body[i]);
     // the views of a dozen frames; every frame for steps, jumps and kicks, whose far reach lasts a frame or two
-    const step = reachesFar(r.acting.posture) ? 1 : Math.max(1, Math.floor(n / 12));
+    const far = (r.steps ?? [r.acting]).some((s) => reachesFar(s.posture));
+    const step = far ? 1 : Math.max(1, Math.floor(n / 12));
     const sampled: number[] = [];
     for (let i = 0; i < n; i += step) sampled.push(i);
     // motion lines of a combo, in the camera's view of the character
@@ -153,8 +158,8 @@ function bakeCharacter(r: CharacterClipRecipe): BakedClip {
         const k = FX_HEIGHT / height;
         const shapes = soloFx(
             r.character.body,
-            timed,
-            { i, n, seconds },
+            now(i).acting,
+            now(i).beat,
             (p) => {
                 const q = project(view, p);
                 return [q[0] * k, q[1] * k];

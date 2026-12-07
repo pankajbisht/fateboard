@@ -15,6 +15,7 @@ import { Button } from '../../atoms/Button';
 import { Input } from '../../atoms/Input';
 import { Select } from '../../atoms/Select';
 import { SwitchField } from '../../molecules/LabeledToggle';
+import { OrderedList } from '../../molecules/OrderedList';
 
 const MOVES = SOLO_MOVES.map((m) => ({ value: m.id, label: m.name, group: m.group }));
 const NAMES = new Map(SOLO_MOVES.map((m) => [m.id, m.name]));
@@ -93,27 +94,14 @@ export function SoloComboEditor({
                     ...s.saved.map((c) => ({ value: c.id, label: c.name, group: 'Yours' })),
                 ]}
             />
-            <ol className="list-decimal pl-5 text-sm text-ink" aria-label="Moves in your combo">
-                {value.moves.map((id, i) => (
-                    <li key={i}>
-                        <div className="flex items-center justify-between gap-1">
-                            <span>{NAMES.get(id)}</span>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                aria-label={`Remove move ${i + 1}`}
-                                // a combo keeps at least one move
-                                disabled={value.moves.length === 1}
-                                onClick={() =>
-                                    change({ moves: value.moves.filter((_, j) => j !== i) })
-                                }
-                            >
-                                Remove
-                            </Button>
-                        </div>
-                    </li>
-                ))}
-            </ol>
+            <OrderedList
+                label="Moves in your combo"
+                noun="move"
+                // a combo keeps at least one move
+                keep={1}
+                items={value.moves.map((id) => NAMES.get(id) ?? id)}
+                onChange={(order) => change({ moves: order.map((i) => value.moves[i]) })}
+            />
             <div className="grid grid-cols-[1fr_auto] gap-1">
                 <Select<string>
                     aria-label="Move to add"

@@ -8,7 +8,7 @@ import {
 } from '@/character/acting/sequence';
 import type { Moved } from '@/character/acting/gait';
 import { travelOf } from '@/character/acting/travel';
-import { ACTING_SECONDS, TRAVELS, type Acting } from '@/character/acting/types';
+import { ACTING_SECONDS, LONG_SECONDS, TRAVELS, type Acting } from '@/character/acting/types';
 import { apply, rotY } from '@/character/rig/math';
 import type { Character } from '@/character/schema/types';
 import { distanceOf, makeView, project, type P2 } from '../camera/projection';
@@ -62,10 +62,7 @@ export function buildActingClip(
     if (!chosen.length || chosen.length !== wanted.size) return null;
     // sequences make the clip as long as the longest of them
     const longest = Math.max(0, ...chosen.map((a) => stepsSeconds(o.plans?.[a.id] ?? [])));
-    const seconds = Math.min(
-        ACTING_SECONDS.max,
-        Math.max(ACTING_SECONDS.min, longest || acting.seconds),
-    );
+    const seconds = Math.min(LONG_SECONDS, Math.max(ACTING_SECONDS.min, longest || acting.seconds));
     const { n, fps } = actTiming(seconds, o.maxDrawings);
     const timed = { ...acting, seconds };
     const byId = new Map(scene.actors.map((a) => [a.id, a]));

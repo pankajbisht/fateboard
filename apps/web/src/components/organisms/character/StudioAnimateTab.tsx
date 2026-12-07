@@ -93,9 +93,11 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
     );
     const recipe = useMemo(() => {
         if (mode === 'character')
-            return s.character ? characterRecipe(s.character, s.camera, final) : null;
+            return s.character
+                ? characterRecipe(s.character, s.camera, final, plans[s.character.id])
+                : null;
         return s.scene && ids.length ? actingRecipe(s.scene, ids, final, mine) : null;
-    }, [mode, s.character, s.camera, s.scene, ids, final, mine]);
+    }, [mode, s.character, s.camera, s.scene, ids, final, mine, plans]);
 
     // the stage shows the preview while it is on; leaving the tab puts the stage back
     // (Pose keys drives the stage itself)
@@ -181,7 +183,7 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
         try {
             const ok =
                 mode === 'character'
-                    ? await a.placeCharacter(final)
+                    ? await a.placeCharacter(final, s.character ? plans[s.character.id] : undefined)
                     : await a.placeActing(ids, final, mine);
             if (!ok) return;
             a.closeStudio();
@@ -248,9 +250,13 @@ export function StudioAnimateTab({ mode }: { mode: 'character' | 'scene' }) {
                         />
                     )}
                 </div>
-                {mode === 'scene' && (
+                {(mode === 'scene' || s.character) && (
                     <SequenceEditor
-                        people={actors.filter((x) => ids.includes(x.id))}
+                        people={
+                            mode === 'scene'
+                                ? actors.filter((x) => ids.includes(x.id))
+                                : [{ id: s.character!.id, character: s.character! }]
+                        }
                         acting={final}
                         plans={plans}
                         onChange={setPlans}

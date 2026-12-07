@@ -119,6 +119,7 @@ describe('Animate tab', () => {
         await waitFor(() => expect(useStore.getState().characterStudioOpen).toBe(false));
         expect(place.solo).toHaveBeenCalledWith(
             expect.objectContaining({ posture: 'wave', seconds: 2 }),
+            undefined,
         );
     });
 

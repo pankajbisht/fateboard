@@ -84,9 +84,14 @@ export function hashId(s: string): number {
 /** Drawings a second ("on twos") and the most drawings a clip may have (memory on a 4 GB phone). */
 export const ACT_FPS = 12;
 export const MAX_DRAWINGS = 72;
+/** combos and sequences past ten seconds get more drawings (the frame cache draws them smaller to fit) */
+export const LONG_DRAWINGS = 160;
 
 /** How many drawings and how fast, for a clip of `seconds`: longer clips drop to a lower rate. */
-export function actTiming(seconds: number, maxDrawings = MAX_DRAWINGS) {
+export function actTiming(
+    seconds: number,
+    maxDrawings = seconds > 10 ? LONG_DRAWINGS : MAX_DRAWINGS,
+) {
     const max = Math.max(12, maxDrawings);
     const n = Math.max(2, Math.min(max, Math.round(seconds * ACT_FPS)));
     return { n, fps: n / seconds };

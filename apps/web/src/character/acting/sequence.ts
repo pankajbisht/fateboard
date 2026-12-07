@@ -6,7 +6,7 @@ import type { Beat } from './beat';
 import { faceTracks, type FaceFrame } from './face';
 import type { Moved } from './gait';
 import { travelOf } from './travel';
-import { ACTING_SECONDS, TRAVELS, parseActing, postureDef, type Acting } from './types';
+import { LONG_SECONDS, TRAVELS, parseActing, postureDef, type Acting } from './types';
 import type { SoloCombo } from './soloCombo';
 import type { PostureId } from './types';
 
@@ -22,7 +22,7 @@ export interface ActingStep {
 }
 export type ActingPlans = Record<string, ActingStep[]>;
 
-export const MAX_STEPS = 6;
+export const MAX_STEPS = 12;
 const BLEND_SECONDS = 0.25;
 
 export const stepsSeconds = (steps: readonly ActingStep[]) =>
@@ -37,7 +37,7 @@ export const stepOf = (a: Acting): ActingStep => ({
 
 /** Whether one more step still fits in a clip. */
 export const stepFits = (steps: readonly ActingStep[], next: ActingStep) =>
-    steps.length < MAX_STEPS && stepsSeconds(steps) + next.seconds <= ACTING_SECONDS.max;
+    steps.length < MAX_STEPS && stepsSeconds(steps) + next.seconds <= LONG_SECONDS;
 
 /** Saved plans, cleaned: unreadable steps and ones past the clip's length are dropped. */
 export function parsePlans(raw: unknown): ActingPlans {

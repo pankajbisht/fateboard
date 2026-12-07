@@ -302,7 +302,7 @@ Owner: "my martial art animation are for couple but not single character … all
 fighter had four fixed routines; a pair had exchanges and saved combos. Now the Body list has **Your combo**.
 
 - **Moves** (`character/acting/soloCombo.ts`): 19 boxing, 14 Muay Thai, 14 MMA (with wrestling and BJJ). Hit
-  reactions, the pad holder and the bare stance are left out. At most 10 moves and 10 s; the length comes from the
+  reactions, the pad holder and the bare stance are left out. Length limits: §10.6; the length comes from the
   moves and the speed (slow 0.7, normal 1, fast 1.35), so there is no Length select.
 - **Playing** (`fightMoves.ts`): guard, the moves in order, guard. Floor moves blend in and out over 8 frames. A
   drawing whose span holds a strike's full stretch shows that frame, so the low drawing rate never skips a punch.
@@ -311,7 +311,6 @@ fighter had four fixed routines; a pair had exchanges and saved combos. Now the 
 - **Data**: `Acting.combo` in the clip recipe (preview, page clip, save, video export as before). Presets in
   `SOLO_PRESETS`; the user's own in `soloComboStorage` (`createSoloComboSlice`).
 - **Tests**: `scene/__tests__/soloCombo.test.ts`, E2E `e2e/solo-combo.spec.ts`.
-- **Not yet**: reordering moves (remove and add again), a different combo per character in one clip.
 
 ### 10.3 One place for animation (2026-12-07)
 
@@ -332,10 +331,18 @@ hold (a handshake and fist bump pump), step back; and **Conversation** (face eac
 ### 10.5 Sequences and bystanders (2026-12-07)
 
 - **Sequences** (Scene Studio, One or Group): pick a motion and length, **Add to …'s sequence**; each character can
-  have its own list (`character/acting/sequence.ts`, up to 6 steps and 10 s). The clip is as long as the longest
+  have its own list (`character/acting/sequence.ts`; length limits: §10.6). The clip is as long as the longest
   list; whoever has none does the panel's motion; after a list ends they breathe. Walking steps add up, poses blend
   over a quarter second between steps. Saved in the recipe (`options.plans`).
 - **Bystanders** (fight combos, three or more characters): Everyone else stands still, cheers or claps
   (`ClipOptions.others`).
-- **Not yet**: reordering steps, sequences in Character mode, a fight as one step of a sequence (walk in, then fight
-  is two clips on the timeline).
+
+### 10.6 Limits lifted (2026-12-07)
+
+- **Order**: solo combo moves, sequence actions and fight steps move up and down (`molecules/OrderedList`).
+- **Length**: solo combos up to 20 moves / 20 s; sequences up to 12 actions / 20 s (`LONG_SECONDS`). Past 10 s a
+  clip may have 160 drawings (`LONG_DRAWINGS`); the frame cache's budget draws them smaller, so memory stays capped.
+- **Character mode** has sequences too (recipe `steps`; walking is on the spot).
+- **Before the fight**: walk in, bow, or both, in the same clip (`scene/combat/intro.ts`, `ClipOptions.intro`).
+- **Still not**: a fight in the middle of one character's sequence (a fight needs two).
+

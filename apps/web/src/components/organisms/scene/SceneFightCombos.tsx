@@ -5,6 +5,7 @@ import { SOLO_SPEEDS, type SoloSpeed } from '@/character/acting/soloCombo';
 import type { Stance } from '@/character/combat/types';
 import { comboRecipe } from '@/scene/clips/recipe';
 import { COMBO_PRESETS, type FightCombo } from '@/scene/combat/choreo';
+import type { FightIntro } from '@/scene/combat/intro';
 import { Button } from '../../atoms/Button';
 import { Input } from '../../atoms/Input';
 import { Select } from '../../atoms/Select';
@@ -56,6 +57,11 @@ export function SceneFightCombos() {
     const [fighters, setFighters] = useState<[string, string]>(['', '']);
     const [previewing, setPreviewing] = useState(false);
     const [others, setOthers] = useState<'' | 'cheer' | 'clap'>('');
+    const [intro, setIntro] = useState<'' | FightIntro>('');
+    const extra = useMemo(
+        () => ({ others: others || undefined, intro: intro || undefined }),
+        [others, intro],
+    );
     const [busy, setBusy] = useState(false);
     useEffect(() => {
         if (status === 'idle') void a.load();
@@ -85,9 +91,8 @@ export function SceneFightCombos() {
         [first, second],
     );
     const recipe = useMemo(
-        () =>
-            scene && combo && pair ? comboRecipe(scene, combo, pair, others || undefined) : null,
-        [scene, combo, pair, others],
+        () => (scene && combo && pair ? comboRecipe(scene, combo, pair, extra) : null),
+        [scene, combo, pair, extra],
     );
     // the stage shows the preview while it is on; leaving puts the stage back
     useEffect(() => {
@@ -111,7 +116,7 @@ export function SceneFightCombos() {
         setBusy(true);
         try {
             // placed: the studio closes and the clip plays on the timeline under the board
-            if (!(await a.place(combo, pair, others || undefined))) return;
+            if (!(await a.place(combo, pair, extra))) return;
             a.closeStudio();
             a.openTimeline(true);
             a.playTimeline();
@@ -190,6 +195,17 @@ export function SceneFightCombos() {
                 value={draft.speed ?? 'normal'}
                 onChange={(speed) => change({ speed })}
                 options={SPEEDS}
+            />
+            <Select<'' | FightIntro>
+                aria-label="Before the fight"
+                value={intro}
+                onChange={setIntro}
+                options={[
+                    { value: '', label: 'Start fighting at once' },
+                    { value: 'walk', label: 'Walk in first' },
+                    { value: 'bow', label: 'Bow first' },
+                    { value: 'walk-bow', label: 'Walk in, then bow' },
+                ]}
             />
             {actors.length > 2 && (
                 <Select<'' | 'cheer' | 'clap'>

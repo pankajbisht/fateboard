@@ -116,6 +116,8 @@ export interface Acting {
 }
 
 export const ACTING_SECONDS = { min: 1, max: 10 } as const;
+/** the longest clip a combo or a sequence of actions may make */
+export const LONG_SECONDS = 20;
 
 export const DEFAULT_ACTING: Acting = {
     posture: 'breathe',

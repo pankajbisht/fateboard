@@ -1,6 +1,8 @@
 import { hashId } from '@/character/acting/act';
 import { posturePose } from '@/character/acting/posture';
+import { LONG_DRAWINGS, MAX_DRAWINGS } from '@/character/acting/act';
 import { speedRate } from '@/character/acting/soloCombo';
+import { introSeconds, introTrack, type FightIntro } from './intro';
 import { apply, rotY, type V3 } from '@/character/rig/math';
 import type { Pose } from '@/character/schema/types';
 import { distanceOf, makeView, project, type P2, type View } from '../camera/projection';
@@ -50,6 +52,8 @@ export interface FightClip {
 export interface ClipOptions {
     /** what the people not fighting do (missing: they stand still) */
     others?: 'cheer' | 'clap';
+    /** what the fighters do before the first exchange */
+    intro?: FightIntro;
     intensity?: FxIntensity | 'off';
     effects?: Partial<FxToggles>;
     /** at most this many drawings (memory on a 4 GB phone): longer combos are drawn at a lower frame rate */
@@ -147,8 +151,11 @@ export function buildFightClip(
     const on: FxToggles = { ...FX_ALL_ON, ...o.effects };
     const baked = bakeCombo(a0.character.body, b0.character.body, combo, { hitStop: on.hitStop });
     if (!baked.a.length || !baked.steps.length) return null;
-    const max = Math.max(12, o.maxDrawings ?? 72);
-    const every = Math.ceil(baked.a.length / max);
+    const rate = speedRate(combo.speed ?? 'normal');
+    const lead = o.intro ? introSeconds(o.intro) : 0;
+    const max = Math.max(12, o.maxDrawings ?? (lead ? LONG_DRAWINGS : MAX_DRAWINGS));
+    // the walk in plays at the same drawing rate as the fight, so it shares the drawings
+    const every = Math.ceil((baked.a.length + lead * BAKE_FPS * rate) / max);
     const cx = (a0.x + b0.x) / 2;
     const cz = (a0.z + b0.z) / 2;
     const v = makeView(scene.camera, scene.frame.aspect);
@@ -209,10 +216,25 @@ export function buildFightClip(
             f.shake = zoomed.shake;
         }
     }
+    // before the first exchange: the fighters come in, at the same drawing rate
+    let intro = 0;
+    if (o.intro && lead) {
+        intro = Math.max(2, Math.round((lead * BAKE_FPS * rate) / every));
+        const at = placement(baked.steps[0], cx, cz);
+        const first = introTrack(a0, at.a, baked.a[0], o.intro, intro);
+        const second = introTrack(b0, at.b, baked.b[0], o.intro, intro);
+        frames.unshift(
+            ...first.map(({ pose, ...to }, i): ClipFrame => {
+                const { pose: other, ...there } = second[i];
+                const actors = [withPose(a0, to, pose, b0.id), withPose(b0, there, other, a0.id)];
+                return { scene: bare(scene, actors), fx: [], shake: [0, 0] };
+            }),
+        );
+    }
     // the people watching cheer or clap, each in their own time: they move, so they are drawn with every frame
     const watching = o.others ? others : [];
     if (o.others && watching.length) {
-        const seconds = frames.length / ((BAKE_FPS / every) * speedRate(combo.speed ?? 'normal'));
+        const seconds = frames.length / ((BAKE_FPS / every) * rate);
         frames.forEach((f, i) => {
             const moved = watching.map((x) => ({
                 ...x,
@@ -240,9 +262,9 @@ export function buildFightClip(
     return {
         base: bare(scene, watching.length ? [] : others),
         frames,
-        fps: (BAKE_FPS / every) * speedRate(combo.speed ?? 'normal'),
-        hits,
+        fps: (BAKE_FPS / every) * rate,
+        hits: hits.map((h) => h + intro),
         near,
-        fullFrom: koStep && koFrom >= 0 ? koFrom : frames.length,
+        fullFrom: koStep && koFrom >= 0 ? koFrom + intro : frames.length,
     };
 }

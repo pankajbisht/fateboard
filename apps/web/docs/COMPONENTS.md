@@ -329,6 +329,7 @@ preview). Name, undo / redo, Art style (all actors) and Place / Update follow th
 | `SceneFightFx.tsx`          | Animate > Two > Fight effects (after an exchange): Close-up on impact / Dramatic close-up (camera), strength (off, subtle, normal, dramatic), switches for flash, speed lines, smear, shockwave, sweat, camera shake and freeze on impact (`kind: 'fightFx'`) |
 | `SceneFightCombos.tsx`      | Animate > Two > Fight combos: presets + your saved combos (`fightCombos`), edit steps / stances / speed / effects, Preview (`comboRecipe`), Place animation (`placeFightClip`, then `closeCharacterStudio`, `setTimelineOpen(true)`, `play`: the clip plays on the timeline under the board), Delete (asks), builder (stances, who attacks, exchange, Add step, remove steps, name, Save combo → `saveFightCombo`) |
 | `FightSteps.tsx`            | The step list of a fight combo (add, remove, clear) |
+| `molecules/OrderedList`     | Numbered rows that move up / down or are removed (combo moves, sequences, fight steps) |
 | `SceneTwo.tsx`              | Animate > Two: Fight (combos, exchange, effects) or Friendly |
 | `ScenePairActions.tsx`      | Animate > Two > Friendly: pair pose in motion or conversation, Preview, Place animation (`placePairClip`) |
 | `SoloComboEditor.tsx`       | Animate > One > Body "Your combo": moves for one fighter, stance, speed, motion lines, presets and saved combos (`createSoloComboSlice`) |

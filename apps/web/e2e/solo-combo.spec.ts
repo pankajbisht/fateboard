@@ -32,6 +32,9 @@ test('build a combo for one character, save it, preview and place it', async ({ 
     await studio.getByRole('button', { name: 'Add move' }).click();
     const moves = studio.getByRole('list', { name: 'Moves in your combo' });
     await expect(moves.getByRole('listitem')).toHaveCount(6);
+    // the order can be changed
+    await studio.getByRole('button', { name: 'Move move 6 up' }).click();
+    await expect(moves.getByRole('listitem').nth(4)).toContainText('Cross');
 
     await studio.getByRole('textbox', { name: 'Combo name' }).fill('Bag work');
     await studio.getByRole('button', { name: 'Save combo' }).click();

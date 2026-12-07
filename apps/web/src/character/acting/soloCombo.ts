@@ -27,8 +27,8 @@ export interface SavedSoloCombo extends SoloCombo {
 }
 
 /** the most moves, and the longest clip they may make (seconds) */
-export const SOLO_MAX_MOVES = 10;
-export const SOLO_MAX_SECONDS = 10;
+export const SOLO_MAX_MOVES = 20;
+export const SOLO_MAX_SECONDS = 20;
 
 export const speedRate = (id: SoloSpeed) => SOLO_SPEEDS.find((s) => s.id === id)?.rate ?? 1;
 
