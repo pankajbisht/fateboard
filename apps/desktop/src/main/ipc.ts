@@ -17,7 +17,7 @@ import { isAppUrl } from './policy';
 /**
  * The bridge's main-process side (DESKTOP.md §3 / D2, 2026-12-01). `ipcMain.handle` only; every handler checks that
  * the sender is the app page and validates its input. The page never names a path the user did not pick: Save
- * writes in place only to a file opened or saved in this session, anything else shows the Save dialog.
+ * writes in place only to a `.fateboard` file opened or saved in this session, anything else shows the Save dialog.
  */
 export interface IpcDeps {
     ipcMain: IpcMain;
@@ -68,12 +68,12 @@ export function registerIpc(d: IpcDeps) {
     const fromApp = (e: IpcMainInvokeEvent) => {
         if (!isAppUrl(e.senderFrame?.url ?? '')) throw new Error('refused: not the app page');
     };
+    // only boards: an opened picture or JSON file is never written over in place
     const remember = (p: string) => {
+        if (!/\.fateboard$/i.test(p)) return;
         known.add(p);
-        if (/\.fateboard$/i.test(p)) {
-            d.recent.save(addRecent(d.recent.load(), { name: path.basename(p), path: p }));
-            d.addRecentDocument(p);
-        }
+        d.recent.save(addRecent(d.recent.load(), { name: path.basename(p), path: p }));
+        d.addRecentDocument(p);
     };
     const open = async (p: string): Promise<BoardFile> => {
         const file = await readBoardFile(p);
@@ -110,7 +110,7 @@ export function registerIpc(d: IpcDeps) {
             if (picked.canceled || !picked.filePath) return null;
             target = withBoardExtension(picked.filePath);
         }
-        await writeAtomic(target, new Uint8Array(r.bytes));
+        await writeAtomic(target, new Uint8Array(r.bytes), { backup: true });
         remember(target);
         dirty = false;
         return { name: path.basename(target), path: target };

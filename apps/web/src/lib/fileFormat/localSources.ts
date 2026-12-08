@@ -121,3 +121,18 @@ export function dropRemoteSvgRefs(
         ? { text: new XMLSerializer().serializeToString(doc), dropped }
         : { text, dropped };
 }
+
+/** Deeper than any board nests (groups in groups); beyond it, walking the file would overflow the stack. */
+export const MAX_DEPTH = 500;
+
+/** Whether parsed JSON nests deeper than `max`. Iterative: it must not overflow on the file it refuses. */
+export function isTooDeep(value: unknown, max: number = MAX_DEPTH): boolean {
+    const stack: [unknown, number][] = [[value, 1]];
+    while (stack.length) {
+        const [v, depth] = stack.pop()!;
+        if (!v || typeof v !== 'object') continue;
+        if (depth > max) return true;
+        for (const child of Object.values(v)) stack.push([child, depth + 1]);
+    }
+    return false;
+}

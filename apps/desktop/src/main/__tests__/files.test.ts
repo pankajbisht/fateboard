@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -6,6 +14,7 @@ import {
     MAX_RECENT,
     addRecent,
     fileFromArgv,
+    isDevicePath,
     isOpenablePath,
     parseRecent,
     readBoardFile,
@@ -72,6 +81,31 @@ describe('board files', () => {
         const file = await readBoardFile(p);
         expect(file.name).toBe('one.fateboard');
         expect(new TextDecoder().decode(file.bytes)).toBe('hello');
+    });
+
+    it('keeps the replaced board as .bak when asked', async () => {
+        const p = path.join(dir, 'two.fateboard');
+        await writeAtomic(p, new TextEncoder().encode('first'), { backup: true });
+        expect(existsSync(`${p}.bak`)).toBe(false);
+        await writeAtomic(p, new TextEncoder().encode('second'), { backup: true });
+        expect(readFileSync(p, 'utf8')).toBe('second');
+        expect(readFileSync(`${p}.bak`, 'utf8')).toBe('first');
+    });
+
+    it('leaves no temporary file when the write cannot finish', async () => {
+        const p = path.join(dir, 'folder.fateboard');
+        mkdirSync(p);
+        await expect(writeAtomic(p, new Uint8Array(1))).rejects.toThrow();
+        expect(readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    });
+
+    it('refuses Windows device paths', async () => {
+        for (const p of ['\\\\.\\pipe\\x.json', '\\\\?\\C:\\a.fateboard', '//./x.png']) {
+            expect(isDevicePath(p)).toBe(true);
+            await expect(readBoardFile(p)).rejects.toThrow(/cannot be opened/);
+        }
+        expect(isDevicePath('C:\\a.fateboard')).toBe(false);
+        expect(isDevicePath('/home/a.fateboard')).toBe(false);
     });
 
     it('refuses to read a file it cannot open', async () => {

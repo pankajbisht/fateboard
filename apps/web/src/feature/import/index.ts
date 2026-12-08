@@ -5,7 +5,7 @@ import * as fabric from 'fabric';
 import { importFabricJSON } from './importFabricJSON';
 import { useStore } from '@/store';
 import { unpackProject } from '@/lib/fileFormat/fateboardFile';
-import { dropRemoteRefs } from '@/lib/fileFormat/localSources';
+import { dropRemoteRefs, isTooDeep } from '@/lib/fileFormat/localSources';
 import { reportLeftOut } from './leftOut';
 import { tooLargeMessage } from './sizeLimit';
 
@@ -40,6 +40,13 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
         data = JSON.parse(text);
     } catch {
         /* not JSON: the board importer reports it */
+    }
+    if (isTooDeep(data)) {
+        void useStore.getState().alertDialog({
+            title: "Can't open file",
+            message: `"${file.name}" is nested too deeply to be a Fateboard board.`,
+        });
+        return;
     }
     if (isProjectJSON(data)) {
         // only images that travel with the file or come from this site (BUG-160)

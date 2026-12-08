@@ -29,7 +29,8 @@ export function crc32(data: Uint8Array): number {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-async function transform(data: Uint8Array, stream: CompressionStream | DecompressionStream) {
+async function deflate(data: Uint8Array) {
+    const stream = new CompressionStream('deflate-raw');
     const source = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream);
     return new Uint8Array(await new Response(source).arrayBuffer());
 }
@@ -44,9 +45,7 @@ export async function writeZip(entries: readonly ZipEntryInput[]): Promise<Uint8
     let offset = 0;
     for (const entry of entries) {
         const name = enc.encode(entry.name);
-        const packed = entry.compress
-            ? await transform(entry.data, new CompressionStream('deflate-raw'))
-            : entry.data;
+        const packed = entry.compress ? await deflate(entry.data) : entry.data;
         const method = entry.compress ? 8 : 0;
         const crc = crc32(entry.data);
 
@@ -98,8 +97,44 @@ export async function writeZip(entries: readonly ZipEntryInput[]): Promise<Uint8
 export const isZip = (bytes: Uint8Array) =>
     bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 
-/** Every file in a zip, by name. Rejects on a damaged or unsupported zip. */
-export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+/**
+ * What a `.fateboard` may unpack to: a few MB of deflate can hold gigabytes. A board becomes one string when it
+ * opens, which no browser can build much past this, so no board that opens is refused.
+ */
+const LIMITS = { maxBytes: 1024 ** 3, maxEntries: 10_000 };
+
+const tooBig = () => new Error('This file is too big to open.');
+
+/** Inflates `data`, giving up as soon as it passes `max` bytes. */
+async function inflate(data: Uint8Array, max: number): Promise<Uint8Array> {
+    const reader = new Blob([data as Uint8Array<ArrayBuffer>])
+        .stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    for (;;) {
+        // the platform's error for bad deflate data says nothing
+        const { done, value } = await reader.read().catch(() => {
+            throw new Error('This file is damaged.');
+        });
+        if (done) break;
+        size += value.length;
+        if (size > max) {
+            await reader.cancel();
+            throw tooBig();
+        }
+        chunks.push(value as Uint8Array<ArrayBuffer>);
+    }
+    return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+/** Every file in a zip, by name. Rejects on a damaged, unsupported or too big zip. */
+export async function readZip(
+    bytes: Uint8Array,
+    limits: Partial<typeof LIMITS> = {},
+): Promise<Map<string, Uint8Array>> {
+    const { maxBytes, maxEntries } = { ...LIMITS, ...limits };
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let eocd = -1;
     for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
@@ -110,7 +145,9 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
     }
     if (eocd < 0) throw new Error('This file is damaged (no zip directory).');
     const count = view.getUint16(eocd + 10, true);
+    if (count > maxEntries) throw new Error('This file has too many parts to open.');
     let at = view.getUint32(eocd + 16, true);
+    let left = maxBytes;
     const files = new Map<string, Uint8Array>();
     for (let i = 0; i < count; i++) {
         if (view.getUint32(at, true) !== 0x02014b50) throw new Error('This file is damaged.');
@@ -130,9 +167,10 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
         const packed = bytes.subarray(start, start + packedSize);
         let data: Uint8Array;
         if (method === 0) data = packed;
-        else if (method === 8)
-            data = await transform(packed, new DecompressionStream('deflate-raw'));
+        else if (method === 8) data = await inflate(packed, left);
         else throw new Error(`"${name}" uses a zip compression this app cannot read.`);
+        left -= data.length;
+        if (left < 0) throw tooBig();
         if (crc32(data) !== crc) throw new Error(`"${name}" is damaged (checksum).`);
         files.set(name, data);
     }

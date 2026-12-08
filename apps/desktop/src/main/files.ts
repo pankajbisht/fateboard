@@ -1,4 +1,4 @@
-import { readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { copyFile, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -24,6 +24,9 @@ export interface RecentFile {
 
 /** A file the editor can open (by extension). */
 export const isOpenablePath = (p: string) => /\.(fateboard|json|png|jpe?g|webp|svg)$/i.test(p);
+
+/** A Windows device path (`\\\\.\\…`, `\\\\?\\…`): never a board the user picked. */
+export const isDevicePath = (p: string) => /^[\\/]{2}[.?][\\/]/.test(p);
 
 /** `board` → `board.fateboard`; a name that has it stays. */
 export const withBoardExtension = (p: string) => (/\.fateboard$/i.test(p) ? p : `${p}.fateboard`);
@@ -72,7 +75,7 @@ export function fileFromArgv(argv: readonly string[]): string | null {
 export async function readBoardFile(
     p: string,
 ): Promise<{ name: string; path: string; bytes: ArrayBuffer }> {
-    if (!isOpenablePath(p)) throw new Error('This file type cannot be opened.');
+    if (!isOpenablePath(p) || isDevicePath(p)) throw new Error('This file type cannot be opened.');
     const info = await stat(p);
     if (!info.isFile() || info.size > MAX_FILE_BYTES)
         throw new Error('This file is too big to open.');
@@ -81,9 +84,31 @@ export async function readBoardFile(
     return { name: path.basename(p), path: p, bytes };
 }
 
-/** Writes through a temporary file next to the target, then renames it over the target. */
-export async function writeAtomic(p: string, bytes: Uint8Array): Promise<void> {
+/**
+ * Writes through a temporary file next to the target, flushed to disk, then renames it over the target. With
+ * `backup`, the file being replaced is kept as `<name>.bak`.
+ */
+export async function writeAtomic(
+    p: string,
+    bytes: Uint8Array,
+    o: { backup?: boolean } = {},
+): Promise<void> {
     const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile(tmp, bytes);
-    await rename(tmp, p);
+    try {
+        const handle = await open(tmp, 'w');
+        try {
+            await handle.writeFile(bytes);
+            await handle.sync();
+        } finally {
+            await handle.close();
+        }
+        if (o.backup)
+            await copyFile(p, `${p}.bak`).catch((error: NodeJS.ErrnoException) => {
+                if (error.code !== 'ENOENT') console.warn('[desktop] no backup of', p, error);
+            });
+        await rename(tmp, p);
+    } catch (error) {
+        await rm(tmp, { force: true });
+        throw error;
+    }
 }

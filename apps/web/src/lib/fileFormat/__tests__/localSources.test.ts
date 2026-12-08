@@ -3,7 +3,7 @@
  * `blob:`) or come from this site; references to other sites are dropped and counted.
  */
 import { describe, expect, it } from 'vitest';
-import { dropRemoteRefs, dropRemoteSvgRefs, isLocalSource } from '../localSources';
+import { dropRemoteRefs, dropRemoteSvgRefs, isLocalSource, isTooDeep } from '../localSources';
 
 const SITE = 'https://www.fateboard.com';
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -113,5 +113,14 @@ describe('dropRemoteSvgRefs', () => {
         const clean = svg('<rect width="4" height="4"/>');
         expect(dropRemoteSvgRefs(clean, SITE)).toEqual({ text: clean, dropped: 0 });
         expect(dropRemoteSvgRefs('not svg <', SITE)).toEqual({ text: 'not svg <', dropped: 0 });
+    });
+});
+
+describe('isTooDeep', () => {
+    it('finds JSON nested past the limit without overflowing', () => {
+        expect(isTooDeep({ a: [{ b: 1 }] }, 3)).toBe(false);
+        expect(isTooDeep({ a: [{ b: {} }] }, 3)).toBe(true);
+        const deep = JSON.parse('['.repeat(100_000) + ']'.repeat(100_000));
+        expect(isTooDeep(deep)).toBe(true);
     });
 });
