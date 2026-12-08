@@ -12,6 +12,8 @@ files:
     - renderer/**/*
     - package.json
 asar: true
+# One plain name per installer (no spaces); scripts/release-manifest.mjs reads it.
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 # Build-time locks on the Electron binary (DESKTOP.md §5.2). Tests read these values.
 electronFuses:
     runAsNode: false
@@ -37,6 +39,8 @@ mac:
         - target: zip
           arch: [universal]
     hardenedRuntime: true
+    entitlements: build/entitlements.mac.plist
+    entitlementsInherit: build/entitlements.mac.plist
     extendInfo:
         NSMicrophoneUsageDescription: Fateboard uses the microphone only when you turn on sound-reactive symmetry animation.
 linux:
