@@ -27,3 +27,10 @@ export const boardDensity = (dpr: number, w: number, h = w, maxArea = areaLimit(
         MAX_BACKSTORE_PX / Math.max(1, w, h),
         Math.sqrt(maxArea / ((Math.max(1, w) + 2) * (Math.max(1, h) + 2))),
     );
+
+/**
+ * `scale` lowered so that a picture `w` × `h` at that scale fits one canvas. Only iPhone / iPad have an area
+ * limit: past it an export comes out blank (BUG-316).
+ */
+export const exportScale = (scale: number, w: number, h: number, maxArea = areaLimit()): number =>
+    Math.min(scale, Math.sqrt(maxArea / (Math.max(1, w) * Math.max(1, h))));

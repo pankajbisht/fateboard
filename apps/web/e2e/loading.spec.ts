@@ -31,7 +31,7 @@ test('the editor still loads Fabric and is ready', async ({ editor, page }) => {
 
 test('from the landing page, Start Drawing opens a working editor', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('navigation').getByRole('button', { name: 'Start Drawing' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Start Drawing' }).click();
     await expect(page).toHaveURL(/\/draw$/);
     await page.waitForFunction(() => !!window.__fateboard?.ready());
     await expect(page.locator('canvas.upper-canvas')).toBeVisible();

@@ -161,8 +161,10 @@ export function addTankPanel(
     };
     // the armholes and the scoop run on up the straps' sides to the top of the shoulder (left uninked, the strap read
     // as a flat block of colour)
-    edge('tank-armhole-l', left.slice(0, holeL.length + 1), [true, true]);
-    edge('tank-armhole-r', right.slice(0, holeR.length + 1), [true, true]);
+    // and down the side to the panel's foot: it covers the top of the torso's side line, and the arm's skin met the cloth
+    // below the armpit with no line, a notch like a speck of skin (heavy build, BUG-301)
+    edge('tank-armhole-l', [bottom[4], ...left.slice(0, holeL.length + 1)], [true, true]);
+    edge('tank-armhole-r', [bottom[0], ...right.slice(0, holeR.length + 1)], [true, true]);
     if (scoop)
         edge(
             'tank-neckline',

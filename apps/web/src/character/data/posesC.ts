@@ -55,8 +55,9 @@ export const POSES_C: Pose[] = [
     pose('laughing', 'Laughing', 'emotion', ['laugh', 'funny', 'happy', 'haha'], {
         spine: { bend: -12 },
         head: { nod: -22 },
-        armL: { raise: 40, spread: 20, twist: -50, bend: 100 },
-        armR: { raise: 55, spread: 10, twist: -60, bend: 110 },
+        // both hands on the belly (BUG-303: the old angles crossed the forearms)
+        armL: { spread: -5, twist: -45, bend: 88 },
+        armR: { spread: -5, twist: -45, bend: 88 },
         legL: { bend: 14 },
         legR: { bend: 14 },
         hands: ['open', 'open'],

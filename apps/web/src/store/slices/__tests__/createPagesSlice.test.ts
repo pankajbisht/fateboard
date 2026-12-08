@@ -29,6 +29,21 @@ describe('createPagesSlice', () => {
         expect(h.get().pages).toHaveLength(1);
     });
 
+    it('a new page keeps the page setup and master of the page before it (BUG-242)', async () => {
+        const { h, canvas } = setup();
+        h.get().initPages();
+        Object.assign(canvas, { pageSetup: { bleed: 9 }, masterId: 'm1' });
+        const toObject = canvas.toObject.bind(canvas);
+        canvas.toObject = ((props?: string[]) => ({
+            ...toObject(props),
+            pageSetup: { bleed: 9 },
+            masterId: 'm1',
+        })) as never;
+        const id = await h.get().addPage();
+        const page = h.get().pages.find((p: { id: string }) => p.id === id)!;
+        expect(page.canvasJSON).toMatchObject({ pageSetup: { bleed: 9 }, masterId: 'm1' });
+    });
+
     it('addPage saves the current page, adds an empty page after it and shows it', async () => {
         const { canvas, h } = setup();
         const id = await h.get().addPage();

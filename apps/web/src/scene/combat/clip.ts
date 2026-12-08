@@ -23,13 +23,13 @@ import { EXCHANGES } from './exchanges';
 
 /**
  * A fight clip (docs/COMBAT_PACK.md, timeline playback; owner decision Q1: baked, cached drawings): a combo baked
- * into one scene per drawn frame. The place is drawn once (`base`: the set, props and everyone else); each frame
- * holds only the two fighters, their impact effects and the camera shake. Fighter `a` stays on the left: when `b`
+ * into one scene per drawn frame. The place is drawn once (`base`: the set and props); each frame
+ * holds the people (the two fighters and anyone watching), the impact effects and the camera shake. Fighter `a` stays on the left: when `b`
  * attacks, the exchange is turned half round the centre (positions and facing), which keeps both stances true.
  * Pure: the page side (`scene/board.ts`) turns it into Fabric drawings once, the timeline only picks one.
  */
 export interface ClipFrame {
-    /** only the fighters; with `full`, the whole picture through its own (zooming) camera */
+    /** only the people; with `full`, the whole picture through its own (zooming) camera */
     scene: Scene;
     full?: boolean;
     fx: FxShape[];
@@ -237,36 +237,39 @@ export function buildFightClip(
             }),
         );
     }
-    // the people watching cheer or clap, each in their own time: they move, so they are drawn with every frame
-    const watching = o.others ? others : [];
-    if (o.others && watching.length) {
-        const seconds = frames.length / ((BAKE_FPS / every) * rate);
-        frames.forEach((f, i) => {
-            const moved = watching.map((x) => ({
-                ...x,
-                character: {
-                    ...x.character,
-                    rig: {
-                        pose: posturePose(
-                            o.others!,
-                            x.character.rig.pose,
-                            { i, n: frames.length, seconds, lag: (hashId(x.id) % 100) / 100 },
-                            x.character.body,
-                        ).pose,
-                    },
-                },
-            }));
-            const rest = f.scene.actors.filter((x) => !watching.some((w) => w.id === x.id));
-            f.scene = { ...f.scene, actors: [...moved, ...rest] };
-        });
-    }
     // the nearest the fighters ever come to the camera, less a body depth: set pieces nearer than that are in front
     let near = Infinity;
     for (const f of frames)
-        for (const x of f.scene.actors) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
+        for (const x of f.scene.actors)
+            if (x.id === aId || x.id === bId) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
     near = Number.isFinite(near) ? near - 40 : 0;
+    // everyone else is drawn with every frame: the set layer draws no actors (BUG-302). With `others` they
+    // cheer or clap, each in their own time; else they stand as they are
+    if (others.length) {
+        const seconds = frames.length / ((BAKE_FPS / every) * rate);
+        frames.forEach((f, i) => {
+            const watching = !o.others
+                ? others
+                : others.map((x) => ({
+                      ...x,
+                      character: {
+                          ...x.character,
+                          rig: {
+                              pose: posturePose(
+                                  o.others!,
+                                  x.character.rig.pose,
+                                  { i, n: frames.length, seconds, lag: (hashId(x.id) % 100) / 100 },
+                                  x.character.body,
+                              ).pose,
+                          },
+                      },
+                  }));
+            const rest = f.scene.actors.filter((x) => !others.some((w) => w.id === x.id));
+            f.scene = { ...f.scene, actors: [...watching, ...rest] };
+        });
+    }
     const clip: FightClip = {
-        base: bare(scene, watching.length ? [] : others),
+        base: bare(scene, []),
         frames,
         fps: (BAKE_FPS / every) * rate,
         hits: hits.map((h) => h + intro),

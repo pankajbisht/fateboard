@@ -69,9 +69,10 @@ Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder mov
   ratchet (`--max-warnings 1`) stops new ones. Tests and `src/types` may still use `any`.
 - **BUG-136**: dev-only `minimatch` advisory, deferred until ESLint adopts the fixed major version.
 - **Remote error reporting**: none (owner 2026-12-01: local only). Errors are kept in a local log (last 100, `lib/errorLog`) that users download from Settings > App and storage.
-- **Opened files have no size limit** (BUG-161). Their image addresses are no longer trusted: only local images
+- **Opened outside files have size limits** (BUG-161; saved projects have none). Their image addresses are no longer trusted: only local images
   load (BUG-160 fixed 2026-12-05, Q13).
-- **Storage can be cleared by the browser** (BUG-174): no persistent-storage request yet; Save Board is the backup.
+- **Storage can be cleared by the browser**: persistent storage is asked for (BUG-174), which a browser may refuse;
+  Save Board is the backup.
 - **opendb-store hides failures by design**: our adapter (`lib/storage/adapters/opendbIndexed.ts`) turns them back
   into errors, pinned by tests. A strict mode in opendb-store itself would make the adapter much simpler.
 - **Coverage**: a few large feature modules are lightly unit-tested (patterns 7 %, shape slice 27 %); their user flows

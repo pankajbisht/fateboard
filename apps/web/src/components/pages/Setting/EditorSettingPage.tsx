@@ -77,9 +77,9 @@ export default function EditorSettingPage() {
     return (
         <div className="flex min-h-dvh flex-col bg-surface-muted text-ink md:flex-row">
             {/* Sidebar */}
-            <aside className="flex w-full shrink-0 flex-col md:sticky md:top-0 md:h-dvh border-b border-line bg-surface p-5 md:w-72 md:border-b-0 md:border-r">
+            <aside className="flex w-full shrink-0 flex-col md:sticky md:top-0 md:h-dvh border-b border-line bg-surface p-3 md:p-5 md:w-72 md:border-b-0 md:border-r">
                 {/* The way out (BUG-287): the logo goes home, "Open editor" back to drawing, like the Help page. */}
-                <div className="mb-5 flex items-center justify-between gap-x-2">
+                <div className="mb-2 flex items-center justify-between gap-x-2 md:mb-5">
                     <div className="flex items-center gap-x-2">
                         <Link
                             to={PATHS.home}
@@ -88,7 +88,8 @@ export default function EditorSettingPage() {
                         >
                             <MBrandLogo />
                         </Link>
-                        <h2 className="text-lg font-semibold text-ink">Settings</h2>
+                        {/* on phones the page's own heading says it (BUG-274) */}
+                        <h2 className="text-lg font-semibold text-ink max-md:sr-only">Settings</h2>
                     </div>
                     <Link
                         to={PATHS.draw}
@@ -116,16 +117,16 @@ export default function EditorSettingPage() {
                             setActiveId(visibleSections[0].id);
                         if (e.key === 'Escape') setQuery('');
                     }}
-                    className="mb-4"
+                    className="mb-2 md:mb-4"
                 />
 
                 <nav aria-label="Settings sections" className="min-h-0 flex-1 overflow-y-auto">
                     {visibleSections.length > 0 ? (
-                        <ul className="space-y-1">
+                        <ul className="flex gap-1 overflow-x-auto md:block md:space-y-1">
                             {visibleSections.map((section) => {
                                 const isActive = section.id === active.id;
                                 return (
-                                    <li key={section.id}>
+                                    <li key={section.id} className="shrink-0">
                                         <button
                                             type="button"
                                             aria-current={isActive ? 'page' : undefined}

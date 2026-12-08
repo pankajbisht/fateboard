@@ -27,8 +27,8 @@ import type { PostureId } from './types';
  * the fists, a sob), and come back by the last frame. Talking with the hands and dancing go through a seeded string
  * of poses, so two people never gesture in step. The rest of the body keeps the character's own pose.
  *
- * Where the library pose does not do the job, the target is written here: the library's clap and laughing cross the
- * forearms (BUG-303), its "come here" is a raised palm; the talking gestures sit lower than the library's, forearms
+ * Where the library pose does not do the job, the target is written here (its own clap and laugh, with the hands
+ * apart enough to move); the library's "come here" is a raised palm; the talking gestures sit lower than the library's, forearms
  * forward at the waist, as people talk. Arm angles found by searching the rig for the wrist position (both builds).
  */
 const own = (id: string, s: PoseSpec): Pose => dsl(id, id, 'acting', [], s);

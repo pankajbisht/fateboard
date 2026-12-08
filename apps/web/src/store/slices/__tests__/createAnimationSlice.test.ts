@@ -202,3 +202,32 @@ describe('createAnimationSlice', () => {
         }
     });
 });
+
+describe('animation edits that change nothing (BUG-183)', () => {
+    it('K with nothing selected adds no undo step', () => {
+        const { h, canvas } = setup();
+        canvas.discardActiveObject();
+        h.get().addKeyframe();
+        expect(h.get().past).toHaveLength(0);
+    });
+
+    it('Typewriter on a non-text object adds no undo step', () => {
+        const { h } = setup();
+        expect(h.get().applyPreset('typewriter', { start: 0, duration: 500 })).toBe(false);
+        expect(h.get().past).toHaveLength(0);
+    });
+});
+
+describe('shortening the timeline (BUG-184)', () => {
+    it('brings the playhead and the work area inside the new end, keeping the keyframes', () => {
+        const { h } = setup();
+        h.get().addKeyframe(4000);
+        h.get().seek(4000);
+        h.get().setWorkArea(3000, 4500);
+        h.get().setAnimDuration(2000);
+        expect(h.get().currentTime).toBe(2000);
+        expect(h.get().workIn).toBe(2000);
+        expect(h.get().workOut).toBeNull();
+        expect(track(h).keyframes.map((k: any) => k.time)).toEqual([4000]);
+    });
+});

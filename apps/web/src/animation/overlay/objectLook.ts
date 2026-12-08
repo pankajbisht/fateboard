@@ -1,5 +1,6 @@
-import type { FabricObject } from 'fabric';
+import { ActiveSelection, util, type FabricObject } from 'fabric';
 import { sampleTrack, type Track } from '../engine';
+import { unmirrored } from '../sampling';
 
 /**
  * Show an object as it looks at another time, then put it back exactly as it was. Used to draw onion-skin
@@ -44,11 +45,28 @@ export function putBackLook(obj: FabricObject, look: Look) {
 
 /** Shows the track's state at `t` on the object (the same values playback would show). */
 export function showSample(obj: FabricObject, track: Track, t: number) {
-    const { reveal, ...rest } = sampleTrack(track, t);
+    const { reveal, ...rest } = unmirrored(sampleTrack(track, t));
     obj.set(rest as Partial<FabricObject>);
     if (reveal !== undefined && track.fullText !== undefined) {
         const n = Math.round(Math.max(0, Math.min(1, reveal)) * track.fullText.length);
         obj.set('text' as keyof FabricObject, track.fullText.slice(0, n) as never);
     }
     obj.setCoords();
+}
+
+/**
+ * Takes an object of a multi-selection out into scene coordinates, which is what tracks hold (BUG-250), and
+ * returns how to put it back. Anything else is left as it is.
+ */
+export function toScene(obj: FabricObject): () => void {
+    const group = obj.group;
+    if (!(group instanceof ActiveSelection)) return () => {};
+    const look = captureLook(obj);
+    const matrix = obj.calcTransformMatrix();
+    obj.group = undefined;
+    util.applyTransformToObject(obj, matrix);
+    return () => {
+        obj.group = group;
+        putBackLook(obj, look);
+    };
 }

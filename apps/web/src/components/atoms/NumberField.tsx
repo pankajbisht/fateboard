@@ -9,6 +9,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Icon } from './Icon';
+import { formatNumber as format } from './formatNumber';
 
 /** `inline` = [− value +] (default), `stack` = small ▲▼ on the right (dense rows), `false` = none. */
 export type NumberFieldStepper = 'inline' | 'stack' | false;
@@ -37,6 +38,8 @@ export type NumberFieldProps = {
     /** Accessible names of the buttons. Default "Increase / Decrease <aria-label>". */
     incrementLabel?: string;
     decrementLabel?: string;
+    /** Escape on a changed value reverts it and is marked handled, so a surrounding dialog stays open. */
+    escapeRevertsFirst?: boolean;
     disabled?: boolean;
     className?: string;
     title?: string;
@@ -51,11 +54,6 @@ const INLINE_BUTTON =
 /** ▲ / ▼: half the field height each; icon = 70 % of the half (never taller than it). */
 const STACK_BUTTON = 'h-1/2 w-full [&_svg]:h-[70%] [&_svg]:w-[70%]';
 const HOLD_REPEAT_MS = 60;
-
-const format = (v: unknown, precision: number) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? String(Number(n.toFixed(precision))) : '';
-};
 
 /**
  * Compact numeric field that behaves like Figma / Illustrator: typing edits a draft, Enter,
@@ -77,6 +75,7 @@ export function NumberField({
     incrementLabel,
     decrementLabel,
     disabled,
+    escapeRevertsFirst,
     className,
     title,
     'aria-label': ariaLabel,
@@ -190,6 +189,7 @@ export function NumberField({
             commit(draft);
             e.currentTarget.select();
         } else if (e.key === 'Escape') {
+            if (escapeRevertsFirst && draft !== shown) e.preventDefault();
             editing.current = false;
             setDraft(shown);
             e.currentTarget.blur();

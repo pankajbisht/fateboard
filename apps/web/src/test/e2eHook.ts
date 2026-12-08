@@ -91,7 +91,11 @@ const api = {
         return canvas ? canvasClientRect(canvas) : null;
     },
     /** True once the Fabric canvas is mounted. */
-    ready: (): boolean => !!(useStore.getState() as any).canvas,
+    /** The canvas is there and the saved board and its history are loaded (BUG-318: earlier input raced them). */
+    ready: (): boolean => {
+        const s = useStore.getState() as any;
+        return !!s.canvas && !!s.pageOpened;
+    },
 };
 
 declare global {

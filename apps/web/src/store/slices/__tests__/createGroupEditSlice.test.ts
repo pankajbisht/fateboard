@@ -1,6 +1,6 @@
 /** Editing inside a group, with the real store, real Fabric groups and the fake canvas. */
 import { Group, Point, Rect } from 'fabric';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStore } from '@store';
 import { createFakeCanvas } from '@/test/fakeCanvas';
 import { tick } from '@/test/sliceHarness';
@@ -124,5 +124,30 @@ describe('editing inside a group', () => {
         state().removeLayer();
         expect(canvas.getObjects()).toEqual([]);
         expect(state().groupEditDepth).toBe(0);
+    });
+});
+
+describe('double-click on a placed character or scene', () => {
+    it.each([
+        ['characterData', 'openCharacterStudio'],
+        ['sceneData', 'openSceneStudio'],
+    ] as const)('%s opens its studio, unless locked or another tool is on', (key, action) => {
+        const open = vi.fn(async () => {});
+        const real = state()[action];
+        useStore.setState({ [action]: open });
+        const g = put(Object.assign(group(), { [key]: {} }));
+        const dblclick = () => canvas.fire('mouse:dblclick', { target: g });
+
+        dblclick();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(state().groupEditDepth).toBe(0);
+
+        Object.assign(g, { _locked: true });
+        dblclick();
+        Object.assign(g, { _locked: false });
+        useStore.setState({ activeTool: 'draw' as never });
+        dblclick();
+        expect(open).toHaveBeenCalledTimes(1);
+        useStore.setState({ [action]: real });
     });
 });

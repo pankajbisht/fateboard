@@ -64,6 +64,9 @@ vi.mock('fabric', () => {
     class Gradient {}
     class FabricText extends FabricObject {}
     class Line extends FabricObject {}
+    class Path extends FabricObject {}
+    // installShapeCaching changes the defaults of the simple shapes
+    class Rect extends FabricObject {}
     class BaseBrush {}
     // RootLayout keeps images that cannot load as placeholders (installMissingImages)
     class FabricImage {
@@ -72,6 +75,13 @@ vi.mock('fabric', () => {
 
     return {
         Canvas,
+        Path, // arrowheads patch it (lib/canvas/solidArrowHeads)
+        Rect,
+        Circle: Rect,
+        Ellipse: Rect,
+        Triangle: Rect,
+        Polygon: Rect,
+        Polyline: Rect,
         // RootLayout applies the selection chrome to Fabric's defaults when it loads (BUG-209)
         InteractiveFabricObject: { ownDefaults: {} },
         PencilBrush,
@@ -108,7 +118,7 @@ describe('App integration (single test)', () => {
         await loadRootLayout();
 
         // Click the primary CTA to navigate to /draw
-        const cta = screen.getByRole('button', { name: /Start Now/i });
+        const cta = screen.getByRole('link', { name: /Start Now/i });
         fireEvent.click(cta);
 
         // After navigation, the Editor mock should appear

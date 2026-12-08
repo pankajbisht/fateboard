@@ -10,6 +10,7 @@
  */
 import { ActiveSelection, type Canvas, type FabricObject } from 'fabric';
 import type { SliceCreator } from '../types';
+import { selectedLayer } from '@/lib/canvas/selectedLayer';
 import {
     ancestors,
     childrenOf,
@@ -238,9 +239,8 @@ export const createPageLayersSlice: SliceCreator<PageLayersSlice> = (set, get) =
             };
             // picking objects on one layer makes it the active layer
             const onSelect = () => {
-                const ids = new Set((c.getActiveObjects() as Obj[]).map((o) => leafOf(stored, o)));
-                const [id] = ids;
-                if (ids.size === 1 && id !== get().activeLayerId)
+                const id = selectedLayer(c.getActiveObjects() as Obj[], (o) => leafOf(stored, o));
+                if (id && id !== get().activeLayerId)
                     set({ activeLayerId: id }, false, 'pageLayers/active');
             };
             const offs = [

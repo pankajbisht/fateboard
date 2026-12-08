@@ -260,6 +260,7 @@ export class StampBrush extends BaseBrush {
             stampColor: this.color,
             stampSize: this.width,
             stampSeed: this.seed,
+            stampOrigin: [ox, oy],
             brushId: this.brushId,
         });
         if (this.shadow) stroke.set('shadow', new Shadow(this.shadow));

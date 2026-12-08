@@ -59,6 +59,12 @@ afterEach(() => {
     useStore.setState({ canvas: prev.canvas, pages: prev.pages, currentPageId: null } as any);
 });
 
+/** The board as the next start would open it. */
+const stored = async (): Promise<any> => {
+    const saved = await projectStorage.load();
+    return saved?.kind === 'project' ? saved.project : undefined;
+};
+
 describe('project autosave (BUG-004)', () => {
     it('all pages and the current page survive a reload', async () => {
         canvas.add({ type: 'rect', id: 'r1' });
@@ -99,7 +105,7 @@ describe('project autosave (BUG-004)', () => {
         state().persist();
         await settle();
 
-        const saved: any = await backend.get('project');
+        const saved: any = await stored();
         expect(saved.pages).toHaveLength(1);
         expect(saved.pages[0].canvasJSON.objects.map((o: any) => o.id)).toEqual(['old']);
         expect(db.local.get(LEGACY_DRAW_KEY) ?? null).toBeNull();
@@ -109,7 +115,7 @@ describe('project autosave (BUG-004)', () => {
         canvas.add({ type: 'rect', id: 'r1' });
         await state().addPage();
         await settle();
-        const saved: any = await backend.get('project');
+        const saved: any = await stored();
         const [p1, p2] = saved.pages;
         expect(p1.canvasJSON.objects.map((o: any) => o.id)).toEqual(['r1']);
         expect(p2.canvasJSON?.objects ?? []).toEqual([]);
@@ -126,7 +132,7 @@ describe('project autosave (BUG-004)', () => {
         expect(state().pages).toHaveLength(1);
         expect(ids()).toEqual([]);
         // the old project is gone: at most the new empty one-page project is saved
-        const saved: any = await backend.get('project');
+        const saved: any = await stored();
         if (saved) {
             expect(saved.pages).toHaveLength(1);
             expect(saved.pages[0].canvasJSON?.objects ?? []).toEqual([]);
@@ -189,7 +195,7 @@ describe('project autosave (BUG-004)', () => {
         await settle();
 
         backend.get = realGet;
-        expect(await backend.get('project')).toEqual(doc);
+        expect(await stored()).toEqual(doc);
         expect(alertDialog).toHaveBeenCalledTimes(1);
 
         // once the project can be read again, it opens and autosave works again
@@ -197,7 +203,7 @@ describe('project autosave (BUG-004)', () => {
         expect(ids()).toEqual(['kept']);
         canvas.add({ type: 'rect', id: 'after' });
         await settle();
-        const saved: any = await backend.get('project');
+        const saved: any = await stored();
         expect(saved.pages[0].canvasJSON.objects.map((o: any) => o.id)).toEqual(['kept', 'after']);
 
         useStore.setState({ alertDialog: prev.alertDialog } as any);
@@ -247,7 +253,7 @@ describe('project autosave (BUG-004)', () => {
         await settle();
         backend.get = realGet;
 
-        expect(await backend.get('project')).toMatchObject({ app: 'fateboard' });
+        expect(await stored()).toMatchObject({ app: 'fateboard' });
     });
 
     it('nothing is written after a first-visit read when nothing changed', async () => {
@@ -256,7 +262,7 @@ describe('project autosave (BUG-004)', () => {
         await state().restoreFromStorage();
         state().initPages();
         await settle();
-        expect(await backend.get('project')).toBeUndefined();
+        expect(await stored()).toBeUndefined();
     });
 
     it('a failed autosave is shown once per failure, with "Save a copy" (BUG-162)', async () => {

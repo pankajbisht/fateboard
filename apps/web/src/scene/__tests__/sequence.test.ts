@@ -59,8 +59,10 @@ describe('sequences', () => {
         const combo = COMBO_PRESETS.all[0];
         const quiet = bakeSceneRecipe(comboRecipe(s, combo, ['a1', 'a2'])!)!;
         const loud = bakeSceneRecipe(comboRecipe(s, combo, ['a1', 'a2'], { others: 'cheer' })!)!;
-        expect(quiet.base.actors.map((a) => a.id)).toEqual(['a3']);
+        // the set layer draws no actors: the one watching is in every frame (BUG-302)
+        expect(quiet.base.actors).toEqual([]);
         expect(loud.base.actors).toEqual([]);
+        for (const f of quiet.frames) expect(f.scene.actors.map((a) => a.id)).toContain('a3');
         const third = (i: number) => loud.frames[i].scene.actors.find((a) => a.id === 'a3')!;
         const mid = Math.floor(loud.frames.length / 2);
         expect(third(mid).character.rig.pose).not.toEqual(third(0).character.rig.pose);

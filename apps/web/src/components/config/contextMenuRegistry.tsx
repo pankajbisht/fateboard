@@ -4,10 +4,13 @@ import {
     GroupBarConfig,
     LinkBarConfig,
     LockBarConfig,
+    PlacedBarConfig,
     StyleBarConfig,
 } from './toolbars';
 
 export const contextMenuRegistry = [
+    ...PlacedBarConfig,
+    { type: 'divider' },
     ...EditBarConfig,
     { type: 'divider' },
     ...StyleBarConfig,

@@ -2,7 +2,7 @@ import type { Canvas, FabricObject } from 'fabric';
 import { ambientKeyframes } from './ambientPresets';
 import { EASINGS } from './curves';
 import { PRESETS, type PresetId } from './presets';
-import { sampleTrack, usedProps } from './sampling';
+import { sampleTrack, unmirrored, usedProps } from './sampling';
 import type {
     AnimationData,
     EasingName,
@@ -144,7 +144,7 @@ export function applyTracksAt(canvas: Canvas, tracks: Tracks, t: number, updateC
             setRestState(obj, track);
         } else if (track.keyframes.length) {
             (obj as AnimObject).__animRest = restOfAnimated(track);
-            const { reveal, ...rest } = sampleTrack(track, t);
+            const { reveal, ...rest } = unmirrored(sampleTrack(track, t));
             obj.set(rest as Partial<FabricObject>);
             if (reveal !== undefined && track.fullText !== undefined) {
                 const n = Math.round(Math.max(0, Math.min(1, reveal)) * track.fullText.length);

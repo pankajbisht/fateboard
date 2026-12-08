@@ -865,7 +865,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                 title: 'On the page',
                 items: [
                     'Place on page puts the character, as the camera sees it, in the middle of the view',
-                    'Select a character on the page and open the studio to edit it; Update on page keeps its place and size',
+                    'Double-click a character on the page (or right-click, Edit character) to edit it; Update on page keeps its place and size',
                     'Save to my characters keeps a character to use again in any project',
                 ],
             },
@@ -1224,6 +1224,7 @@ export const HELP_TOPICS: HelpTopic[] = [
                     '`mod+G` groups and `mod+shift+U` ungroups',
                     '`mod+L` locks and `mod+shift+L` unlocks',
                     'A locked object cannot be moved, resized, aligned, grouped or ungrouped until you unlock it',
+                    'Text shapes and sticky notes stay in one piece; ungrouping a prop or character asks first',
                     'Buttons that cannot act on the selection are greyed out',
                 ],
             },

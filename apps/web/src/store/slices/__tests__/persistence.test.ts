@@ -56,8 +56,11 @@ describe('autosave timing (P2)', () => {
     it('flush saves a pending change at once', async () => {
         const p = createPersistence(() => peers);
         p.schedule();
+        const whole = vi.spyOn(projectStorage, 'saveWhole').mockResolvedValue(undefined);
         p.flush();
-        expect(save).toHaveBeenCalledTimes(1);
+        expect(whole).toHaveBeenCalledTimes(1); // one write: it must not be cut off
+        expect(save).not.toHaveBeenCalled();
+        whole.mockRestore();
     });
 });
 
@@ -85,10 +88,12 @@ describe('saving when the page unloads (BUG-292)', () => {
     it('a change made just before the unload is copied and written, from one capture', () => {
         const p = createPersistence(() => peers);
         p.schedule();
+        const whole = vi.spyOn(projectStorage, 'saveWhole').mockResolvedValue(undefined);
         p.saveOnUnload();
         expect(capture).toHaveBeenCalledTimes(1);
         expect(rescue).toHaveBeenCalledWith(doc);
-        expect(save).toHaveBeenCalledWith(doc);
+        expect(whole).toHaveBeenCalledWith(doc);
+        whole.mockRestore();
     });
 
     it('a save still being written when the page unloads is copied too', async () => {
@@ -147,17 +152,20 @@ describe('handing over to another tab (BUG-163)', () => {
     });
 
     it('saves the waiting change, then nothing more, not even on unload', async () => {
+        const whole = vi.spyOn(projectStorage, 'saveWhole').mockResolvedValue(undefined);
         const p = createPersistence(() => peers);
         await p.claimTab();
         p.schedule();
         await handOver!({ save: true });
-        expect(save).toHaveBeenCalledTimes(1);
+        expect(whole).toHaveBeenCalledTimes(1);
 
         p.schedule();
         await vi.advanceTimersByTimeAsync(PERSIST_MAX_WAIT_MS);
         p.saveOnUnload();
         p.flush();
-        expect(save).toHaveBeenCalledTimes(1);
+        expect(whole).toHaveBeenCalledTimes(1);
+        expect(save).not.toHaveBeenCalled();
+        whole.mockRestore();
     });
 
     it('the saved board is read only after this tab became the one that saves', async () => {

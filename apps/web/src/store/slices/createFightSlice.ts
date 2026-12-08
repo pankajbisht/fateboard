@@ -321,7 +321,11 @@ export const createFightSlice: SliceCreator<FightSlice> = (set, get) => {
             const onAdded = (e: { target?: FabricObject }) => {
                 const t = e?.target as
                     (FabricObject & { fightClip?: { recipe?: unknown } }) | undefined;
-                if (t?.fightClip?.recipe) void revive(canvas, t);
+                if (!t?.fightClip?.recipe) return;
+                const done = revive(canvas, t);
+                // until the restore names its own, an export waits for this one (BUG-284)
+                const live = t as { __clipShow?: unknown; __clipReady?: () => Promise<boolean> };
+                if (!live.__clipShow) live.__clipReady ??= () => done.then(() => true);
             };
             const off = canvas.on('object:added', onAdded);
             offClipEvents = () => {

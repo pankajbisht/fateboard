@@ -22,6 +22,12 @@ for (const scheme of ['light', 'dark'] as const) {
         test(`${route} has no axe violations (${scheme})`, async ({ page }) => {
             // reduced motion: entrance fades finish at once, so contrast is measured on final colours
             await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+            // the app's own theme defaults to Light, not System: choose Dark there too (BUG-199)
+            if (scheme === 'dark') {
+                await page.goto('/setting');
+                await page.getByRole('radio', { name: 'Dark' }).click();
+                await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+            }
             await page.goto(route);
             if (route.startsWith('/draw'))
                 await page.waitForFunction(() => !!window.__fateboard?.ready());

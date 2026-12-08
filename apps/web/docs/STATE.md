@@ -156,7 +156,7 @@ z-order, group/ungroup, align/distribute, copy/cut/paste/duplicate/linked clone.
 `selectLinked`, `syncLinkedClones`, `hasLinkedSelection`, `canLinkSelection`, `alignObjects(key, to)`, `selectAllObjects`,
 `distributeObjects`.
 **Side effects:** `buildLayers` **mutates objects** (assigns `id`, `name`, re-applies lock style).
-**Depends on:** Canvas, UndoRedo (`saveState`).
+**Depends on:** Canvas, UndoRedo (`saveState`), Dialog (`confirmDialog`, `ungroupSelected` on a prop or character).
 **Copies:** `duplicate` (⌘D) and `duplicateLayer`: independent copy of each selected object exactly on top of it,
 one layer above; `copy` / `paste`: independent, offset 12 px per paste; `clone` (⌥D): LINKED copy on top
 (`lib/linkedClones`: shared `linkId` = shared look + shape, own position / rotation / flip; editing any copy updates
@@ -170,11 +170,10 @@ protected: not deleted, aligned, grouped or ungrouped; a multi-selection box car
 (BUG-188); the Transform slice refuses panel edits / flips on them (BUG-189). `ungroupSelected` takes apart every
 unlocked group of the selection; `isGroupSelected` = the selection holds an unlocked group. One object aligns to
 `viewRect` (the page in design, the visible area in whiteboard, BUG-191).
-Ungroup takes apart built-in composites (`isTextShape`: text shapes, sticky notes) only when one is selected alone
-(`ungroupable`, until BUG-194 is decided). Canvas `hasMultipleSelection` has no caller in `src/` since Group uses
+Ungroup never takes apart built-in composites (`isTextShape`: text shapes, sticky notes; `ungroupable`, BUG-194),
+and asks before taking apart a prop, character or scene (`lib/canvas/takeApart.ts`, BUG-276). Canvas `hasMultipleSelection` has no caller in `src/` since Group uses
 `ARRANGE_RULES` (kept: removing a public key needs the owner's yes).
-**Risks:** BUG-003 (layers clone list), BUG-024 (locks undone by tool switch), BUG-193 (distribute with a spanning
-object), BUG-194 (ungroup splits text shapes).
+**Risks:** BUG-003 (layers clone list), BUG-024 (locks undone by tool switch).
 
 ## 5. Page (page geometry state + the one zoom path): `createPageSlice.ts`
 

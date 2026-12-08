@@ -108,6 +108,7 @@
     --color-warning: #f59e0b;
     --color-danger: #dc2626;
     --color-danger-hover: #b91c1c;
+    --color-danger-ink: #dc2626; /* red text on a surface; lighter in dark mode (AA) */
 
     /* Text styles: text-display / text-title / text-body / text-label / text-caption */
     --text-display: 1.5rem;
@@ -259,6 +260,7 @@
     --color-primary-100: color-mix(in srgb, var(--color-primary-400) 14%, transparent);
     --color-primary-200: color-mix(in srgb, var(--color-primary-400) 26%, transparent);
     --color-primary-ink: var(--color-primary-300);
+    --color-danger-ink: #f87171;
     --color-accent-100: rgb(255 127 14 / 0.16);
     --color-accent-700: #ffb170;
 }
@@ -279,6 +281,7 @@
     --color-ink-muted: #4a5568;
     --color-ink-subtle: #8a94a6;
     --color-primary-ink: var(--color-primary-600);
+    --color-danger-ink: #dc2626;
 }
 
 @layer base {
@@ -321,4 +324,22 @@ html {
 
 *::-webkit-scrollbar-corner {
     background: var(--color-primary-100);
+}
+
+/*
+ * A shadow at the foot of the tool rail while more tools are below (BUG-218). The first layer scrolls with the
+ * content and covers the shadow once the end is reached. Upright phones scroll the rail sideways: no shadow.
+ */
+@media (width >= 40rem) {
+    .rail-more {
+        background-image:
+            linear-gradient(var(--color-surface), var(--color-surface)),
+            linear-gradient(to top, rgb(0 0 0 / 0.28), transparent);
+        background-position: bottom;
+        background-repeat: no-repeat;
+        background-size:
+            100% 1.5rem,
+            100% 1rem;
+        background-attachment: local, scroll;
+    }
 }

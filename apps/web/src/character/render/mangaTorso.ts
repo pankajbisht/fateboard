@@ -24,6 +24,7 @@ export function addMangaTorso(
     /** bare skin from the neck down: a strapless top (to above the bust), or a sleeveless one (to the armpits, with the
      * cloth as a panel over it: `tank` with a scoop neckline, `covered` up to the neck) */
     bare: 'strapless' | 'tank' | 'covered' | null = null,
+    skirted = false,
 ) {
     const z = skel.size;
     const t = skel.offset.spine2[1] / 0.26; // torso length
@@ -199,10 +200,11 @@ export function addMangaTorso(
         // widest at the hip joints (where the thighs begin), not above them; it turns half way with the thighs
         seatRing(hy * 0.85, hipHalf, z.hipDepth * 0.5, 0.5),
         jointRing,
-        crotch,
+        // under a skirt the seat ends at the joints: lower down it only showed past the hem (BUG-321)
+        ...(skirted ? [] : [crotch]),
     ];
     addLoft(ctx, 'hips', 'torso', 'bottom', hips, undefined, false, true);
-    addCrotchLine(ctx, skel, hips);
+    if (!skirted) addCrotchLine(ctx, skel, hips);
     // an untucked top hangs over the trousers: drawn over them, with its hem across the hips
     const top = ctx.parts.find((x) => x.key === 'torso');
     const bottom = ctx.parts.find((x) => x.key === 'hips');

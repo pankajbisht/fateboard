@@ -121,7 +121,10 @@ for (const screen of SCREENS) {
             const d = (await dock.boundingBox())!;
             expect(d.x).toBeGreaterThanOrEqual(0);
             expect(d.x + d.width).toBeLessThanOrEqual(screen.width + 1);
-            expect(await unreachableButtons(page, '[data-testid="dock-panel"]')).toEqual([]);
+            // polled: the panel is still sliding in on a slow machine (BUG-312); a real overlap stays and fails
+            await expect
+                .poll(() => unreachableButtons(page, '[data-testid="dock-panel"]'))
+                .toEqual([]);
         });
     });
 }

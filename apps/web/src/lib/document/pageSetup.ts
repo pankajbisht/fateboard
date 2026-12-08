@@ -78,6 +78,20 @@ export function normalizePageSetup(input: unknown): PageSetup {
 
 export const normalizePageRole = (v: unknown): PageRole => (v === 'master' ? 'master' : 'page');
 
+/**
+ * The pages an "all pages" export writes: master pages are drawn under other pages, never on their own (BUG-237).
+ * `openRole` is the live role of the open page (its saved copy may be behind).
+ */
+export const documentPages = <T extends { id: string; canvasJSON?: unknown }>(
+    pages: T[],
+    openId: string | null | undefined,
+    openRole: unknown,
+): T[] =>
+    pages.filter((p) => {
+        const saved = (p.canvasJSON as { pageRole?: unknown } | null | undefined)?.pageRole;
+        return normalizePageRole(p.id === openId ? openRole : saved) !== 'master';
+    });
+
 /** Facing pages: page 1 is a right page, so even page numbers are left pages. */
 export const isLeftPage = (pageNumber: number) => pageNumber % 2 === 0;
 

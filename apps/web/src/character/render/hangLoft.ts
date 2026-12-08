@@ -29,6 +29,20 @@ function along(ctx: Ctx, s: 'L' | 'R', t: number): V3 {
     return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 }
 
+/**
+ * A kicking leg has come out from under hanging cloth: its ankle is up near the hip, the leg is open at the knee (a
+ * knee strike folds it back, and its foot shows below the hem by itself) and the other foot is still far below (sitting
+ * with both legs out is not a kick). That shin goes over the cloth, or it vanished and its shoe floated (BUG-320).
+ */
+function kickedOut(ctx: Ctx, s: 'L' | 'R', down: V3): boolean {
+    const hip = along(ctx, s, 0);
+    const [knee, ankle] = [along(ctx, s, 1), along(ctx, s, 2)];
+    const thigh = len(sub(knee, hip));
+    const open = dot(sub(knee, hip), sub(ankle, knee)) > thigh * len(sub(ankle, knee)) * 0.2;
+    const drop = (side: 'L' | 'R') => dot(sub(along(ctx, side, 2), along(ctx, side, 0)), down);
+    return open && drop(s) < thigh * 0.6 && drop(s === 'L' ? 'R' : 'L') - drop(s) > thigh * 0.8;
+}
+
 export function addMangaHanging(
     ctx: Ctx,
     skel: Skeleton,
@@ -160,7 +174,8 @@ export function addMangaHanging(
             ctx,
             'spine1',
             t0 * 0.06,
-            waistHalf * 1.04,
+            // not looser than a heavy torso: it stepped out of the side line at elbow height (BUG-301)
+            waistHalf * (z.waistDeep > 1 ? 1 : 1.04),
             z.chestDepth * 0.4 * z.waistDeep,
             12,
             z.belly * 0.5,
@@ -174,11 +189,20 @@ export function addMangaHanging(
     ];
 
     // in front of the legs, as the classic shell is (garments.ts addHanging)
+    const kicked = (['L', 'R'] as const)
+        .filter((s) => kickedOut(ctx, s, down))
+        .map((s) => `lowerLeg${s}`);
     const legDepth = Math.max(
         // the whole leg: a shin nearer than its thigh showed through a long skirt
-        ...ctx.parts.filter((x) => /^(upperLeg|lowerLeg)/.test(x.group)).map((x) => x.depth),
+        ...ctx.parts
+            .filter((x) => /^(upperLeg|lowerLeg)/.test(x.group))
+            .filter((x) => !kicked.includes(x.group))
+            .map((x) => x.depth),
     );
     const depth = legDepth + (key === 'skirt' ? 1 : 1.2);
+    // its own order is kept; the cloth's folds and hem sit just over `depth`
+    for (const x of ctx.parts)
+        if (kicked.includes(x.group)) x.depth = Math.max(x.depth, depth + 0.5 + x.depth / 1000);
     addLoft(ctx, key, 'torso', role, rings, depth, false);
     // the sides run on from the torso (full width at the top) to the hem's corners
     // The sides and the hem as ink. The fill is smoothed (its curve passes through the midpoints of the outline's edges,

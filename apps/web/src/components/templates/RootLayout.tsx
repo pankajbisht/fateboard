@@ -8,6 +8,7 @@ import { ErrorBoundary } from '@/components/organisms/ErrorBoundary';
 import { ToastHost } from '@/components/organisms/ToastHost';
 import { applyFabricChrome } from '@/lib/fabricChrome';
 import { installLayerBlur } from '@/lib/canvas/layerBlur';
+import { installShapeCaching } from '@/lib/canvas/shapeCaching';
 import { installPaintStack } from '@/lib/canvas/paintStackRender';
 import { installCrispCache } from '@/lib/canvas/crispCache';
 import { installMissingImages } from '@/lib/canvas/missingImage';
@@ -33,6 +34,7 @@ installErrorLog(); // local error log, first: Settings > App and storage downloa
 applyFabricChrome(); // selection handles readable in light and dark mode
 installPaintStack(); // extra fills / strokes, inner shadow, conic and stroke gradients
 installLayerBlur(); // objects' `layerBlur` renders and exports (before any canvas draws)
+installShapeCaching(); // simple shapes are never cached, after a reload too (BUG-149)
 installCrispCache(); // zoomed-in objects draw as vectors instead of a stretched cache (BUG-221)
 installMissingImages(); // an image that cannot load stays as a placeholder instead of vanishing (BUG-159)
 

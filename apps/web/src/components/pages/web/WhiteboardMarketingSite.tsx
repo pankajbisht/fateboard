@@ -1,5 +1,5 @@
 import Brand from '../../atoms/Brand';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { PATHS } from '@/app/routes/paths';
 import { BuildStage } from './BuildStage';
 import MiniWhiteboard from './MiniWhiteboard';
@@ -17,9 +17,6 @@ const NAV_ITEM =
 /* ===================== MAIN PAGE ===================== */
 
 export default function WhiteboardMarketingSite() {
-    const navigate = useNavigate();
-    const handleStartDrawing = () => void navigate(PATHS.draw);
-
     const scrollToSection = (id: string) => {
         const element = document.getElementById(id);
 
@@ -199,13 +196,12 @@ export default function WhiteboardMarketingSite() {
                             Gallery
                         </Link>
 
-                        <button
-                            type="button"
-                            onClick={handleStartDrawing}
-                            className="ml-1 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-xl"
+                        <Link
+                            to={PATHS.draw}
+                            className="inline-block ml-1 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-xl"
                         >
                             Start Drawing
-                        </button>
+                        </Link>
                     </nav>
                 </div>
             </header>
@@ -247,16 +243,15 @@ export default function WhiteboardMarketingSite() {
                             </p>
 
                             <div className="animate-fade-up mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
-                                <button
-                                    type="button"
-                                    onClick={handleStartDrawing}
-                                    className="group rounded-2xl bg-white px-7 py-3.5 font-bold text-primary-600 shadow-2xl shadow-primary-950/20 transition duration-300 hover:-translate-y-1 hover:shadow-3xl"
+                                <Link
+                                    to={PATHS.draw}
+                                    className="inline-block group rounded-2xl bg-white px-7 py-3.5 font-bold text-primary-600 shadow-2xl shadow-primary-950/20 transition duration-300 hover:-translate-y-1 hover:shadow-3xl"
                                 >
                                     Start Now
                                     <span className="ml-2 inline-block transition-transform duration-300 group-hover:translate-x-1">
                                         →
                                     </span>
-                                </button>
+                                </Link>
 
                                 <button
                                     type="button"
@@ -367,13 +362,12 @@ export default function WhiteboardMarketingSite() {
                                     canvas. This is only a small preview of what Fateboard can do.
                                 </p>
 
-                                <button
-                                    type="button"
-                                    onClick={handleStartDrawing}
-                                    className="mt-8 rounded-xl bg-primary-600 px-6 py-3 font-semibold text-white shadow-lg shadow-primary-200 transition duration-300 hover:-translate-y-1 hover:bg-primary-700"
+                                <Link
+                                    to={PATHS.draw}
+                                    className="inline-block mt-8 rounded-xl bg-primary-600 px-6 py-3 font-semibold text-white shadow-lg shadow-primary-200 transition duration-300 hover:-translate-y-1 hover:bg-primary-700"
                                 >
                                     Open Full Whiteboard →
-                                </button>
+                                </Link>
                             </div>
 
                             <MiniWhiteboard />
@@ -530,13 +524,12 @@ export default function WhiteboardMarketingSite() {
                             Open a blank canvas and see where your ideas take you.
                         </p>
 
-                        <button
-                            type="button"
-                            onClick={handleStartDrawing}
-                            className="mt-8 rounded-2xl bg-primary-600 px-8 py-4 font-bold text-white shadow-xl shadow-primary-200 transition duration-300 hover:-translate-y-1 hover:bg-primary-700 hover:shadow-2xl"
+                        <Link
+                            to={PATHS.draw}
+                            className="inline-block mt-8 rounded-2xl bg-primary-600 px-8 py-4 font-bold text-white shadow-xl shadow-primary-200 transition duration-300 hover:-translate-y-1 hover:bg-primary-700 hover:shadow-2xl"
                         >
                             Start Drawing →
-                        </button>
+                        </Link>
                     </div>
                 </section>
             </main>

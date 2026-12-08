@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 
+import { afterQuiet } from '@/lib/afterQuiet';
 import { Button } from '@/components/atoms/Button';
 import { Icon } from '@/components/atoms/Icon';
 import { IconButton } from '@/components/atoms/IconButton';
@@ -53,15 +54,15 @@ export default function PagePanel() {
     const [dragId, setDragId] = useState<string | null>(null);
     const [overIndex, setOverIndex] = useState<number | null>(null);
 
-    const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const cancelSave = useRef<() => void>(() => {});
 
     const currentIndex = pages.findIndex((p) => p.id === currentPageId);
 
     /* ---- adopt the canvas as Page 1 + debounced autosave (keeps thumbnails fresh) ---- */
 
     const scheduleSave = useCallback(() => {
-        clearTimeout(saveTimer.current);
-        saveTimer.current = setTimeout(() => saveCurrentPage(), 500);
+        cancelSave.current();
+        cancelSave.current = afterQuiet(saveCurrentPage, 500);
     }, [saveCurrentPage]);
 
     useEffect(() => {
@@ -77,7 +78,7 @@ export default function PagePanel() {
         canvas.on('object:modified', onChange);
         canvas.on('path:created', onChange);
         return () => {
-            clearTimeout(saveTimer.current);
+            cancelSave.current();
             canvas.off('object:added', onChange);
             canvas.off('object:removed', onChange);
             canvas.off('object:modified', onChange);

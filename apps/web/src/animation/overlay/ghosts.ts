@@ -2,7 +2,7 @@ import type { FabricObject, TMat2D } from 'fabric';
 import { exposedCel, type Cel } from '@/lib/canvas/cels';
 import { sampleTrack, type PropValues, type Track } from '../engine';
 import { near, setWorld } from '../rig/rigModel';
-import { captureLook, putBackLook, showSample } from './objectLook';
+import { captureLook, putBackLook, toScene, showSample } from './objectLook';
 
 /**
  * Onion skin: the frames before (red) and after (green) the playhead, drawn faintly over the board. Each
@@ -184,6 +184,7 @@ export function renderGhost(
     const moving = items.filter((i) => shownAt(i, at.time) && (!shownAt(i, now) || moved(i)));
     if (!moving.length) return null;
     // one pass: show every animated object at the ghost time, measure, draw, then always put them back
+    const back = moving.map((i) => toScene(i.obj));
     const posed = moving.filter((i) => i.track || bones.get(i));
     const looks = posed.map(({ obj }) => captureLook(obj));
     try {
@@ -196,6 +197,7 @@ export function renderGhost(
         return g ? { ...g, alpha: at.alpha } : null;
     } finally {
         posed.forEach(({ obj }, i) => putBackLook(obj, looks[i]));
+        back.forEach((put) => put());
     }
 }
 

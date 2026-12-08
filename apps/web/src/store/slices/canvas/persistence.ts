@@ -76,17 +76,22 @@ export function createPersistence(get: () => PersistPeers) {
         });
     };
 
-    const writer = createLatestWriter((doc: ProjectDoc) => projectStorage.save(doc), {
+    const hooks = {
         onSaved: () => {
             saveFailureShown = false;
             // the first saved change asks the browser to keep the boards (BUG-174; once per session)
             void keepStoredData();
         },
-        onError: (error) => {
+        onError: (error: unknown) => {
             console.error('[canvas] failed to save the project:', error);
             reportSaveFailure();
         },
-    });
+    };
+    const writer = createLatestWriter(
+        (doc: ProjectDoc) => projectStorage.save(doc),
+        hooks,
+        (doc) => projectStorage.saveWhole(doc), // tab hidden or closing: one write
+    );
 
     const cancel = () => {
         if (timer !== undefined) {

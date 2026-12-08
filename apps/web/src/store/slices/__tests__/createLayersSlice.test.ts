@@ -224,21 +224,42 @@ describe('createLayersSlice: lock, group and align rules', () => {
         expect(canvas.getActiveObjects()).toEqual([a, b, c]);
     });
 
-    it('a multi-selection keeps text shapes whole; one alone still ungroups (BUG-194)', () => {
+    it('text shapes and sticky notes are never taken apart (BUG-194)', () => {
         const [a, b, c]: any[] = [rect(0), rect(20), rect(100)];
         const { canvas, h } = setup([a, b, c]);
         h.get().groupLayers([a.id, b.id]);
         const sticky = canvas.getObjects()[0];
         sticky.isTextShape = true;
-        select(canvas, [sticky, c]);
-        expect(h.get().isGroupSelected()).toBe(false);
-        h.get().ungroupSelected();
-        expect(canvas.getObjects()).toContain(sticky);
-        canvas.discardActiveObject();
-        canvas.setActiveObject(sticky);
-        h.get().ungroupSelected();
-        expect(canvas.getObjects()).toEqual([a, b, c]);
+        for (const pick of [[sticky, c], [sticky]]) {
+            canvas.discardActiveObject();
+            if (pick.length > 1) select(canvas, pick);
+            else canvas.setActiveObject(sticky);
+            expect(h.get().isGroupSelected()).toBe(false);
+            h.get().ungroupSelected();
+            expect(canvas.getObjects()).toContain(sticky);
+        }
     });
+
+    it.each(['propData', 'characterData', 'sceneData'])(
+        'asks before taking apart a group that carries %s (BUG-276)',
+        async (key) => {
+            const [a, b]: any[] = [rect(0), rect(20)];
+            const { canvas, h } = setup([a, b]);
+            h.get().groupLayers([a.id, b.id]);
+            const art = canvas.getObjects()[0];
+            art[key] = {};
+            canvas.setActiveObject(art);
+            const confirmDialog = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+            h.set({ confirmDialog } as any);
+
+            h.get().ungroupSelected();
+            await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledTimes(1));
+            expect(canvas.getObjects()).toEqual([art]);
+
+            h.get().ungroupSelected();
+            await vi.waitFor(() => expect(canvas.getObjects()).toEqual([a, b]));
+        },
+    );
 
     it('in design (identity viewport, canvas = page) one object aligns to the page', () => {
         const r = rect(300);
@@ -261,5 +282,28 @@ describe('createLayersSlice: lock, group and align rules', () => {
         expect(r.getBoundingRect().left).toBeCloseTo(100);
         h.get().alignObjects('align-bottom');
         expect(r.getBoundingRect().top + r.getBoundingRect().height).toBeCloseTo(350);
+    });
+});
+
+describe('distribute around a spanning object (BUG-193)', () => {
+    it('does not stack the others on one spot', () => {
+        const objects = [rect(0, { width: 1000 }), rect(100), rect(500)];
+        const { h, canvas } = setup(objects);
+        (canvas as any).getActiveObjects = () => objects;
+        h.get().distributeObjects('horizontal');
+        // reselected afterwards, so compare with the first (positions are relative to the selection)
+        const x = objects.map((o) => o.getBoundingRect().left);
+        expect(x.map((v) => v - x[0])).toEqual([0, 100, 500]);
+    });
+});
+
+describe('unlocking a connector (BUG-195)', () => {
+    it('gives it its own flags back instead of freeing it', () => {
+        const conn = rect(0, { customType: 'connector' });
+        const { h, canvas } = setup([conn]);
+        canvas.setActiveObject(conn);
+        h.get().lock();
+        h.get().unlock();
+        expect([conn.lockMovementX, conn.hasControls]).toEqual([true, false]);
     });
 });

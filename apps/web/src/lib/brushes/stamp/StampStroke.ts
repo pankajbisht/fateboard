@@ -20,6 +20,7 @@ export const STAMP_KEYS = [
     'stampColor',
     'stampSize',
     'stampSeed',
+    'stampOrigin',
     'brushId',
 ] as const;
 
@@ -78,6 +79,7 @@ export type StampStrokeOptions = Partial<{
     stampColor: string;
     stampSize: number;
     stampSeed: number;
+    stampOrigin?: number[];
     brushId: string;
 }> &
     Record<string, unknown>;
@@ -92,6 +94,7 @@ export class StampStroke extends FabricObject {
     declare stampColor: string;
     declare stampSize: number;
     declare stampSeed: number;
+    declare stampOrigin: number[];
     declare brushId: string;
     declare __ready: boolean;
     declare __dabs: { key: unknown[]; dabs: Dab[]; box: Box } | undefined;
@@ -111,6 +114,8 @@ export class StampStroke extends FabricObject {
         this.stampColor = typeof options.stampColor === 'string' ? options.stampColor : '#000000';
         this.stampSize = Number(options.stampSize) > 0 ? Number(options.stampSize) : 10;
         this.stampSeed = Number(options.stampSeed) || 1;
+        // strokes saved before 2026-12-08 have none: their pattern starts at their own corner, as it did
+        this.stampOrigin = Array.isArray(options.stampOrigin) ? options.stampOrigin : [0, 0];
         this.brushId = typeof options.brushId === 'string' ? options.brushId : 'stamp';
         this.__ready = true;
     }
@@ -168,7 +173,7 @@ export class StampStroke extends FabricObject {
             const t = target.getTransform?.();
             const k = t ? scaleOf(t) : 1;
             renderDabs(target, dabs, P, k);
-            applyStrokeTexture(target, P, box, k);
+            applyStrokeTexture(target, P, box, k, this.stampOrigin);
         };
         const t = c.getTransform?.();
         const isolated = ctx === (this as unknown as { _cacheContext?: unknown })._cacheContext;

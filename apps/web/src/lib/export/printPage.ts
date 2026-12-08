@@ -1,4 +1,5 @@
 import type * as fabric from 'fabric';
+import { exportScale } from '@/lib/canvas/renderRatio';
 import { normalizePageSetup } from '@/lib/document/pageSetup';
 import { pageFrameExtent } from '@/lib/document/printMarks';
 import { whenImagesReady } from '@/lib/imageReady';
@@ -58,7 +59,11 @@ export async function printCurrentPage(canvas: Printable, o: PrintOptions): Prom
         width: w + 2 * extent,
         height: h + 2 * extent,
     };
-    const multiplier = Math.min(o.dpi / 96, MAX_SIDE / region.width, MAX_SIDE / region.height);
+    const multiplier = exportScale(
+        Math.min(o.dpi / 96, MAX_SIDE / region.width, MAX_SIDE / region.height),
+        region.width,
+        region.height,
+    );
 
     const scene = render(canvas, region, multiplier);
     const out = document.createElement('canvas');

@@ -165,6 +165,14 @@ export function addBentLimb(ctx: Ctx, o: BentLimb) {
     const size = (rA + rC) * 1.2;
     const z1 = (S[0][2] + S[1][2]) / 2 + bias;
     const z2 = (S[1][2] + S[2][2]) / 2 + bias;
+    // A far arm hanging beside the body: a forearm hardly nearer than the torso's middle stays just under it,
+    // or it was painted over the shirt and ended there in a flat cut (heavy build turned 25°, BUG-301)
+    const torso = ctx.parts.find((p) => p.key === 'torso')?.depth;
+    const tucked =
+        o.groups[0].startsWith('upperArm') && torso !== undefined && z1 < torso && z2 < torso + rJ;
+    // (over the hips, which sit a hair under the torso, or a corner of the waist showed through the arm)
+    const zLo = tucked ? torso - 0.0016 : Math.max(z1, z2);
+    const ink = tucked ? 0.0012 : 0.002;
     addSurface(
         ctx,
         o.keys[0],
@@ -186,7 +194,7 @@ export function addBentLimb(ctx: Ctx, o: BentLimb) {
         smoothClosed(lower),
         // painted over the whole-limb fill above (in the upper bone's colour), even when the upper bone is nearer:
         // otherwise shorts or a short sleeve coloured the whole limb
-        Math.max(z1, z2) + 0.001,
+        zLo + 0.001,
         size,
         false,
         [lowerPoly],
@@ -212,7 +220,7 @@ export function addBentLimb(ctx: Ctx, o: BentLimb) {
         o.groups[1],
         o.roles[1],
         [{ pts: [Lj, ...L2, ...endCap, ...[...R2].reverse(), Rj], taper: [false, false] }],
-        Math.max(z1, z2) + 0.002,
+        zLo + ink,
     );
     // cloth that ends at the bend (shorts to the knee, a sleeve to the elbow): its hem lies on the edge where the colour
     // changes, curving a little toward the hand or foot like the front of a ring (a hem a little above the joint left a
@@ -236,11 +244,11 @@ export function addBentLimb(ctx: Ctx, o: BentLimb) {
             o.groups[0],
             o.roles[0],
             [{ pts: hem, taper: [false, false] }],
-            Math.max(z1, z2) + 0.003,
+            zLo + ink + (tucked ? 0.0002 : 0.001),
             0.8,
         );
     }
-    limbFolds(ctx, o, B, u1, u2, rJ, Math.max(z1, z2) + 0.003);
+    limbFolds(ctx, o, B, u1, u2, rJ, zLo + ink + (tucked ? 0.0002 : 0.001));
     // a thigh coming toward the viewer under a partial cloth tube (hot pants in a kneel): the bare knee is nearer than
     // the tube's leg opening, which covered it
     // (only when it truly points at the viewer: on screen under 0.6 of its length; a knee a little forward in a
@@ -286,6 +294,6 @@ export function addBentLimb(ctx: Ctx, o: BentLimb) {
                 });
         };
         line(`${o.contour}-m1`, A, B, n1, r1, 0.2, 0.62, 0, z1 + 0.003);
-        line(`${o.contour}-m2`, B, C, n2, r2, 0.12, 0.55, 1, Math.max(z1, z2) + 0.003);
+        line(`${o.contour}-m2`, B, C, n2, r2, 0.12, 0.55, 1, zLo + ink + (tucked ? 0.0002 : 0.001));
     }
 }

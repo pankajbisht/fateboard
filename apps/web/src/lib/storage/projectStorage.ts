@@ -1,11 +1,13 @@
 import type { KeyValueBackend, LegacySource, SyncKeyValue } from './types';
+import { createSplitLayout } from './splitLayout';
 
 /**
  * Autosave storage for the whole project (BUG-004, decision Q5).
  *
  * One versioned project document (`{ app, version, currentPageId, pages }`, the same shape as a
- * saved `.fateboard` file) lives under one key of a `KeyValueBackend` (IndexedDB in the app, see
- * `./index.ts`). IndexedDB has no ~5 MB quota like localStorage, so pages with photos fit.
+ * saved `.fateboard` file) lives in a `KeyValueBackend` (IndexedDB in the app, see `./index.ts`),
+ * split into parts (`./splitLayout`). IndexedDB has no ~5 MB quota like localStorage, so photos fit.
+ * Boards saved whole under `PROJECT_KEY` still load; that copy is left for an older build.
  *
  * Older saves are adopted on load, newest layout first:
  * 1. the pre-opendb IndexedDB database (`legacy`): every entry is copied once, a marker is written,
@@ -64,6 +66,17 @@ const isProjectDoc = (raw: unknown): raw is ProjectDoc =>
 export function createProjectStorage(deps: () => ProjectStorageDeps) {
     let resolved: ProjectStorageDeps | null = null;
     const current = (): ProjectStorageDeps => (resolved ??= deps());
+    const split = createSplitLayout();
+
+    /** The newer of the two layouts (the whole copy is newer after a rollback to an older build). */
+    const readSaved = async (): Promise<unknown> => {
+        const { backend } = current();
+        const parts = await split.read(backend);
+        const whole = await backend.get(PROJECT_KEY);
+        if (!parts) return whole;
+        const wholeAt = isProjectDoc(whole) ? (whole.savedAt ?? '') : '';
+        return wholeAt > (parts.savedAt ?? '') ? whole : parts;
+    };
 
     const readLegacyDraw = (): Record<string, unknown> | null => {
         try {
@@ -121,6 +134,12 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         return old?.[PROJECT_KEY];
     };
 
+    const afterSave = (doc: ProjectDoc) => {
+        removeLegacyDraw();
+        // an older write finishing late must not remove a newer rescue copy
+        if (rescueAt !== null && (doc.savedAt ?? '') >= rescueAt) removeRescue();
+    };
+
     return {
         /** Swap the backend (tests). Old layouts are not adopted from then on. */
         useBackend(next: KeyValueBackend) {
@@ -132,7 +151,7 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
          * did not commit, BUG-292), else the pre-project single canvas, else null.
          */
         async load(): Promise<StoredBoard | null> {
-            let raw = await current().backend.get(PROJECT_KEY);
+            let raw = await readSaved();
             if (raw === undefined) raw = await adoptLegacyStore();
             const rescued = readRescue();
             if (rescued) {
@@ -146,10 +165,24 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         },
 
         async save(doc: ProjectDoc): Promise<void> {
+            const { backend } = current();
+            try {
+                await split.write(backend, doc);
+            } catch (error) {
+                // no SubtleCrypto (plain http), or a part did not fit: save it whole, as before
+                console.warn('[storage] could not save by parts', error);
+                await backend.set(PROJECT_KEY, doc);
+            }
+            afterSave(doc);
+        },
+
+        /**
+         * The whole board in one write that starts at once: for a tab that is being hidden or closed,
+         * where a save by parts could be cut off before its index is written.
+         */
+        async saveWhole(doc: ProjectDoc): Promise<void> {
             await current().backend.set(PROJECT_KEY, doc);
-            removeLegacyDraw();
-            // an older write finishing late must not remove a newer rescue copy
-            if (rescueAt !== null && (doc.savedAt ?? '') >= rescueAt) removeRescue();
+            afterSave(doc);
         },
 
         /**
@@ -178,6 +211,7 @@ export function createProjectStorage(deps: () => ProjectStorageDeps) {
         },
 
         async clear(): Promise<void> {
+            await split.clear(current().backend);
             await current().backend.delete(PROJECT_KEY);
             removeLegacyDraw();
             removeRescue();

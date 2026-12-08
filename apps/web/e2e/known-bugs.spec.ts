@@ -18,14 +18,14 @@ const contrastOf = async (page: import('@playwright/test').Page, selector: strin
     return violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
 };
 
-test.fail(
-    'BUG-201: danger-outline button text passes AA contrast in dark mode',
-    async ({ editor, page }) => {
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.goto('/setting');
-        await page.getByRole('radio', { name: 'Dark' }).click();
-        await editor.open();
-        await editor.openDockTab('Pages');
-        expect(await contrastOf(page, '[data-testid="dock-panel"] .text-danger')).toEqual([]);
-    },
-);
+test('BUG-201: danger-outline button text passes AA contrast in dark mode', async ({
+    editor,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/setting');
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await editor.open();
+    await editor.openDockTab('Pages');
+    expect(await contrastOf(page, '[data-testid="dock-panel"] .text-danger-ink')).toEqual([]);
+});

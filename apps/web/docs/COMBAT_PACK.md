@@ -232,12 +232,12 @@ work from one character up to the scene's five.
   `{ kind: 'acting', scene, ids, acting, options }`; `readClipRecipe` reads both, `bakeRecipe` bakes either. The page
   key stays `fightClip`, so files and `lib/serialization.ts` are unchanged.
 - **Store / UI**: `placeActingClip(ids, acting)` in `createFightSlice` (shares the placing code with
-  `placeFightClip`); Scene Actors tab, section **Animate** (`SceneActing.tsx`: Who, Body, Eyes, Mouth, Hair, Length,
+  `placeFightClip`); Scene Actors tab, section **Animate** (`StudioAnimateTab.tsx`: Who, Body, Eyes, Mouth, Hair, Length,
   Animate on page: the studio closes, the timeline opens and plays).
 - **Tests**: `scene/__tests__/acting.test.ts` (one character: breath, blinks, words, hair; same every time; still
   changes nothing; wave out and back; a look kept under a nod; several on their own timing, the others still; five at
-  once; taking turns; limits; parsing), `actingClipRestore.test.ts` (acting and old fight recipes; a one-character clip
-  restored from its poster), `createFightSlice.test.ts` (acting clips), `SceneActing.test.tsx`, E2E
+  once; taking turns; limits; parsing), `clipBoard.test.ts` (acting and old fight recipes; a one-character clip
+  restored from its poster), `createFightSlice.test.ts` (acting clips), `StudioAnimate.test.tsx`, E2E
   `e2e/acting.spec.ts` (a new scene's one character animated on the page and stepped by the timeline).
 - **Not yet**: per-character choices in one clip (everyone does the same motions, on their own timing), listeners
   turning to the speaker while taking turns, real speech (TTS → visemes, ROADMAP 2c), walking a path (turns, stops

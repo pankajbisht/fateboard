@@ -95,3 +95,38 @@ describe('platform port (DESKTOP.md D0)', () => {
         click.mockRestore();
     });
 });
+
+describe('web file chooser (BUG-297)', () => {
+    it('keeps the input in the page while the chooser is open, then removes it', async () => {
+        const clicked: HTMLInputElement[] = [];
+        const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+            this: HTMLInputElement,
+        ) {
+            clicked.push(this);
+        });
+        const opened = webPlatform.files.open('.png');
+        const [input] = clicked;
+        expect(input.isConnected).toBe(true);
+        input.dispatchEvent(new Event('cancel'));
+        expect(await opened).toBeNull();
+        expect(input.isConnected).toBe(false);
+        click.mockRestore();
+    });
+
+    it('a cancel right before the choice does not lose the file', async () => {
+        const clicked: HTMLInputElement[] = [];
+        const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+            this: HTMLInputElement,
+        ) {
+            clicked.push(this);
+        });
+        const opened = webPlatform.files.open('.png');
+        const [input] = clicked;
+        const chosen = { name: 'a.png', arrayBuffer: async () => new ArrayBuffer(1) };
+        Object.defineProperty(input, 'files', { value: [chosen] });
+        input.dispatchEvent(new Event('cancel'));
+        input.dispatchEvent(new Event('change'));
+        expect(await opened).toMatchObject({ name: 'a.png' });
+        click.mockRestore();
+    });
+});

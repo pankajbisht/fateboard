@@ -4,10 +4,8 @@ import {
     MAX_DURATION,
     MIN_DURATION,
     buildPreset,
-    ensureAnimId,
     getAnimId,
     isTextObject,
-    labelOf,
     mergeKeyframes,
     readProps,
     restoreObject,
@@ -25,6 +23,7 @@ import {
 } from '@/animation/engine';
 import { refreshedRest } from '@/animation/absoluteProps';
 import { applyTimelineAt } from '@/animation/clips';
+import { ensureTrack } from '@/animation/ensureTrack';
 import type { ExportSettings } from '@/animation/exportRun';
 
 export type { ExportSettings } from '@/animation/exportRun';
@@ -131,12 +130,6 @@ export interface AnimationSlice {
     unregisterAnimationEvents: (canvas: fabric.Canvas) => void;
 }
 
-let rafId = 0;
-let lastTs = 0;
-let exportCtl: AbortController | null = null;
-let lastHistoryKey = '';
-let lastHistoryAt = 0;
-
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const sameRef = (a: KfRef, b: KfRef) => a.objectId === b.objectId && a.keyframeId === b.keyframeId;
 
@@ -147,6 +140,11 @@ export const createAnimationSlice: StateCreator<
     AnimationSlice
 > = (set, get, store) => {
     const getCanvas = () => get().canvas;
+    let rafId = 0;
+    let lastTs = 0;
+    let exportCtl: AbortController | null = null;
+    let lastHistoryKey = '';
+    let lastHistoryAt = 0;
     let offRestEvents: (() => void) | null = null;
     let preview: [number, number] | null = null; // span of a running previewRange
 
@@ -235,22 +233,6 @@ export const createAnimationSlice: StateCreator<
                 c.requestRenderAll();
             }
         }
-    };
-
-    const ensureTrack = (tracks: Tracks, obj: fabric.FabricObject): Track => {
-        const id = ensureAnimId(obj);
-        if (!tracks[id]) {
-            tracks[id] = {
-                objectId: id,
-                label: labelOf(obj),
-                rest: readProps(obj),
-                keyframes: [],
-                ...(isTextObject(obj)
-                    ? { fullText: (obj as unknown as { text: string }).text }
-                    : {}),
-            };
-        }
-        return tracks[id];
     };
 
     /** Earliest and latest time among the selected keyframes ([Infinity, -Infinity] when none). */
@@ -344,7 +326,12 @@ export const createAnimationSlice: StateCreator<
 
         setAnimDuration: (ms) => {
             pushHistory('duration');
-            set({ animDuration: clamp(Math.round(ms), MIN_DURATION, MAX_DURATION) });
+            const d = clamp(Math.round(ms), MIN_DURATION, MAX_DURATION);
+            set({ animDuration: d });
+            // the work area and playhead come inside the new end; keyframes past it are kept (BUG-184)
+            const { workIn, workOut, currentTime } = get();
+            get().setWorkArea(workIn, workOut);
+            if (currentTime > d) get().seek(d);
         },
         setAnimFps: (fps) => set({ animFps: clamp(Math.round(fps), 1, 120) }),
         setLoop: (loop) => set({ loop }),
@@ -406,8 +393,8 @@ export const createAnimationSlice: StateCreator<
         /* ───────── keyframes ───────── */
         addKeyframe: (time) => {
             const t = Math.round(time ?? get().currentTime);
-            pushHistory();
             withTargets((objs) => {
+                pushHistory(); // only when there is something to key (BUG-183)
                 const tracks = { ...get().tracks };
                 for (const obj of objs) {
                     const tr = ensureTrack(tracks, obj);
@@ -581,13 +568,14 @@ export const createAnimationSlice: StateCreator<
         },
 
         applyPreset: (presetId, { start, duration, stagger = 0, repeat = 1 }) => {
-            pushHistory();
             const ok = withTargets((objs) => {
+                // typewriter only makes sense on text; nothing to do adds no undo step (BUG-183)
+                if (presetId === 'typewriter' && !objs.some(isTextObject)) return false;
+                pushHistory();
                 const tracks = { ...get().tracks };
                 let maxEnd = get().animDuration;
                 let applied = 0;
                 objs.forEach((obj) => {
-                    // typewriter only makes sense on text
                     if (presetId === 'typewriter' && !isTextObject(obj)) return;
                     const tr = ensureTrack(tracks, obj);
                     const s = Math.round(start + applied * stagger);

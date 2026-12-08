@@ -185,6 +185,7 @@ export function ColorFormatFields({ hex, hsv, onHex, onHsv }: Props) {
                 </label>
                 {list.map((c) => (
                     <NumberField
+                        escapeRevertsFirst
                         key={`${format}-${c.key}`}
                         aria-label={c.name}
                         title={c.name}
