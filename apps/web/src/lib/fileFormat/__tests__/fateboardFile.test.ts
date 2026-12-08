@@ -67,3 +67,41 @@ describe('.fateboard zip container (Q17)', () => {
         expect(await unpackProject(new TextEncoder().encode(json))).toBe(json);
     });
 });
+
+describe('.fateboard unpacking limits (a small file must not fill the memory)', () => {
+    const zeros = (n: number, compress: boolean) => ({
+        name: `${n}-${compress}`,
+        data: new Uint8Array(n),
+        compress,
+    });
+
+    it('stops when the unpacked files pass the size limit, together or alone', async () => {
+        for (const compress of [true, false]) {
+            const zip = await writeZip([zeros(600, compress), zeros(601, compress)]);
+            await expect(readZip(zip, { maxBytes: 1000 })).rejects.toThrow(/too big/);
+            expect((await readZip(zip, { maxBytes: 1201 })).size).toBe(2);
+        }
+        const bomb = await writeZip([zeros(1_000_000, true)]);
+        await expect(readZip(bomb, { maxBytes: 1000 })).rejects.toThrow(/too big/);
+    });
+
+    it('refuses more entries than the limit', async () => {
+        const zip = await writeZip([zeros(1, false), zeros(2, false)]);
+        await expect(readZip(zip, { maxEntries: 1 })).rejects.toThrow(/too many/);
+    });
+});
+
+describe('.fateboard damaged files (seeded fuzz)', () => {
+    it('opens or rejects with an Error, whatever bytes are changed or cut', async () => {
+        const good = (await packProject(JSON.stringify(project))).bytes;
+        let seed = 1;
+        const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+        for (let run = 0; run < 500; run++) {
+            const bytes = good.slice(0, run % 5 === 0 ? random(good.length) : good.length);
+            for (let k = random(4) + 1; k > 0 && bytes.length; k--)
+                bytes[random(bytes.length)] = random(256);
+            const result = await unpackProject(bytes).catch((error: unknown) => error);
+            if (typeof result !== 'string') expect((result as Error).message).toBeTruthy();
+        }
+    }, 30_000);
+});

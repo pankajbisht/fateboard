@@ -110,6 +110,7 @@ Rough size: D0 1–2 weeks, D1 2–3 days, D2–D3 2 weeks, D4 1 week, D5–D6 1
 | D2    | **done** 2026-12-01; tests since 2026-12-02 (`ipc`, `files`, `windowState` unit tests; E2E `bridge.spec.ts`) | Sandboxed preload (`src/preload/preload.ts`, named bridge functions only), `ipcMain.handle` handlers with a sender check and input validation (`src/main/ipc.ts`), atomic writes, recent list, Save in place only to paths the user picked (`files.ts`), unsaved-changes prompt on close, single instance opens the file, window state (`windowState.ts`). E2E `e2e/bridge.spec.ts`. |
 | D3    | **done** 2026-12-01; crash recovery tested since 2026-12-02 (`recovery.test.ts`, E2E `recovery.spec.ts`); 16 / 16 Electron E2E pass on macOS 2026-12-03. First Windows / Linux CI run 2026-12-04: the keychain E2E check could never see the app (Playwright adds the switch), moved to `config.test.ts` (BUG-309, now 15 E2E); Linux only: the crashed page never finished its core dump on the runner (`systemd-coredump`), so nothing reloaded; the Linux E2E step now runs without core dumps (BUG-310). 15 / 15 Electron E2E pass on macOS, Windows and Linux CI 2026-12-04 (Desktop CI run 47382364043) | `.fateboard` file association (`electron-builder.yml`), macOS `open-file` + argv on Windows / Linux, native File menu (New, Open…, Open Recent on macOS, Save, Save As…) sending command ids the page runs. Drag a file onto the window: handled by the web page the app loads (`useBoardFiles`: a `.fateboard` opens, pictures / PDF / PSD import; web E2E `outside-files.spec.ts`). Not done: `fateboard://` deep link, **deferred** (2026-12-03): no action needs it yet (nothing to share without the backend); §5.3 asks for an allow list of actions first. Dark mode follows the OS: `UNKNOWN - verify` in the app. |
 | Local AI | **done** 2026-12-03 | Bridge method `askLocalAi({ system, prompt, schema })` → `{ ok, value }` or `{ ok: false, error: { code, message } }` (codes: bad-request, busy, not-installed, not-running, no-model, timeout, failed). `src/main/localAi.ts`: validation with size limits, fixed address and model, one request at a time, starts Ollama when needed and stops it on quit if it started it. Unit tests `localAi.test.ts`, E2E (bad request) in `bridge.spec.ts`. First user: the web `StudioDescribe.tsx`. Not done: model choice, download of the model from the app; checked on macOS only |
+| D4    | **in progress** 2026-12-08 | Review and threat model in §5.6. S1, S2, S5 fixed; S6, S7 partly; S3, S4, S8 open. |
 
 **Separation rule (owner, 2026-11-30): web and desktop never mix.** `apps/desktop` is its own workspace package (no dependency on the `fateboard` package) and
 consumes only the web **build output** (`scripts/copy-web.mjs`); `apps/web` has no Electron code, dependency
@@ -170,6 +171,41 @@ page to the main process, dependencies (npm), Chromium itself, the build / relea
 
 - Crash reports and telemetry opt-in, scrubbed (no board content, no user paths), with an enterprise policy
   switch. The privacy page lists what the update check sends (version, OS, arch, channel).
+
+### 5.6 D4 review (2026-12-08, `main` 5358d44)
+
+Hand review of `apps/desktop/src` and the file openers in `apps/web/src`. No critical issue found. **D4 is not done.**
+
+Threat model (STRIDE, short form):
+
+| Entry point | Main threat | In place | Gap |
+| --- | --- | --- | --- |
+| Opened files | crash / out of memory, tracking by remote refs | remote refs dropped (BUG-160); size limits for picture, SVG, PDF, PSD | S1, S6 |
+| Page → main (IPC) | a compromised page writes files or opens programs | sender check, `handle` only, paths only from this session | S2, S8 |
+| Navigation, links, permissions | leaving `app://`, remote code | CSP `connect-src 'self'`, navigation and window guards, deny by default | S8 |
+| Local MCP server | web page or other program draws or reads the board | off by default, 127.0.0.1, 192-bit key, Origin and Host checks, input bounded | S3 |
+| Local AI (Ollama) | page picks address, model or program | all fixed in main; size limits; no shell | none found; another program on port 11434 would receive the prompts (accepted: same computer) |
+| Packaged binary | debugger, swapped code | fuses, asar integrity, debug switches refused | S4 (and unsigned until D5) |
+| Dependencies, pipeline | vulnerable or swapped package | exact versions, trust policy, audit, Actions pinned by SHA, Dependabot | S5, S7; BUG-305 |
+| Chromium | known engine bugs | sandbox, support check in CI | S5 |
+| Updater, deep links | not built yet | n/a | review with D6 |
+
+Findings:
+
+| ID | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| S1 | Medium | `.fateboard` unpacking has no limit on size or entry count (`apps/web/src/lib/fileFormat/zip.ts` `readZip`): verified, a 1 MB file unpacks to 1 GB. Web and desktop. | Cap the unpacked total and entry count, stop while streaming. Needs an owner limit (BUG-161 gave saved projects none). **Fixed 2026-12-08:** `readZip` stops past 1 GiB unpacked or 10 000 entries. |
+| S2 | Medium | Save writes in place to **any** file opened this session, pictures and JSON included (`ipc.ts` `remember` / `known`): verified, a save request replaced an opened `.png`. The web page does not ask for this today; a compromised page could. | Allow in-place writes only for `.fateboard` paths. **Fixed 2026-12-08:** only `.fateboard` paths are written in place. |
+| S3 | Low | The MCP key is stored in plain text in `mcp.json` (§5.2 asks for `safeStorage`). | Encrypt with `safeStorage`. Open: `safeStorage` uses the OS keychain (a prompt on unsigned macOS builds): owner. |
+| S4 | Low | macOS uses electron-builder's default entitlements (unsigned executable memory, no library validation); §5.2 asks for minimal. No microphone entitlement: **UNKNOWN - verify** the mic works in a signed build. | Own entitlements file, with D5. Open: with D5. |
+| S5 | Low | Electron 45.5.0; 45.6.1 (2026-12-03) backports Chromium, V8 and Skia fixes. | `desktop-electron-upgrade`. **Fixed 2026-12-08:** Electron 45.6.1. |
+| S6 | Low | §5.3 gaps: save has no fsync or `.bak`; no depth limit for JSON; no fuzz tests; UNC / device paths not rejected. | One task. **Partly fixed 2026-12-08:** fsync, `.bak`, depth limit 500, device paths refused, seeded fuzz test of the board opener. Left: UNC paths (refusing them would stop boards on network shares: owner), fast-check (new dependency: owner). |
+| S7 | Low | No `SECURITY.md`. CodeQL and secret scanning: **UNKNOWN - verify** in the GitHub settings. | Add the file; owner checks settings. **Partly fixed 2026-12-08:** `SECURITY.md` added. Owner: turn on private vulnerability reporting (off on 2026-12-08); check CodeQL and secret scanning. |
+| S8 | Info | A compromised page could send data out through an `https:` link opened in the system browser (no click needed). | Accepted risk or require a user gesture: owner. Open: owner. |
+
+Not run: Electronegativity (needs a new tool download: owner), `/security-review`. After the fixes: Electron E2E 15 / 15
+on macOS (one crash-recovery failure under load, 3 / 3 on repeat); `package:dir` builds, packaged smoke **not run** (a
+Fateboard app was already open).
 
 ## 6. Reliability (shared)
 

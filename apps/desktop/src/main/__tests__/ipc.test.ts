@@ -92,6 +92,19 @@ describe('desktop bridge handlers', () => {
         ).rejects.toThrow(/refused/);
     });
 
+    it('never saves in place over an opened file that is not a board', async () => {
+        const p = path.join(dir, 'photo.png');
+        writeFileSync(p, 'picture');
+        h.dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [p] });
+        await h.call(CHANNELS.open);
+        h.dialog.showSaveDialog.mockResolvedValue({ canceled: true });
+        expect(
+            await h.call(CHANNELS.save, { bytes: bytes('x'), suggestedName: 'x', path: p }),
+        ).toBeNull();
+        expect(h.dialog.showSaveDialog).toHaveBeenCalled();
+        expect(readFileSync(p, 'utf8')).toBe('picture');
+    });
+
     it('opens the picked file, and recent files only from the list', async () => {
         const p = path.join(dir, 'open.fateboard');
         writeFileSync(p, 'hi');

@@ -18,18 +18,13 @@ Earlier reviews, short: 2026-11-09 first pipeline red (missing `VITE_SITE_URL`, 
 changes lost on reload) found and fixed before deploy. 2026-11-25 monorepo restructure: deployable after its first
 green CI run (it was: `main` 62b8714, 2026-11-28).
 
-## Verdict: **`main` (`c42fb37`, PR #61) passed CI and is live (deployed 2026-12-04); the next deploy is the pro animation PR**
+## Verdict: **`main` (`5358d44`, PR #68) passed CI and is live (deployed 2026-12-08)**
 
-- **Live site** (`main` 62b8714, merge of PR #46, CI run 46171393330, 2026-11-28): all 17 jobs passed (static
-  analysis, unit tests in 3 shards + coverage, web bundle, container image, E2E Chromium + Firefox in 3 shards each,
-  E2E report, CI passed) and the GitHub Pages deploy succeeded. No new blocker found.
-- **Merged `main`** (51f95a2 = PR #50: next-plan editor tools, i18n, desktop D0–D3, storage fixes, acting clips,
-  the CI fixes above): every local gate and PR #50's CI were green, no High or Major bug is open. Not deployed yet:
-  `main`'s run failed only BUG-311 (fixed in PR #61). Merging that PR (or re-running the failed job)
-  gives `CI passed`, and the deploy job then publishes it. Note: BUG-307 (MP4 export on Linux Firefox) is live until
-  then.
+Checked 2026-12-08: Web CI/CD run 48092274350 (static analysis, unit tests + coverage, web bundle, container image,
+E2E Chromium + Firefox + WebKit in 3 shards each, CI passed) and its GitHub Pages deploy with the live smoke test
+all succeeded. Desktop CI run 48092274389 (static + unit, Electron app on macOS, Windows, Linux) succeeded.
 
-## Scorecard (2026-12-04)
+## Scorecard (2026-12-04; not re-measured since)
 
 | Area               | Status | Evidence |
 | ------------------ | ------ | -------- |
@@ -48,18 +43,12 @@ green CI run (it was: `main` 62b8714, 2026-11-28).
 
 ## Before the next deploy (checklist)
 
-1. Done: PR #50 merged after green CI (2026-12-04).
-2. Done: PR #61 merged; `main`'s run 47393039532 passed (Quality, the 9 E2E shards, Web bundle, Container image)
-   and deployed; live `/`, `/draw` 200 and an unknown page 404 (checked 2026-12-05). Still open: re-run Desktop CI's
-   macOS job (run 47384620431, it never got a runner).
-3. With `CI passed` on `main`, the deploy job publishes `apps/web/dist` to GitHub Pages. Rollback: revert the merge.
-4. After the deploy: the deploy job's **live smoke test** must be green (routes 200, unknown page 404, every
+1. With `CI passed` on `main`, the deploy job publishes `apps/web/dist` to GitHub Pages. Rollback: revert the merge.
+2. After the deploy: the deploy job's **live smoke test** must be green (routes 200, unknown page 404, every
    `/draw` JS / CSS file 200). Then by hand: open `/draw`, draw a shape, reload, check it is still there; open the
-   Character Studio, Animate, place a walk clip and play it on the timeline.
+   Character Studio, Animate, place a walk clip and play it on the timeline. **Not done by hand for `5358d44`.**
 
-Should fix soon (not blocking): the editor route weight (+66 KB gzip since 11-25, `store` chunk 208 KB
-gzip; measured 2026-12-05, spread over many features, ranked cuts in PERFORMANCE_AUDIT P13 wait for an owner choice), BUG-302 / 303 (acting and fight clip details), BUG-312 (iPad flake).
-Then BUG-201, BUG-304, BUG-305 (desktop `tar`, revisit when electron-builder moves to tar 8).
+Should fix soon (not blocking): BUG-305 (desktop `tar`, revisit when electron-builder moves to tar 8).
 
 ## Known limits (accepted, documented)
 
