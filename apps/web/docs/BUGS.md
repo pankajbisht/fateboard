@@ -25,7 +25,7 @@ fixed with tests (BUG-154 to BUG-158) and BUG-152 was closed. Seven more were fo
 browser.
 
 **Archive (2026-11-13):** fixed bugs moved to [BUGS_ARCHIVE.md](BUGS_ARCHIVE.md) to keep this file short to read. This
-file lists only bugs that are not fixed. Highest ID so far: **BUG-321**; new bugs take the next one. Look up any
+file lists only bugs that are not fixed. Highest ID so far: **BUG-322**; new bugs take the next one. Look up any
 ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to the archive with its new status.
 
 ## Summary
@@ -41,6 +41,7 @@ ID with `grep -n "BUG-0xx" docs/BUGS*.md`. When you fix a bug, move its row to t
 | BUG-305 | Minor  | CI / desktop deps (`tar` under `electron-builder`, `node-gyp`) | deferred (2026-12-04, owner): the only fix is `tar` 8.x, a major released 2026-11-28 that no stable electron-builder (26.18) or node-gyp (13.1) accepts yet; they ask for ^7.5.7 (toolchain rule: no days-old releases, as BUG-136). Build-time only, never shipped. The 22 IDs (19, plus GHSA-9239-v992-p74f, GHSA-5qxq-cgm8-6j7r and GHSA-343g-5v7x-x325 on 2026-12-08, owner) are ignored by exact GHSA in root `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`; a new advisory still fails CI | Desktop CI's `pnpm run audit` (all deps, `--audit-level high`) failed with 18 high + 1 moderate `tar` < 8 advisories (path traversal / symlink escapes and memory blowups while unpacking, e.g. GHSA-mhqm-9wj8-w7r4, GHSA-xm6h-2993-3ch9; GHSA-7c32-79xj-j3jp needs >= 8.0.2). Paths: electron-builder > app-builder-lib > tar, and > @electron/rebuild > node-gyp > tar. Fix: when both depend on tar >= 8.0.2, bump electron-builder, remove the 19 IDs, run `pnpm run audit` in `apps/desktop` |
 | BUG-316 | Minor  | export / iOS | open | Found while fixing BUG-238 (2026-12-05, by reading; **UNKNOWN - verify on an iPad with iOS 17**): exports draw on one canvas capped by side only: print up to 12000 px a side (`lib/export/printPage.ts`), PNG up to 8192 (`lib/export/svgToPng.ts`), PDF pictures up to 12000 (`lib/export/vectorPdf/pictures.ts`). iPhone / iPad Safari before iOS 18 blanks a canvas above 16.7 M px (4096 × 4096), so a large export there may come out blank. Fix: the same Apple-touch area cap (`MAX_BACKSTORE_AREA`, `isAppleTouch` in `lib/canvas/renderRatio.ts`) on the export scale **2026-12-08:** fix in (`exportScale`, `lib/canvas/renderRatio.ts`: dialog, print, vector PDF and PNG pictures); check on an iPad with iOS 17. |
 | BUG-319 | Minor | characters / skirt render | open | Found 2026-12-07 (solo combo check): a skirt on a raised knee (cast Meera, anime style, front view, knee or kick of a combo) shows a see-through hole between the legs. 2026-12-08: not seen on the front-view frames of `cs-front-knee` / `cs-teep` or on the library knee poses; needs the exact clip or camera angle. A second sweep of all knee and kick moves at the front found no hole. |
+| BUG-322 | Minor | layers / layout | open | Found 2026-12-09 (screenshot, English and Japanese, 1440 × 900): in the Layers tab the active layer's settings overflow their section (`max-h-[60%]` in `PageLayersSection.tsx`, nothing scrolls), so "Objects" is drawn over "Delete mask". |
 
 ## Details
 

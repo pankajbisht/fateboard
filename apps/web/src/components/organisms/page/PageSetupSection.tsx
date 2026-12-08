@@ -7,15 +7,9 @@ import { PanelSection } from '@/components/molecules/PanelSection';
 import { SwitchField } from '@/components/molecules/LabeledToggle';
 import { SelectField } from '@/components/molecules/SelectField';
 import { useUnit } from '@hooks/useUnit';
+import { useT } from '@hooks/useT';
 import { fromUnit, toUnit, unitPrecision } from '@/lib/units';
 import { normalizePageRole, type PageMargins } from '@/lib/document/pageSetup';
-
-const MARGINS: { key: keyof PageMargins; label: string }[] = [
-    { key: 'top', label: 'Top' },
-    { key: 'bottom', label: 'Bottom' },
-    { key: 'inside', label: 'Inside' },
-    { key: 'outside', label: 'Outside' },
-];
 
 type PageRec = { id: string; name: string; canvasJSON?: Record<string, unknown> | null };
 
@@ -25,7 +19,14 @@ type PageRec = { id: string; name: string; canvasJSON?: Record<string, unknown> 
  * master pages and page numbers. Store: createDocumentSlice (saved per page).
  */
 export function PageSetupSection() {
+    const t = useT();
     const unit = useUnit();
+    const margins: { key: keyof PageMargins; label: string }[] = [
+        { key: 'top', label: t('pages.marginTop', 'Top margin') },
+        { key: 'bottom', label: t('pages.marginBottom', 'Bottom margin') },
+        { key: 'inside', label: t('pages.marginInside', 'Inside margin') },
+        { key: 'outside', label: t('pages.marginOutside', 'Outside margin') },
+    ];
     const setup = useStore((s) => s.pageSetup);
     const role = useStore((s) => s.pageRole);
     const masterId = useStore((s) => s.pageMasterId);
@@ -64,16 +65,14 @@ export function PageSetupSection() {
     );
 
     return (
-        <PanelSection title="Page setup" collapsible defaultOpen={false}>
+        <PanelSection title={t('pages.setup', 'Page setup')} collapsible defaultOpen={false}>
             <div className="grid grid-cols-2 gap-2">
-                {MARGINS.map(({ key, label }) =>
-                    length(`${label} margin`, setup.margins[key], (v) =>
-                        a.setSetup({ margins: { [key]: v } }),
-                    ),
+                {margins.map(({ key, label }) =>
+                    length(label, setup.margins[key], (v) => a.setSetup({ margins: { [key]: v } })),
                 )}
                 <NumberField
-                    label="Columns"
-                    aria-label="Columns"
+                    label={t('pages.columns', 'Columns')}
+                    aria-label={t('pages.columns', 'Columns')}
                     min={1}
                     max={24}
                     precision={0}
@@ -81,42 +80,53 @@ export function PageSetupSection() {
                     onCommit={(v) => a.setSetup({ columns: v })}
                     className="w-full"
                 />
-                {length('Column gap', setup.gutter, (v) => a.setSetup({ gutter: v }))}
-                {length('Bleed', setup.bleed, (v) => a.setSetup({ bleed: v }))}
-                {length('Slug', setup.slug, (v) => a.setSetup({ slug: v }))}
+                {length(t('pages.gutter', 'Column gap'), setup.gutter, (v) =>
+                    a.setSetup({ gutter: v }),
+                )}
+                {length(t('pages.bleed', 'Bleed'), setup.bleed, (v) => a.setSetup({ bleed: v }))}
+                {length(t('pages.slug', 'Slug'), setup.slug, (v) => a.setSetup({ slug: v }))}
             </div>
             <SwitchField
-                label="Show guides"
-                hint="Margins (magenta), columns (violet), bleed (red) and slug (blue)"
+                label={t('pages.guides', 'Show guides')}
+                hint={t(
+                    'pages.guidesHint',
+                    'Margins (magenta), columns (violet), bleed (red) and slug (blue)',
+                )}
                 checked={setup.guides}
                 onChange={(guides) => a.setSetup({ guides })}
             />
             <SwitchField
-                label="Show crop marks"
-                hint="Trim lines at the page corners; Export can add them to the file"
+                label={t('pages.cropMarks', 'Show crop marks')}
+                hint={t(
+                    'pages.cropMarksHint',
+                    'Trim lines at the page corners; Export can add them to the file',
+                )}
                 checked={setup.cropMarks}
                 onChange={(cropMarks) => a.setSetup({ cropMarks })}
             />
             <SwitchField
-                label="Facing pages"
-                hint="Book spreads: inside margins at the spine, page 1 on the right"
+                label={t('pages.facing', 'Facing pages')}
+                hint={t(
+                    'pages.facingHint',
+                    'Book spreads: inside margins at the spine, page 1 on the right',
+                )}
                 checked={setup.facing}
                 onChange={(facing) => a.setSetup({ facing }, true)}
             />
             <Button variant="secondary" size="sm" onClick={() => a.setSetup({}, true)}>
-                Apply this setup to all pages
+                {t('pages.applyAll', 'Apply this setup to all pages')}
             </Button>
             <SwitchField
-                label="This page is a master page"
-                hint="Its content is drawn under the pages that use it"
+                label={t('pages.isMaster', 'This page is a master page')}
+                hint={t('pages.isMasterHint', 'Its content is drawn under the pages that use it')}
                 checked={role === 'master'}
                 onChange={(on) => a.setRole(on ? 'master' : 'page')}
             />
             {role !== 'master' && (
                 <SelectField<string>
-                    label="Master page"
+                    label={t('pages.master', 'Master page')}
                     options={[
-                        { value: '', label: 'None' },
+                        { value: '', label: t('pages.noMaster', 'None') },
                         ...masters.map((p) => ({ value: p.id, label: p.name })),
                     ]}
                     value={masterId ?? ''}
@@ -124,7 +134,7 @@ export function PageSetupSection() {
                 />
             )}
             <Button variant="secondary" size="sm" onClick={() => a.insertNumber()}>
-                Insert page number
+                {t('pages.insertNumber', 'Insert page number')}
             </Button>
         </PanelSection>
     );

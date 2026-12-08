@@ -4,6 +4,7 @@ import { Icon } from '@/components/atoms/Icon';
 import { IconButton } from '@/components/atoms/IconButton';
 import { Input } from '@/components/atoms/Input';
 import type { DocLayer } from '@/lib/canvas/docLayers';
+import { useT } from '@hooks/useT';
 import { LayerThumb } from './LayerThumb';
 
 /** Drag data type for a page layer row. */
@@ -33,6 +34,7 @@ export function PageLayerRow({
     onUpdate,
     onDropLayer,
 }: PageLayerRowProps) {
+    const t = useT();
     const [renaming, setRenaming] = useState(false);
     const folder = layer.kind === 'folder';
     const { name } = layer;
@@ -68,7 +70,11 @@ export function PageLayerRow({
                 <IconButton
                     size="sm"
                     icon={<Icon name={layer.collapsed ? 'chevron-right' : 'chevron-down'} />}
-                    aria-label={`${layer.collapsed ? 'Open' : 'Close'} ${name}`}
+                    aria-label={
+                        layer.collapsed
+                            ? t('layers.openNamed', 'Open {name}', { name })
+                            : t('layers.closeNamed', 'Close {name}', { name })
+                    }
                     aria-expanded={!layer.collapsed}
                     onClick={() => onUpdate({ collapsed: !layer.collapsed })}
                 />
@@ -78,26 +84,34 @@ export function PageLayerRow({
             <IconButton
                 size="sm"
                 icon={<Icon name={layer.visible ? 'eye' : 'eye-slash'} />}
-                aria-label={`${layer.visible ? 'Hide' : 'Show'} ${name}`}
+                aria-label={
+                    layer.visible
+                        ? t('layers.hideNamed', 'Hide {name}', { name })
+                        : t('layers.showNamed', 'Show {name}', { name })
+                }
                 onClick={() => onUpdate({ visible: !layer.visible })}
             />
             <IconButton
                 size="sm"
                 icon={<Icon name={layer.locked ? 'lock' : 'lock-open'} />}
-                aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${name}`}
+                aria-label={
+                    layer.locked
+                        ? t('layers.unlockNamed', 'Unlock {name}', { name })
+                        : t('layers.lockNamed', 'Lock {name}', { name })
+                }
                 onClick={() => onUpdate({ locked: !layer.locked })}
             />
             {layer.clip && (
                 <Icon
                     name="clip-below"
-                    aria-label="Clipped to the layer below"
+                    aria-label={t('layers.clipped', 'Clipped to the layer below')}
                     className="shrink-0"
                 />
             )}
             {renaming ? (
                 <Input
                     autoFocus
-                    aria-label="Layer name"
+                    aria-label={t('layers.name', 'Layer name')}
                     defaultValue={name}
                     className="h-6 min-w-0 flex-1"
                     onBlur={(e) => finish(e.currentTarget.value)}
@@ -110,7 +124,10 @@ export function PageLayerRow({
                 <button
                     type="button"
                     aria-current={active || undefined}
-                    title="Click to draw on this layer · double-click to rename"
+                    title={t(
+                        'layers.rowHint',
+                        'Click to draw on this layer · double-click to rename',
+                    )}
                     onClick={onSelect}
                     onDoubleClick={() => setRenaming(true)}
                     className="flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-sm px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
@@ -126,12 +143,16 @@ export function PageLayerRow({
                 </button>
             )}
             {layer.reference && (
-                <Icon name="crosshairs" aria-label="Reference layer" className="shrink-0" />
+                <Icon
+                    name="crosshairs"
+                    aria-label={t('layers.reference', 'Reference layer')}
+                    className="shrink-0"
+                />
             )}
             {!folder && count !== undefined && (
                 <span
                     className="shrink-0 tabular-nums text-ink-muted"
-                    aria-label={`${count} objects`}
+                    aria-label={t('layers.count', '{count} objects', { count })}
                 >
                     {count}
                 </span>

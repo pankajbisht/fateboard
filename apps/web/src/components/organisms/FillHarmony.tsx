@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useHarmonyBase } from '@hooks/useHarmonyBase';
+import { useT } from '@hooks/useT';
 import {
     HARMONIES,
     harmonyColors,
@@ -39,6 +40,7 @@ const inkOn = (hex: string) => {
  * gradient; copy puts the hex values on the clipboard. Grays show Shades and Monochromatic only.
  */
 export function FillHarmony({ fill, onSolid, onGradient }: Props) {
+    const t = useT();
     const current = normalizeHex(fill.color ?? fill.gradient?.stops[0]?.color ?? '');
     const [base, markPicked] = useHarmonyBase(fill.kind === 'none' ? null : current);
 
@@ -66,7 +68,7 @@ export function FillHarmony({ fill, onSolid, onGradient }: Props) {
     if (!base) {
         return (
             <p className="text-caption text-ink-muted">
-                Give it a fill color to see its harmonies.
+                {t('appearance.noColor', 'Give it a fill color to see its harmonies.')}
             </p>
         );
     }
@@ -78,42 +80,64 @@ export function FillHarmony({ fill, onSolid, onGradient }: Props) {
             {fill.kind === 'solid' && current && (
                 <FillColorWheel color={current} onChange={onSolid} />
             )}
-            <div role="group" aria-label="Color harmony" className="flex flex-col gap-2">
+            <div
+                role="group"
+                aria-label={t('appearance.harmony', 'Color harmony')}
+                className="flex flex-col gap-2"
+            >
                 {gray && (
                     <p className="text-caption text-ink-muted">
-                        Grays have no hue: give it a color to see the other harmonies.
+                        {t(
+                            'appearance.gray',
+                            'Grays have no hue: give it a color to see the other harmonies.',
+                        )}
                     </p>
                 )}
                 {rows.map((h) => {
                     const colors = harmonyColors(base, h.id);
+                    const name = t(`appearance.harmony.${h.id}`, h.label);
                     return (
                         <div key={h.id} className="rounded-md border border-line p-2">
                             <div className="flex items-start gap-1">
                                 <div className="min-w-0 flex-1 leading-tight">
                                     <div className="truncate text-xs font-medium text-ink">
-                                        {h.label}
+                                        {name}
                                     </div>
                                     <div className="truncate text-caption text-ink-muted">
-                                        {h.hint}
+                                        {t(`appearance.harmonyHint.${h.id}`, h.hint)}
                                     </div>
                                 </div>
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    aria-label={`Gradient from ${h.label}`}
-                                    title={`Fill with a gradient of the ${h.label} colors`}
+                                    aria-label={t(
+                                        'appearance.gradientFrom',
+                                        'Gradient from {name}',
+                                        { name },
+                                    )}
+                                    title={t(
+                                        'appearance.gradientTitle',
+                                        'Fill with a gradient of the {name} colors',
+                                        { name },
+                                    )}
                                     onClick={() => {
                                         markPicked(colors[0]);
                                         onGradient(harmonyGradient(colors, fill.gradient));
                                     }}
                                 >
-                                    Gradient
+                                    {t('appearance.gradient', 'Gradient')}
                                 </Button>
                                 <IconButton
                                     size="sm"
                                     icon={<Icon name={copied === h.id ? 'check' : 'copy'} />}
-                                    aria-label={`Copy ${h.label} colors`}
-                                    title={copied === h.id ? 'Copied' : 'Copy the hex values'}
+                                    aria-label={t('appearance.copyColors', 'Copy {name} colors', {
+                                        name,
+                                    })}
+                                    title={
+                                        copied === h.id
+                                            ? t('appearance.copied', 'Copied')
+                                            : t('appearance.copyHex', 'Copy the hex values')
+                                    }
                                     onClick={() => copy(h.id, colors)}
                                 />
                             </div>
@@ -124,8 +148,14 @@ export function FillHarmony({ fill, onSolid, onGradient }: Props) {
                                         <button
                                             key={`${c}-${i}`}
                                             type="button"
-                                            aria-label={`${h.label} color ${c}`}
-                                            title={`Fill with ${formatColor(c, 'hex')}`}
+                                            aria-label={t(
+                                                'appearance.swatch',
+                                                '{name} color {color}',
+                                                { name, color: c },
+                                            )}
+                                            title={t('appearance.fillWith', 'Fill with {color}', {
+                                                color: formatColor(c, 'hex'),
+                                            })}
                                             aria-pressed={active}
                                             onClick={() => {
                                                 markPicked(c);

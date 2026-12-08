@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import {
     GRADIENT_PRESETS,
     gradientCss,
@@ -33,6 +34,7 @@ export function GradientControls({
     /** Offer "Edit on canvas": only the object's own fill has handles. */
     onCanvas?: boolean;
 }) {
+    const t = useT();
     const [selected, setSelected] = useState(0);
     const editing = useStore((s) => (s as { gradientEditing?: boolean }).gradientEditing ?? false);
     const setGradientEditing = useStore((s) => s.setGradientEditing);
@@ -73,7 +75,7 @@ export function GradientControls({
             <div className="flex items-center gap-1">
                 <PaintTargetSwatch
                     id={`${id}-stop`}
-                    label={`Stop ${sel + 1} color`}
+                    label={t('appearance.stopColor', 'Stop {n} color', { n: sel + 1 })}
                     value={stops[sel]?.color ?? '#000000'}
                     showLabel
                     onChange={(color) =>
@@ -83,8 +85,8 @@ export function GradientControls({
                 />
                 <IconButton
                     icon={<Icon name="plus" />}
-                    aria-label="Add color stop"
-                    title="Add color stop"
+                    aria-label={t('appearance.addStop', 'Add color stop')}
+                    title={t('appearance.addStop', 'Add color stop')}
                     onClick={() => {
                         const next = stops[sel + 1] ?? stops[sel - 1];
                         addStop(next ? (stops[sel].offset + next.offset) / 2 : 0.5);
@@ -93,8 +95,8 @@ export function GradientControls({
                 <IconButton
                     icon={<Icon name="trash-can" />}
                     tone="danger"
-                    aria-label="Delete color stop"
-                    title="Delete color stop (a gradient needs 2)"
+                    aria-label={t('appearance.deleteStop', 'Delete color stop')}
+                    title={t('appearance.deleteStopHint', 'Delete color stop (a gradient needs 2)')}
                     disabled={stops.length <= 2}
                     onClick={() => {
                         setSelected(Math.max(0, sel - 1));
@@ -103,8 +105,8 @@ export function GradientControls({
                 />
                 <IconButton
                     icon={<Icon name="arrows-left-right" />}
-                    aria-label="Reverse gradient"
-                    title="Reverse gradient"
+                    aria-label={t('appearance.reverse', 'Reverse gradient')}
+                    title={t('appearance.reverse', 'Reverse gradient')}
                     onClick={() => {
                         setSelected(stops.length - 1 - sel);
                         setStops(reverseStops(stops));
@@ -113,7 +115,7 @@ export function GradientControls({
             </div>
 
             <SliderField
-                label="Stop position"
+                label={t('appearance.stopPosition', 'Stop position')}
                 min={0}
                 max={100}
                 step={1}
@@ -126,7 +128,7 @@ export function GradientControls({
             {gradient.type !== 'radial' && (
                 <div className="flex items-end gap-1">
                     <SliderField
-                        label="Angle"
+                        label={t('appearance.angle', 'Angle')}
                         min={0}
                         max={359}
                         step={1}
@@ -139,8 +141,8 @@ export function GradientControls({
                     />
                     <IconButton
                         icon={<Icon name="rotate" />}
-                        aria-label="Rotate 90°"
-                        title="Rotate 90°"
+                        aria-label={t('appearance.rotate90', 'Rotate 90°')}
+                        title={t('appearance.rotate90', 'Rotate 90°')}
                         onClick={() =>
                             onChange({
                                 ...gradient,
@@ -153,7 +155,7 @@ export function GradientControls({
             {gradient.type !== 'linear' && (
                 <>
                     <SliderField
-                        label="Center X"
+                        label={t('appearance.centerX', 'Center X')}
                         min={0}
                         max={100}
                         step={1}
@@ -171,7 +173,7 @@ export function GradientControls({
                         }
                     />
                     <SliderField
-                        label="Center Y"
+                        label={t('appearance.centerY', 'Center Y')}
                         min={0}
                         max={100}
                         step={1}
@@ -192,7 +194,7 @@ export function GradientControls({
             )}
             {gradient.type === 'radial' && (
                 <SliderField
-                    label="Size"
+                    label={t('appearance.size', 'Size')}
                     min={5}
                     max={150}
                     step={1}
@@ -206,21 +208,26 @@ export function GradientControls({
 
             {onCanvas && gradient.type !== 'conic' && (
                 <LabeledToggle
-                    label="Edit on canvas"
-                    hint="Drag the handles on the object; double-click a stop to remove it."
+                    label={t('appearance.editOnCanvas', 'Edit on canvas')}
+                    hint={t(
+                        'appearance.editOnCanvasHint',
+                        'Drag the handles on the object; double-click a stop to remove it.',
+                    )}
                     checked={editing}
                     onChange={setGradientEditing}
                 />
             )}
 
-            <Field label="Presets">
+            <Field label={t('appearance.presets', 'Presets')}>
                 <div className="grid grid-cols-7 gap-1.5">
                     {GRADIENT_PRESETS.map((p) => (
                         <button
                             key={p.id}
                             type="button"
-                            aria-label={`${p.label} gradient`}
-                            title={p.label}
+                            aria-label={t('appearance.presetNamed', '{name} gradient', {
+                                name: t(`appearance.gradientPreset.${p.id}`, p.label),
+                            })}
+                            title={t(`appearance.gradientPreset.${p.id}`, p.label)}
                             onClick={() => {
                                 setSelected(0);
                                 setStops(p.stops);

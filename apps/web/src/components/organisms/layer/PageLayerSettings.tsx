@@ -3,12 +3,8 @@ import { SwitchField } from '@/components/molecules/LabeledToggle';
 import { SelectField } from '@/components/molecules/SelectField';
 import { LAYER_BLENDS, type DocLayer, type LayerBlend } from '@/lib/canvas/docLayers';
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import { Button } from '@/components/atoms/Button';
-
-const BLEND_OPTIONS = LAYER_BLENDS.map((b) => ({
-    value: b,
-    label: b.charAt(0).toUpperCase() + b.slice(1).replace('-', ' '),
-}));
 
 /** Settings of the active page layer / folder: opacity, blend, clipping, reference. */
 export function PageLayerSettings({
@@ -18,14 +14,19 @@ export function PageLayerSettings({
     layer: DocLayer;
     onUpdate: (patch: Partial<DocLayer>) => void;
 }) {
+    const t = useT();
     const isLayer = layer.kind === 'layer';
     const maskEditing = useStore((s) => s.maskEditLayerId === layer.id);
     const setMaskEditing = useStore((s) => s.setMaskEditing);
     const clearMask = useStore((s) => s.clearLayerMask);
+    const blendOptions = LAYER_BLENDS.map((b) => ({
+        value: b,
+        label: t(`layers.blend.${b}`, b.charAt(0).toUpperCase() + b.slice(1).replace('-', ' ')),
+    }));
     return (
         <div className="space-y-2 border-t border-line px-3 py-2">
             <SliderField
-                label="Opacity"
+                label={t('layers.opacity', 'Opacity')}
                 min={0}
                 max={100}
                 unit="%"
@@ -33,31 +34,37 @@ export function PageLayerSettings({
                 onChange={(v) => onUpdate({ opacity: v / 100 })}
             />
             <SelectField<LayerBlend>
-                label="Blend"
+                label={t('layers.blendLabel', 'Blend')}
                 inline
-                options={BLEND_OPTIONS}
+                options={blendOptions}
                 value={layer.blend}
                 onChange={(blend) => onUpdate({ blend })}
             />
             {isLayer && (
                 <SwitchField
-                    label="Clip to layer below"
+                    label={t('layers.clip', 'Clip to layer below')}
                     checked={layer.clip}
                     onChange={(clip) => onUpdate({ clip })}
                 />
             )}
             {isLayer && (
                 <SwitchField
-                    label="Reference layer"
-                    hint="The paint bucket fills using only reference layers"
+                    label={t('layers.reference', 'Reference layer')}
+                    hint={t(
+                        'layers.referenceHint',
+                        'The paint bucket fills using only reference layers',
+                    )}
                     checked={layer.reference}
                     onChange={(reference) => onUpdate({ reference })}
                 />
             )}
             {isLayer && (
                 <SwitchField
-                    label="Lock transparency"
-                    hint="New strokes paint only where this layer already has paint"
+                    label={t('layers.alphaLock', 'Lock transparency')}
+                    hint={t(
+                        'layers.alphaLockHint',
+                        'New strokes paint only where this layer already has paint',
+                    )}
                     checked={layer.alphaLock}
                     onChange={(alphaLock) => onUpdate({ alphaLock })}
                 />
@@ -65,13 +72,16 @@ export function PageLayerSettings({
             {isLayer && (
                 <div className="space-y-1">
                     <SwitchField
-                        label="Paint mask"
-                        hint="While on, what you draw on this layer hides it (shown in red). Delete mask strokes to show it again."
+                        label={t('layers.mask', 'Paint mask')}
+                        hint={t(
+                            'layers.maskHint',
+                            'While on, what you draw on this layer hides it (shown in red). Delete mask strokes to show it again.',
+                        )}
                         checked={maskEditing}
                         onChange={(on) => setMaskEditing(on ? layer.id : null)}
                     />
                     <Button size="sm" variant="secondary" onClick={() => clearMask(layer.id)}>
-                        Delete mask
+                        {t('layers.deleteMask', 'Delete mask')}
                     </Button>
                 </div>
             )}

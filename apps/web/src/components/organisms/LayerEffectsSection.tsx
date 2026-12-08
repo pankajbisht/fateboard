@@ -1,4 +1,5 @@
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import type { SelectionStyle } from '@hooks/useSelectionStyle';
 import { LAYER_BLUR_MAX } from '@/lib/canvas/layerBlur';
 import { PanelSection } from '../molecules/PanelSection';
@@ -15,6 +16,7 @@ export function LayerEffectsSection({
     style: SelectionStyle;
     refresh: () => void;
 }) {
+    const t = useT();
     const previewOpacity = useStore((s) => s.previewOpacity);
     const endOpacityPreview = useStore((s) => s.endOpacityPreview);
     const setOpacity = useStore((s) => s.setOpacity);
@@ -22,9 +24,9 @@ export function LayerEffectsSection({
 
     return (
         <>
-            <PanelSection title="Opacity">
+            <PanelSection title={t('appearance.opacity', 'Opacity')}>
                 <SliderField
-                    label="Opacity"
+                    label={t('appearance.opacity', 'Opacity')}
                     min={5}
                     max={100}
                     step={1}
@@ -44,11 +46,14 @@ export function LayerEffectsSection({
             </PanelSection>
 
             <PanelSection
-                title="Layer blur"
-                description="Blurs the object itself. The drop shadow has its own Shadow blur."
+                title={t('appearance.layerBlur', 'Layer blur')}
+                description={t(
+                    'appearance.layerBlurHint',
+                    'Blurs the object itself. The drop shadow has its own Shadow blur.',
+                )}
             >
                 <SliderField
-                    label="Layer blur"
+                    label={t('appearance.layerBlur', 'Layer blur')}
                     min={0}
                     max={LAYER_BLUR_MAX}
                     step={0.5}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '@hooks/useT';
 import { harmonyTurns, isToneHarmony } from '@/lib/colorHarmony';
 import { pointFromHue } from '@/lib/colorWheel';
 import { WHEEL_SCHEMES, type WheelScheme } from './wheelHarmony';
@@ -93,21 +94,24 @@ type Props = { value: WheelScheme; onChange: (next: WheelScheme) => void };
  * Buttons carry the name as their accessible name and tooltip.
  */
 export function HarmonyPicker({ value, onChange }: Props) {
+    const t = useT();
     const [hover, setHover] = useState<WheelScheme | null>(null);
+    const nameOf = (s?: { id: WheelScheme; label: string }) =>
+        s && t(`appearance.harmony.${s.id}`, s.label);
     const current = WHEEL_SCHEMES.find((s) => s.id === (hover ?? value));
     return (
         <div className="mt-3">
             <div className="mb-1 flex items-baseline justify-between text-[11px]">
-                <span className="text-ink-muted">Harmony</span>
+                <span className="text-ink-muted">{t('appearance.wheelHarmony', 'Harmony')}</span>
                 <span
                     className={`font-medium ${hover && hover !== value ? 'text-ink-muted' : 'text-ink'}`}
                 >
-                    {current?.label}
+                    {nameOf(current)}
                 </span>
             </div>
             <div
                 role="group"
-                aria-label="Harmony on the wheel"
+                aria-label={t('appearance.wheelHarmonyGroup', 'Harmony on the wheel')}
                 className="flex justify-between gap-0.5 rounded-md bg-surface-muted p-0.5"
             >
                 {WHEEL_SCHEMES.map((s) => {
@@ -116,9 +120,9 @@ export function HarmonyPicker({ value, onChange }: Props) {
                         <button
                             key={s.id}
                             type="button"
-                            aria-label={s.label}
+                            aria-label={nameOf(s)}
                             aria-pressed={on}
-                            title={s.label}
+                            title={nameOf(s)}
                             onClick={() => onChange(s.id)}
                             onPointerEnter={() => setHover(s.id)}
                             onPointerLeave={() => setHover(null)}

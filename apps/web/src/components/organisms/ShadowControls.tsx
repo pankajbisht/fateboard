@@ -1,5 +1,6 @@
 import type { ShadowStyle } from '@/lib/fillStyle';
 import { SHADOW_PRESETS } from '@/lib/fillStyle';
+import { useT } from '@hooks/useT';
 import { Chip } from '../atoms/Chip';
 import { Field } from '../molecules/Field';
 import { SliderField } from '../molecules/LabeledSlider';
@@ -23,6 +24,7 @@ export function ShadowControls({
     shadow: ShadowStyle | null;
     onChange: (s: ShadowStyle | null, history?: boolean) => void;
 }) {
+    const t = useT();
     const slider = (key: 'blur' | 'offsetX' | 'offsetY', label: string, min: number, max: number) =>
         shadow && (
             <SliderField
@@ -40,7 +42,7 @@ export function ShadowControls({
     return (
         <>
             <LabeledToggle
-                label="Shadow"
+                label={t('appearance.shadow', 'Shadow')}
                 checked={!!shadow}
                 onChange={(on) => onChange(on ? SHADOW_PRESETS[0].shadow : null)}
             />
@@ -53,20 +55,20 @@ export function ShadowControls({
                                 active={sameShadow(p.shadow, shadow)}
                                 onClick={() => onChange(p.shadow)}
                             >
-                                {p.label}
+                                {t(`appearance.shadowPreset.${p.id}`, p.label)}
                             </Chip>
                         ))}
                     </div>
-                    <Field label="Shadow color" inline>
+                    <Field label={t('appearance.shadowColor', 'Shadow color')} inline>
                         <PaintTargetSwatch
                             id="shadow-color"
-                            label="Shadow color"
+                            label={t('appearance.shadowColor', 'Shadow color')}
                             value={shadow.color}
                             onChange={(color) => onChange({ ...shadow, color })}
                         />
                     </Field>
                     <SliderField
-                        label="Shadow opacity"
+                        label={t('appearance.shadowOpacity', 'Shadow opacity')}
                         min={0}
                         max={100}
                         step={1}
@@ -75,9 +77,9 @@ export function ShadowControls({
                         onChange={(v) => onChange({ ...shadow, opacity: v / 100 }, false)}
                         onCommit={(v) => onChange({ ...shadow, opacity: v / 100 })}
                     />
-                    {slider('blur', 'Shadow blur', 0, 100)}
-                    {slider('offsetX', 'Offset X', -100, 100)}
-                    {slider('offsetY', 'Offset Y', -100, 100)}
+                    {slider('blur', t('appearance.shadowBlur', 'Shadow blur'), 0, 100)}
+                    {slider('offsetX', t('appearance.offsetX', 'Offset X'), -100, 100)}
+                    {slider('offsetY', t('appearance.offsetY', 'Offset Y'), -100, 100)}
                 </>
             )}
         </>

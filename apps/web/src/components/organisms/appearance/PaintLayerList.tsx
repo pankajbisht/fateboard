@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import type { SelectionStyle } from '@hooks/useSelectionStyle';
 import { gradientCss, gradientOfKind, type GradientFill } from '@/lib/fillStyle';
 import {
@@ -20,13 +21,6 @@ import { PanelSection } from '../../molecules/PanelSection';
 import { GradientControls } from './GradientControls';
 
 type Kind = 'solid' | GradientFill['type'];
-const KINDS: { value: Kind; label: string }[] = [
-    { value: 'solid', label: 'Solid' },
-    { value: 'linear', label: 'Linear gradient' },
-    { value: 'radial', label: 'Radial gradient' },
-    { value: 'conic', label: 'Conic gradient' },
-];
-
 /** The extra fills or strokes: one row each (show, open, up, down, delete), the open one with its settings. */
 function LayerList<T extends PaintLayer>({
     noun,
@@ -39,12 +33,22 @@ function LayerList<T extends PaintLayer>({
     onChange: (next: T[], history?: boolean) => void;
     more?: (layer: T, patch: (p: Partial<T>, history?: boolean) => void) => ReactNode;
 }) {
+    const t = useT();
     const [openId, setOpenId] = useState<string | null>(null);
+    const kinds: { value: Kind; label: string }[] = [
+        { value: 'solid', label: t('appearance.solid', 'Solid') },
+        { value: 'linear', label: t('appearance.linearGradient', 'Linear gradient') },
+        { value: 'radial', label: t('appearance.radialGradient', 'Radial gradient') },
+        { value: 'conic', label: t('appearance.conicGradient', 'Conic gradient') },
+    ];
 
     return (
         <ul className="flex flex-col gap-2">
             {layers.map((layer, i) => {
-                const name = `Extra ${noun} ${i + 1}`;
+                const name =
+                    noun === 'fill'
+                        ? t('appearance.extraFill', 'Extra fill {n}', { n: i + 1 })
+                        : t('appearance.extraStroke', 'Extra stroke {n}', { n: i + 1 });
                 const open = layer.id === openId || layers.length === 1;
                 const patch = (p: Partial<T>, history = true) =>
                     onChange(
@@ -84,31 +88,39 @@ function LayerList<T extends PaintLayer>({
                             </button>
                             <IconButton
                                 icon={<Icon name={layer.hidden ? 'eye-slash' : 'eye'} />}
-                                aria-label={`${layer.hidden ? 'Show' : 'Hide'} ${name}`}
-                                title={layer.hidden ? 'Show' : 'Hide'}
+                                aria-label={
+                                    layer.hidden
+                                        ? t('appearance.showNamed', 'Show {name}', { name })
+                                        : t('appearance.hideNamed', 'Hide {name}', { name })
+                                }
+                                title={
+                                    layer.hidden
+                                        ? t('appearance.show', 'Show')
+                                        : t('appearance.hide', 'Hide')
+                                }
                                 onClick={() => patch({ hidden: !layer.hidden } as Partial<T>)}
                             />
                             <IconButton
                                 icon={<Icon name="chevron-up" />}
-                                aria-label={`Move ${name} up`}
-                                title="Move up"
+                                aria-label={t('appearance.moveUpNamed', 'Move {name} up', { name })}
+                                title={t('appearance.moveUp', 'Move up')}
                                 disabled={i === 0}
                                 onClick={() => move(i - 1)}
                             />
                             <IconButton
                                 icon={<Icon name="trash-can" />}
                                 tone="danger"
-                                aria-label={`Delete ${name}`}
-                                title="Delete"
+                                aria-label={t('appearance.deleteNamed', 'Delete {name}', { name })}
+                                title={t('appearance.delete', 'Delete')}
                                 onClick={() => onChange(layers.filter((l) => l !== layer))}
                             />
                         </div>
                         {open && (
                             <>
                                 <Select<Kind>
-                                    aria-label={`${name} type`}
+                                    aria-label={t('appearance.typeNamed', '{name} type', { name })}
                                     value={layer.gradient?.type ?? 'solid'}
-                                    options={KINDS}
+                                    options={kinds}
                                     onChange={(kind) =>
                                         patch({
                                             color: layer.gradient?.stops[0]?.color ?? layer.color,
@@ -128,10 +140,12 @@ function LayerList<T extends PaintLayer>({
                                         }
                                     />
                                 ) : (
-                                    <Field label="Color" inline>
+                                    <Field label={t('appearance.color', 'Color')} inline>
                                         <PaintTargetSwatch
                                             id={`paint-${layer.id}`}
-                                            label={`${name} color`}
+                                            label={t('appearance.colorNamed', '{name} color', {
+                                                name,
+                                            })}
                                             value={layer.color}
                                             onChange={(color) => patch({ color } as Partial<T>)}
                                         />
@@ -139,7 +153,7 @@ function LayerList<T extends PaintLayer>({
                                 )}
                                 {more?.(layer, patch)}
                                 <SliderField
-                                    label={`${name} opacity`}
+                                    label={t('appearance.opacityNamed', '{name} opacity', { name })}
                                     min={0}
                                     max={100}
                                     step={1}
@@ -161,18 +175,34 @@ function LayerList<T extends PaintLayer>({
 
 type Props = { style: SelectionStyle; refresh: () => void };
 
-const add = (label: string, count: number, onClick: () => void) => (
-    <IconButton
-        icon={<Icon name="plus" />}
-        aria-label={label}
-        title={count < MAX_PAINTS ? label : `${MAX_PAINTS} at most`}
-        disabled={count >= MAX_PAINTS}
-        onClick={onClick}
-    />
-);
+function AddPaint({
+    label,
+    count,
+    onClick,
+}: {
+    label: string;
+    count: number;
+    onClick: () => void;
+}) {
+    const t = useT();
+    return (
+        <IconButton
+            icon={<Icon name="plus" />}
+            aria-label={label}
+            title={
+                count < MAX_PAINTS
+                    ? label
+                    : t('appearance.atMost', '{max} at most', { max: MAX_PAINTS })
+            }
+            disabled={count >= MAX_PAINTS}
+            onClick={onClick}
+        />
+    );
+}
 
 /** "More fills": painted over the object's own fill. */
 export function FillLayersSection({ style, refresh }: Props) {
+    const t = useT();
     const setExtraFills = useStore((s) => s.setExtraFills);
     const { fills } = style.stack;
     if (!style.support.fills) return null;
@@ -188,9 +218,18 @@ export function FillLayersSection({ style, refresh }: Props) {
     });
     return (
         <PanelSection
-            title="More fills"
-            description="Painted over the fill, the first one on top."
-            actions={add('Add fill layer', fills.length, () => apply([fresh(), ...fills]))}
+            title={t('appearance.moreFills', 'More fills')}
+            description={t(
+                'appearance.moreFillsHint',
+                'Painted over the fill, the first one on top.',
+            )}
+            actions={
+                <AddPaint
+                    label={t('appearance.addFill', 'Add fill layer')}
+                    count={fills.length}
+                    onClick={() => apply([fresh(), ...fills])}
+                />
+            }
         >
             {fills.length > 0 && <LayerList noun="fill" layers={fills} onChange={apply} />}
         </PanelSection>
@@ -199,6 +238,7 @@ export function FillLayersSection({ style, refresh }: Props) {
 
 /** "More strokes": painted behind the object's own stroke, each new one wider. */
 export function StrokeLayersSection({ style, refresh }: Props) {
+    const t = useT();
     const setExtraStrokes = useStore((s) => s.setExtraStrokes);
     const { strokes } = style.stack;
     if (!style.support.strokes) return null;
@@ -213,9 +253,18 @@ export function StrokeLayersSection({ style, refresh }: Props) {
     };
     return (
         <PanelSection
-            title="More strokes"
-            description="Painted behind the stroke, the first one on top."
-            actions={add('Add stroke layer', strokes.length, () => apply([...strokes, fresh()]))}
+            title={t('appearance.moreStrokes', 'More strokes')}
+            description={t(
+                'appearance.moreStrokesHint',
+                'Painted behind the stroke, the first one on top.',
+            )}
+            actions={
+                <AddPaint
+                    label={t('appearance.addStroke', 'Add stroke layer')}
+                    count={strokes.length}
+                    onClick={() => apply([...strokes, fresh()])}
+                />
+            }
         >
             {strokes.length > 0 && (
                 <LayerList
@@ -224,7 +273,7 @@ export function StrokeLayersSection({ style, refresh }: Props) {
                     onChange={apply}
                     more={(layer, patch) => (
                         <SliderField
-                            label="Stroke layer width"
+                            label={t('appearance.strokeLayerWidth', 'Stroke layer width')}
                             min={0}
                             max={100}
                             step={1}

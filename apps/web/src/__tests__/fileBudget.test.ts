@@ -49,7 +49,7 @@ const LEGACY_CEILINGS: Record<string, number> = {
     '/src/store/slices/createAnimationSlice.ts': 778, // was 806: rest refresh → animation/absoluteProps.ts (pose-to-pose, 2026-12-04)
     '/src/lib/utils/shapeConnectors.ts': 851,
     '/src/components/organisms/effects/ui/TemplateGallery.tsx': 818,
-    '/src/components/organisms/layer/LayersPanel.tsx': 791, // -23: key labels moved to layer/layerKeys.ts (2026-11-13)
+    '/src/components/organisms/layer/LayersPanel.tsx': 706, // was 791: menu and toolbar tables → layer/layerMenu.ts (i18n); -23: key labels moved to layer/layerKeys.ts (2026-11-13)
     '/src/store/slices/createNotebookSlice.ts': 756,
     '/src/store/slices/advanceOperationSlice.ts': 726,
     '/src/store/slices/createShapeSlice.ts': 699,

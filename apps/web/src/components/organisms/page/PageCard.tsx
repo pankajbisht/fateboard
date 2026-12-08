@@ -5,6 +5,7 @@ import { Icon } from '@/components/atoms/Icon';
 import { IconButton } from '@/components/atoms/IconButton';
 import { Input } from '@/components/atoms/Input';
 import { FOCUS_RING } from '@/components/atoms/control.styles';
+import { useT } from '@hooks/useT';
 import type { Page } from '@/store/slices/createPagesSlice';
 
 export type PageCardProps = {
@@ -52,6 +53,7 @@ export function PageCard({
     onDrop,
     onDragEnd,
 }: PageCardProps) {
+    const t = useT();
     const [editing, setEditing] = useState(false);
     // Escape unmounts the input; a blur fired on the way out must not save the cancelled name
     const cancelled = useRef(false);
@@ -93,7 +95,7 @@ export function PageCard({
                 type="button"
                 onClick={onOpen}
                 aria-current={active ? 'page' : undefined}
-                aria-label={`Open ${page.name}`}
+                aria-label={t('pages.open', 'Open {name}', { name: page.name })}
                 style={{ aspectRatio, backgroundColor: page.background }}
                 className={clsx(
                     'relative block w-full cursor-pointer overflow-hidden rounded-md border transition-shadow',
@@ -112,7 +114,7 @@ export function PageCard({
                 ) : (
                     <span className="absolute inset-0 flex items-center justify-center">
                         <span className="rounded-sm bg-surface/85 px-1.5 text-caption text-ink-muted">
-                            Empty
+                            {t('pages.blank', 'Empty')}
                         </span>
                     </span>
                 )}
@@ -130,23 +132,27 @@ export function PageCard({
                 <IconButton
                     size="sm"
                     icon={<Icon name="pencil" />}
-                    title="Rename page"
-                    aria-label={`Rename ${page.name}`}
+                    title={t('pages.rename', 'Rename page')}
+                    aria-label={t('pages.renameNamed', 'Rename {name}', { name: page.name })}
                     onClick={startEditing}
                 />
                 <IconButton
                     size="sm"
                     icon={<Icon name="copy" />}
-                    title="Duplicate page"
-                    aria-label={`Duplicate ${page.name}`}
+                    title={t('pages.duplicate', 'Duplicate page')}
+                    aria-label={t('pages.duplicateNamed', 'Duplicate {name}', { name: page.name })}
                     onClick={onDuplicate}
                 />
                 <IconButton
                     size="sm"
                     tone="danger"
                     icon={<Icon name="trash-can" />}
-                    title={canDelete ? 'Delete page' : 'A project needs at least one page'}
-                    aria-label={`Delete ${page.name}`}
+                    title={
+                        canDelete
+                            ? t('pages.delete', 'Delete page')
+                            : t('pages.needOne', 'A project needs at least one page')
+                    }
+                    aria-label={t('pages.deleteNamed', 'Delete {name}', { name: page.name })}
                     disabled={!canDelete}
                     onClick={onDelete}
                 />
@@ -166,7 +172,7 @@ export function PageCard({
                         autoFocus
                         size="sm"
                         defaultValue={page.name}
-                        aria-label="Page name"
+                        aria-label={t('pages.name', 'Page name')}
                         onFocus={(e) => e.currentTarget.select()}
                         onBlur={(e) => commit(e.currentTarget.value)}
                         onKeyDown={(e) => {
@@ -187,7 +193,9 @@ export function PageCard({
                             'min-w-0 flex-1 truncate text-xs',
                             active ? 'font-semibold text-primary-ink' : 'font-medium text-ink',
                         )}
-                        title={`${page.name} (double-click to rename)`}
+                        title={t('pages.renameHint', '{name} (double-click to rename)', {
+                            name: page.name,
+                        })}
                         onDoubleClick={startEditing}
                     >
                         {page.name}
