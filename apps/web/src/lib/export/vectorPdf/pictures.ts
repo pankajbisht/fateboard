@@ -1,5 +1,6 @@
 /** Pixels for the vector PDF: pictures of the page, and whatever PDF cannot draw. */
 import type { Picture } from './pdfDoc';
+import { exportScale } from '@/lib/canvas/renderRatio';
 
 /** JPEG quality 0–1, or 'lossless'. */
 export type PictureQuality = number | 'lossless';
@@ -7,8 +8,9 @@ const MAX_SIDE = 12000;
 
 export function sheet(w: number, h: number): CanvasRenderingContext2D {
     const canvas = document.createElement('canvas');
-    canvas.width = Math.min(MAX_SIDE, Math.max(1, Math.round(w)));
-    canvas.height = Math.min(MAX_SIDE, Math.max(1, Math.round(h)));
+    const k = exportScale(1, w, h); // iPhone / iPad: not past one canvas (callers scale to the sheet)
+    canvas.width = Math.min(MAX_SIDE, Math.max(1, Math.floor(w * k + (k < 1 ? 0 : 0.5))));
+    canvas.height = Math.min(MAX_SIDE, Math.max(1, Math.floor(h * k + (k < 1 ? 0 : 0.5))));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Could not draw the page.');
     return ctx;

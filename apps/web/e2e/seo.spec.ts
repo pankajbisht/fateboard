@@ -22,7 +22,7 @@ test('direct load of /help has its own title, canonical and robots', async ({ pa
 test('client-side navigation updates the head', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/Free Online Whiteboard/);
-    await page.getByRole('button', { name: /Start Now/i }).click();
+    await page.getByRole('link', { name: /Start Now/i }).click();
     await expect(page).toHaveURL(/\/draw$/);
     await expect(page).toHaveTitle(/Draw Online/);
 });

@@ -164,3 +164,28 @@ test('Moving and fighting: a scene character walks across, a lone character shad
     expect(boxed.kind).toBe('character');
     expect(boxed.acting?.posture).toBe('shadow-box');
 });
+
+test('two actions one after another make one longer clip', async ({ editor, page }) => {
+    test.setTimeout(120_000);
+    await editor.openPanel('Characters');
+    await page.getByRole('button', { name: 'New scene' }).click();
+    const studio = page.getByRole('dialog', { name: 'Character Studio' });
+    await studio.getByRole('radio', { name: 'Animate' }).click();
+    const pick = async (body: string) => {
+        await studio.getByRole('combobox', { name: 'Body' }).click();
+        await page.getByRole('option', { name: body, exact: true }).click();
+        await studio.getByRole('combobox', { name: 'Length' }).click();
+        await page.getByRole('option', { name: '2 seconds' }).click();
+        await studio.getByRole('button', { name: /^Add to .* sequence$/ }).click();
+    };
+    await pick('Walk');
+    await pick('Bow');
+    await expect(studio.getByRole('list', { name: 'Sequence' }).getByRole('listitem')).toHaveCount(
+        2,
+    );
+    await studio.getByRole('button', { name: 'Place animation' }).click();
+    await expect(studio).toBeHidden({ timeout: 60_000 });
+    await expect.poll(() => clip(page), { timeout: 60_000 }).not.toBeNull();
+    // 4 seconds of drawings
+    expect((await stepThrough(page)).count).toBe(48);
+});

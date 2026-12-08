@@ -25,6 +25,12 @@ export interface SeoRoute {
     intro: string;
 }
 
+/** The category is left out when it would push the title past what search results show (BUG-210). */
+const tutorialTitle = (title: string, category: string) => {
+    const full = `How to Make ${title}: ${category} Tutorial | Fateboard`;
+    return full.length <= 60 ? full : `How to Make ${title} | Fateboard`;
+};
+
 export const SEO_ROUTES: readonly SeoRoute[] = [
     {
         path: '/',
@@ -81,7 +87,7 @@ export const SEO_ROUTES: readonly SeoRoute[] = [
     // one tutorial page per gallery piece
     ...GALLERY_ITEMS.map((item): SeoRoute => ({
         path: galleryPath(item),
-        title: `How to Make ${item.title}: ${CATEGORY_LABEL[item.category]} Tutorial | Fateboard`,
+        title: tutorialTitle(item.title, CATEGORY_LABEL[item.category]),
         description: `Step-by-step ${CATEGORY_LABEL[item.category].toLowerCase()} tutorial: ${item.description}`,
         index: true,
         heading: `How to make ${item.title}`,

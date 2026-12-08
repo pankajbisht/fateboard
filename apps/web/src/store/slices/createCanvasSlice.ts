@@ -12,6 +12,7 @@ import { DEFAULT_CANVAS_PRESET } from '@/components/organisms/board/board.config
 import type { CanvasPreset } from '@/components/organisms/board/board.type';
 import { CUSTOM_PROPS, serializeCanvas } from '@/lib/serialization';
 import { projectStorage, type StoredBoard } from '@/lib/storage';
+import { bindCanvasFeatures } from './canvas/bindFeatures';
 import { createPersistence } from './canvas/persistence';
 import { downloadProjectFile } from '@/lib/fileFormat/fateboardFile';
 import { captureEarlyEdits, restoreEarlyEdits } from './canvas/earlyEdits';
@@ -62,6 +63,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
     let visibilityHandler: (() => void) | null = null;
     // autosave: debounce, one write at a time, lock / unread flags (P2, canvas/persistence.ts)
     const persistence = createPersistence(get);
+    let unbindFeatures = () => {}; // set by init, run by dispose
     const ps = persistence.state;
 
     // a new board starts at Settings > Canvas size (+ a manga size's page setup), not an edit (store/pagePreset)
@@ -812,12 +814,9 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                 get().defaultSettings();
                 get().loadLib(canvas);
                 get().registerCanvasEvents(canvas);
-                get().bindPageLayers?.(canvas); // page layers + compositor (createPageLayersSlice)
-                get().bindDocument?.(canvas); // page setup, master pages, page numbers
-                get().bindComic?.(canvas); // comic panel frames keep their areas in step
+                unbindFeatures = bindCanvasFeatures(get(), canvas);
 
                 persistence.attachUnload();
-
                 // The synchronous part of this call locks persistence before any event
                 // can schedule a save, then loads the saved board asynchronously.
                 // Pages are initialised only AFTER the restore finishes, so "Page 1"
@@ -831,6 +830,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
                         get().applyCanvasSizeSetting();
                     });
             } catch (error) {
+                unbindFeatures();
                 get().unregisterCanvasEvents(canvas);
                 detachPanHandlers(canvas);
                 persistence.detachUnload();
@@ -853,7 +853,7 @@ export const createCanvasSlice = (set: SliceSet, get: SliceGet, _store?: unknown
             persistence.flush();
             detachPanHandlers(canvas);
             persistence.detachUnload();
-
+            unbindFeatures();
             get().unregisterCanvasEvents(canvas);
 
             // Null the store BEFORE awaiting Fabric. The code up to the first `await`

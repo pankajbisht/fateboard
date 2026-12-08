@@ -11,3 +11,4 @@ export * from './ui/ComponentBarConfig';
 export * from './ui/TextBarConfig';
 export * from './ui/CanvasKeysConfig';
 export * from './ui/StyleBarConfig';
+export * from './ui/PlacedBarConfig';

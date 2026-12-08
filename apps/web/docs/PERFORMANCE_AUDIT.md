@@ -1215,7 +1215,7 @@ Trade-off for the owner: on desktop the window mode (redraw on scroll) starts at
 it is, apply the area cap only on Apple touch devices. Total canvas memory on iOS (lower + upper + stamp layer +
 compositor pool, BUG-233) is `UNKNOWN - verify` in Safari's Web Inspector, Graphics tab.
 
-### P13. Editor route weight (item 26) — measured 2026-12-05, needs an owner choice
+### P13. Editor route weight (item 26) — measured 2026-12-05; decided 2026-12-08: no split (DECISIONS)
 
 `fate-perf` pass on `/draw` (build of `fix/medium-bugs`, `bundle-report.mjs` + a sourcemap build). The route
 costs **+403 KB gzip** on top of startup (136.4 KB): `store` 207.8 KB, `fabric` 89.3 KB, `Editor` 75.8 KB, the rest

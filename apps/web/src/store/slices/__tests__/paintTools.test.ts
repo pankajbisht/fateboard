@@ -286,6 +286,17 @@ describe('Geometry › Scale, Set square, Protractor, Compass', () => {
     });
 });
 
+describe('one click, one undo step (BUG-223)', () => {
+    it('a fill is recorded at once, not merged with the next change', () => {
+        const target = rect(0, 0);
+        const { h, saveState } = setup([target]);
+        h.get().setBucketStyle({ mode: 'shape' });
+        const kind = h.get().bucketFillAt({ x: 5, y: 5 });
+        if (kind === 'shape') expect(saveState).toHaveBeenCalledWith(true);
+        expect(kind).toBe('shape');
+    });
+});
+
 describe('Reflect selection', () => {
     it('adds the symmetry copies of the selection and selects everything', async () => {
         const a = rect(110, 0);
@@ -296,6 +307,17 @@ describe('Reflect selection', () => {
         );
         expect(canvas.getObjects()).toHaveLength(4);
         expect(canvas.getActiveObjects()).toHaveLength(4);
+    });
+
+    it('adds nothing when another page opened while the copies were made (BUG-240)', async () => {
+        const a = rect(110, 0);
+        const { h, canvas } = setup([a]);
+        h.set({ currentPageId: 'p1' });
+        canvas.setActiveObject(a);
+        const done = h.get().reflectSelection({ mode: 'x' });
+        h.set({ currentPageId: 'p2' });
+        expect(await done).toBe(0);
+        expect(canvas.getObjects()).toHaveLength(1);
     });
 
     it('does nothing without a selection', async () => {

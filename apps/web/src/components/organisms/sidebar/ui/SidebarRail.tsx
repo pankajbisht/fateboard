@@ -41,7 +41,7 @@ export function SidebarRail({
             aria-label="Editor tools and panels"
             style={{ width: railWidthCss(width) }}
             // upright phones: a bar under the board that scrolls sideways
-            className={`${sideRail} overflow-y-auto border-r ${phoneRailBar} max-sm:overflow-x-auto max-sm:overflow-y-hidden`}
+            className={`${sideRail} rail-more overflow-y-auto border-r ${phoneRailBar} max-sm:overflow-x-auto max-sm:overflow-y-hidden`}
         >
             {items.map((item, i) => {
                 const active = isPressed ? isPressed(item) : activeId === item.id;

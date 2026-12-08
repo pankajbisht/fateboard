@@ -6,15 +6,17 @@
 export function createLatestWriter<T>(
     write: (value: T) => Promise<void>,
     hooks: { onSaved?: () => void; onError?: (error: unknown) => void } = {},
+    /** How `flush` writes (default: like any other write). */
+    writeNow: (value: T) => Promise<void> = write,
 ) {
     let active = 0; // writes in flight (more than one only after a flush)
     let waiting: { value: T } | null = null;
     let idleWaiters: (() => void)[] = [];
 
-    const run = async (value: T): Promise<void> => {
+    const run = async (value: T, how = write): Promise<void> => {
         active++;
         try {
-            await write(value);
+            await how(value);
             hooks.onSaved?.();
         } catch (error) {
             hooks.onError?.(error);
@@ -44,7 +46,7 @@ export function createLatestWriter<T>(
          */
         flush(value: T): void {
             waiting = null;
-            void run(value);
+            void run(value, writeNow);
         },
         /** A write is running or waiting. */
         busy: (): boolean => active > 0 || waiting !== null,

@@ -95,6 +95,7 @@ export function addBody(ctx: Ctx, skel: Skeleton, c: Character) {
                   : topDef.collar === 'none'
                     ? 'tank'
                     : 'covered',
+            botDef.skirt > 0,
         );
     else addShell(ctx, 'torso', 'torso', 'top', torso);
 

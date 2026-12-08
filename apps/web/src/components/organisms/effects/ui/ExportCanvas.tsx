@@ -1,3 +1,4 @@
+import { exportScale } from '@/lib/canvas/renderRatio';
 import { type TMat2D } from 'fabric';
 import { whenImagesReady } from '@/lib/imageReady';
 import { serializeCanvas } from '@/lib/serialization';
@@ -238,7 +239,7 @@ const ExportCanvas = () => {
             Math.min(Number(quality) || 1, MAX_RENDER_SIZE / width, MAX_RENDER_SIZE / height),
         );
 
-    const outputScale = isRaster ? getOutputScale() : 1;
+    const outputScale = isRaster ? exportScale(getOutputScale(), width, height) : 1;
     const renderWidth = Math.round(width * outputScale);
     const renderHeight = Math.round(height * outputScale);
 

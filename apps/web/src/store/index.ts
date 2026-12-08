@@ -43,6 +43,7 @@ import { createSceneSlice } from './slices/createSceneSlice.ts';
 import { createPropsSlice } from './slices/createPropsSlice.ts';
 import { createScenePropsSlice } from './slices/createScenePropsSlice.ts';
 import { createFightSlice } from './slices/createFightSlice.ts';
+import { createSoloComboSlice } from './slices/createSoloComboSlice.ts';
 import { createClipboardSlice } from './slices/createClipboardSlice.ts';
 import { createAudioSlice } from './slices/createAudioSlice.ts';
 import { createCameraSlice } from './slices/createCameraSlice.ts';
@@ -104,6 +105,7 @@ export const combinedSlice = (set, get, store) => ({
     ...createPropsSlice(set, get, store),
     ...createScenePropsSlice(set, get, store),
     ...createFightSlice(set, get, store),
+    ...createSoloComboSlice(set, get, store),
     ...createClipboardSlice(set, get, store),
     ...createAudioSlice(set, get, store),
     ...createCameraSlice(set, get, store),

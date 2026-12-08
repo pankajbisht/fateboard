@@ -232,12 +232,12 @@ work from one character up to the scene's five.
   `{ kind: 'acting', scene, ids, acting, options }`; `readClipRecipe` reads both, `bakeRecipe` bakes either. The page
   key stays `fightClip`, so files and `lib/serialization.ts` are unchanged.
 - **Store / UI**: `placeActingClip(ids, acting)` in `createFightSlice` (shares the placing code with
-  `placeFightClip`); Scene Actors tab, section **Animate** (`SceneActing.tsx`: Who, Body, Eyes, Mouth, Hair, Length,
+  `placeFightClip`); Scene Actors tab, section **Animate** (`StudioAnimateTab.tsx`: Who, Body, Eyes, Mouth, Hair, Length,
   Animate on page: the studio closes, the timeline opens and plays).
 - **Tests**: `scene/__tests__/acting.test.ts` (one character: breath, blinks, words, hair; same every time; still
   changes nothing; wave out and back; a look kept under a nod; several on their own timing, the others still; five at
-  once; taking turns; limits; parsing), `actingClipRestore.test.ts` (acting and old fight recipes; a one-character clip
-  restored from its poster), `createFightSlice.test.ts` (acting clips), `SceneActing.test.tsx`, E2E
+  once; taking turns; limits; parsing), `clipBoard.test.ts` (acting and old fight recipes; a one-character clip
+  restored from its poster), `createFightSlice.test.ts` (acting clips), `StudioAnimate.test.tsx`, E2E
   `e2e/acting.spec.ts` (a new scene's one character animated on the page and stepped by the timeline).
 - **Not yet**: per-character choices in one clip (everyone does the same motions, on their own timing), listeners
   turning to the speaker while taking turns, real speech (TTS → visemes, ROADMAP 2c), walking a path (turns, stops
@@ -295,3 +295,54 @@ punches, kicks and knees, dodge and weave). Files in `src/character/acting/`:
   and back; kicks lift the knee and return to the guard; same every time, different per person; the saved choice),
   `StudioAnimate.test.tsx` (grouped list, the across switch, a motion setting the mouth), E2E `e2e/acting.spec.ts`
   (a scene character walks across on the page; a lone character shadow boxes, baked in the clip worker).
+
+### 10.2 Solo combos (2026-12-07)
+
+Owner: "my martial art animation are for couple but not single character … all boxing, Muay Thai and MMA". One
+fighter had four fixed routines; a pair had exchanges and saved combos. Now the Body list has **Your combo**.
+
+- **Moves** (`character/acting/soloCombo.ts`): 19 boxing, 14 Muay Thai, 14 MMA (with wrestling and BJJ). Hit
+  reactions, the pad holder and the bare stance are left out. Length limits: §10.6; the length comes from the
+  moves and the speed (slow 0.7, normal 1, fast 1.35), so there is no Length select.
+- **Playing** (`fightMoves.ts`): guard, the moves in order, guard. Floor moves blend in and out over 8 frames. A
+  drawing whose span holds a strike's full stretch shows that frame, so the low drawing rate never skips a punch.
+- **Motion lines** (`scene/acting/soloFx.ts`): speed lines and a limb smear on each strike, in Character and Scene
+  clips. No flash or shake: nothing is hit.
+- **Data**: `Acting.combo` in the clip recipe (preview, page clip, save, video export as before). Presets in
+  `SOLO_PRESETS`; the user's own in `soloComboStorage` (`createSoloComboSlice`).
+- **Tests**: `scene/__tests__/soloCombo.test.ts`, E2E `e2e/solo-combo.spec.ts`.
+
+### 10.3 One place for animation (2026-12-07)
+
+Owner: "all animation should be in one place, for single, both or together". The Scene Studio's **Animate** tab has
+**Who moves: One · Two · Group**. One = the selected character's motions; Group = everyone; **Two** = fight combos,
+the still exchange and its effects (moved from the Cast tab, which now only places people; still pair poses stay
+there). Fight combos work like solo combos: start from a preset or saved one, edit the steps (`Clear steps`),
+stances, speed (`FightCombo.speed`) and effects on / off (`FightCombo.effects`), **Preview** in the stage
+(`comboRecipe`, the same recipe that is placed), **Place animation**, save by name. Who fights: the two selects when
+the scene has three or more.
+
+### 10.4 Two together (2026-12-07)
+
+Animate > Two > **Friendly**: every pair pose (`PAIR_POSES`) as a clip (`scene/acting/pairClip.ts`): step in, meet,
+hold (a handshake and fist bump pump), step back; and **Conversation** (face each other, take turns talking). Recipe
+`kind: 'pair'`, placed by `placePairClip`; 3 to 8 s. Tests: `scene/__tests__/pairClip.test.ts`, `e2e/fight.spec.ts`.
+
+### 10.5 Sequences and bystanders (2026-12-07)
+
+- **Sequences** (Scene Studio, One or Group): pick a motion and length, **Add to …'s sequence**; each character can
+  have its own list (`character/acting/sequence.ts`; length limits: §10.6). The clip is as long as the longest
+  list; whoever has none does the panel's motion; after a list ends they breathe. Walking steps add up, poses blend
+  over a quarter second between steps. Saved in the recipe (`options.plans`).
+- **Bystanders** (fight combos, three or more characters): Everyone else stands still, cheers or claps
+  (`ClipOptions.others`).
+
+### 10.6 Limits lifted (2026-12-07)
+
+- **Order**: solo combo moves, sequence actions and fight steps move up and down (`molecules/OrderedList`).
+- **Length**: solo combos up to 20 moves / 20 s; sequences up to 12 actions / 20 s (`LONG_SECONDS`). Past 10 s a
+  clip may have 160 drawings (`LONG_DRAWINGS`); the frame cache's budget draws them smaller, so memory stays capped.
+- **Character mode** has sequences too (recipe `steps`; walking is on the spot).
+- **Before the fight**: walk in, bow, or both, in the same clip (`scene/combat/intro.ts`, `ClipOptions.intro`).
+- **Still not**: a fight in the middle of one character's sequence (a fight needs two).
+

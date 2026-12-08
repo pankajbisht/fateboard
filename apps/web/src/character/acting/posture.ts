@@ -4,6 +4,7 @@ import { along, kneeDip, plus, pulse, swell, wave, type Add, type Beat } from '.
 import { fightPose, isFight } from './fightMoves';
 import { gaitPose, jumpPose, type GaitId, type Moved } from './gait';
 import { dancePose, gesturePose, talkPose } from './gestures';
+import type { SoloCombo } from './soloCombo';
 import type { PostureId } from './types';
 
 export type { Beat } from './beat';
@@ -40,11 +41,17 @@ const GAITS: readonly PostureId[] = ['walk', 'run', 'sneak', 'march'];
 const still = (pose: Pose): Moved => ({ pose, lift: null, foot: null });
 
 /** The pose of frame `b` for this body motion, from the character's own pose and body. */
-export function posturePose(id: PostureId, base: Pose, b: Beat, body: Body): Moved {
+export function posturePose(
+    id: PostureId,
+    base: Pose,
+    b: Beat,
+    body: Body,
+    combo?: SoloCombo,
+): Moved {
     if (id === 'still') return still(base);
     if (GAITS.includes(id)) return gaitPose(id as GaitId, base, b);
     if (id === 'jump') return jumpPose(base, b);
-    if (isFight(id)) return still(fightPose(id, base, body, b));
+    if (isFight(id)) return still(fightPose(id, base, body, b, combo));
     let p = base;
     let yaw = 0;
     let pitch = 0;

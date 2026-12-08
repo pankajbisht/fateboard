@@ -7,29 +7,7 @@ import { useStore } from '@/store';
 import { unpackProject } from '@/lib/fileFormat/fateboardFile';
 import { dropRemoteRefs } from '@/lib/fileFormat/localSources';
 import { reportLeftOut } from './leftOut';
-
-// export async function importFile(
-//   canvas: fabric.Canvas,
-//   file: File
-// ) {
-//   const ext = file.name.split('.').pop()?.toLowerCase();
-
-//   if (!ext) return;
-
-//   if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-//     return importImage(canvas, file);
-//   }
-
-//   if (ext === 'svg' || ext === 'fateboard') {
-//     return importSVG(canvas, file);
-//   }
-
-//   if (ext === 'app') {
-//     return importAppFile(canvas, file);
-//   }
-
-//   alert('Unsupported file type');
-// }
+import { tooLargeMessage } from './sizeLimit';
 
 function getFileType(file: File) {
     const ext = file.name.split('.').pop()?.toLowerCase();
@@ -82,6 +60,11 @@ async function importBoardOrProject(canvas: fabric.Canvas, file: File) {
 /** `at`: where a picture's centre goes (a drop); projects ignore it. */
 export async function importFile(canvas: fabric.Canvas, file: File, at?: { x: number; y: number }) {
     const type = getFileType(file);
+    const tooLarge = tooLargeMessage(file, type);
+    if (tooLarge) {
+        void useStore.getState().alertDialog({ title: 'File is too large', message: tooLarge });
+        return;
+    }
 
     switch (type) {
         case 'image':

@@ -1,8 +1,10 @@
+import { parsePlans, type ActingPlans, type ActingStep } from '@/character/acting/sequence';
 import { parseActing, type Acting } from '@/character/acting/types';
 import { parseCamera, parseCharacter } from '@/character/schema/parse';
 import type { Character, CharacterCamera } from '@/character/schema/types';
 import { parsePoseTrack, type PoseTrack } from '@/character/rig/poseTrack';
 import type { ActingOptions } from '../acting/clip';
+import { readMove, type CameraMoveId } from '../camera/moves';
 import { parseCombo, type FightCombo } from '../combat/choreo';
 import type { ClipOptions } from '../combat/clip';
 import { parseScene } from '../schema/parse';
@@ -39,6 +41,8 @@ export interface CharacterClipRecipe {
     character: Character;
     camera: CharacterCamera;
     acting: Acting;
+    /** its own list of actions, one after another (missing: the one motion of `acting`) */
+    steps?: ActingStep[];
 }
 
 /** One character's keyed poses (pro animation phase 5), as the studio's camera sees it. */
@@ -51,8 +55,23 @@ export interface CharacterKeysClipRecipe {
     stepped?: boolean;
 }
 
+/** Two actors doing something together (2026-12-07): a pair pose in motion, or a conversation. */
+export interface PairClipRecipe {
+    kind: 'pair';
+    scene: Scene;
+    a: string;
+    b: string;
+    action: string;
+    seconds: number;
+    camera?: CameraMoveId;
+}
+
 export type ClipRecipe =
-    FightClipRecipe | ActingClipRecipe | CharacterClipRecipe | CharacterKeysClipRecipe;
+    | FightClipRecipe
+    | ActingClipRecipe
+    | PairClipRecipe
+    | CharacterClipRecipe
+    | CharacterKeysClipRecipe;
 
 /** The recipe on a page clip, validated, or null. */
 export function readClipRecipe(raw: unknown): ClipRecipe | null {
@@ -75,7 +94,14 @@ export function readClipRecipe(raw: unknown): ClipRecipe | null {
         const character = parseCharacter(r.character);
         const acting = parseActing(r.acting);
         if (!character || !acting) return null;
-        return { kind: 'character', character, camera: parseCamera(r.camera), acting };
+        const steps = parsePlans({ me: r.steps }).me;
+        return {
+            kind: 'character',
+            character,
+            camera: parseCamera(r.camera),
+            acting,
+            ...(steps ? { steps } : {}),
+        };
     }
     const scene = parseScene(r.scene);
     if (r.kind === 'acting') {
@@ -83,7 +109,24 @@ export function readClipRecipe(raw: unknown): ClipRecipe | null {
         const ids =
             Array.isArray(r.ids) && r.ids.every((x) => typeof x === 'string') ? r.ids : null;
         if (!scene || !acting || !ids?.length) return null;
-        return { kind: 'acting', scene, ids, acting, options: options as ActingOptions };
+        const plans = parsePlans((options as ActingOptions).plans);
+        return {
+            kind: 'acting',
+            scene,
+            ids,
+            acting,
+            options: {
+                ...(options as ActingOptions),
+                ...(Object.keys(plans).length ? { plans } : { plans: undefined }),
+            },
+        };
+    }
+    if (r.kind === 'pair') {
+        const { a, b, action, seconds } = r;
+        if (!scene || typeof a !== 'string' || typeof b !== 'string') return null;
+        if (typeof action !== 'string' || typeof seconds !== 'number') return null;
+        const camera = readMove(r.camera);
+        return { kind: 'pair', scene, a, b, action, seconds, ...(camera ? { camera } : {}) };
     }
     const combo = parseCombo(r.combo);
     if (!scene || !combo || typeof r.a !== 'string' || typeof r.b !== 'string') return null;
@@ -96,8 +139,18 @@ function normal<T extends ClipRecipe>(r: T): T {
 }
 
 /** Actors of a scene acting: the Scene Studio's Animate tab previews and places this same recipe. */
-export function actingRecipe(scene: Scene, ids: string[], acting: Acting): ActingClipRecipe {
-    return normal({ kind: 'acting', scene, ids: [...ids], acting, options: {} });
+export function actingRecipe(
+    scene: Scene,
+    ids: string[],
+    acting: Acting,
+    plans?: ActingPlans,
+    camera?: CameraMoveId,
+): ActingClipRecipe {
+    const options = {
+        ...(plans && Object.keys(plans).length ? { plans } : {}),
+        ...(camera ? { camera } : {}),
+    };
+    return normal({ kind: 'acting', scene, ids: [...ids], acting, options });
 }
 
 /** The studio's character acting on its own (Character mode's Animate tab). */
@@ -105,8 +158,15 @@ export function characterRecipe(
     character: Character,
     camera: CharacterCamera,
     acting: Acting,
+    steps?: ActingStep[],
 ): CharacterClipRecipe {
-    return normal({ kind: 'character', character, camera, acting });
+    return normal({
+        kind: 'character',
+        character,
+        camera,
+        acting,
+        ...(steps?.length ? { steps } : {}),
+    });
 }
 
 /** The studio character's keyed poses (Character mode's Animate tab, Keys). */
@@ -128,6 +188,53 @@ export function fightRecipe(
     options: ClipOptions,
 ): FightClipRecipe {
     return normal({ scene, a, b, combo, options });
+}
+
+/**
+ * The clip of a combo in this scene, as previewed and placed: the two chosen fighters, else the last exchange's
+ * pair, else the first two characters. Null when the scene has fewer than two.
+ */
+export function comboRecipe(
+    scene: Scene,
+    combo: FightCombo,
+    pair?: readonly [string, string],
+    extra: Pick<ClipOptions, 'others' | 'intro' | 'camera'> = {},
+): FightClipRecipe | null {
+    const has = (id: string) => scene.actors.some((x) => x.id === id);
+    const last = scene.fight ? ([scene.fight.attacker, scene.fight.defender] as const) : null;
+    const [a, b] = [pair, last, scene.actors.map((x) => x.id)].find(
+        (p) => p && p.length > 1 && p[0] !== p[1] && has(p[0]) && has(p[1]),
+    ) ?? ['', ''];
+    if (!a) return null;
+    const options: ClipOptions =
+        combo.effects === false
+            ? { intensity: 'off' }
+            : {
+                  intensity: scene.fight?.intensity ?? 'normal',
+                  ...(scene.fight ? { effects: scene.fight.effects } : {}),
+              };
+    // an unset choice is dropped by `normal`
+    return fightRecipe(scene, a, b, combo, { ...options, ...extra });
+}
+
+/** Two actors doing something together (the Animate tab for two). */
+export function pairRecipe(
+    scene: Scene,
+    a: string,
+    b: string,
+    action: string,
+    seconds: number,
+    camera?: CameraMoveId,
+): PairClipRecipe {
+    return normal({
+        kind: 'pair',
+        scene,
+        a,
+        b,
+        action,
+        seconds,
+        ...(camera ? { camera } : {}),
+    });
 }
 
 /** JSON with the keys of every object sorted: the same recipe always reads the same. */

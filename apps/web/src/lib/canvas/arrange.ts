@@ -4,6 +4,7 @@
  * touches the store.
  */
 import * as fabric from 'fabric';
+import { applyConnectorDefaults, isConnector } from '@/lib/utils/shapeConnectors';
 
 /** A canvas object with the lock flag this app adds (saved through CUSTOM_PROPS). */
 type Obj = fabric.FabricObject & { _locked?: boolean };
@@ -47,6 +48,8 @@ export function setLocked(objs: unknown[], locked: boolean) {
         const cursor = (locked ? 'not-allowed' : null) as string;
         o.set({ ...lockFlags(locked), hoverCursor: cursor, moveCursor: cursor });
         o._locked = locked;
+        // a connector is never moved or resized by hand: unlocking gives it its own flags back (BUG-195)
+        if (!locked && isConnector(o)) applyConnectorDefaults(o);
     });
 }
 
@@ -137,17 +140,19 @@ export function ungroupInto(canvas: ArrangeCanvas, group: fabric.Group): fabric.
 }
 
 /**
- * The groups of a selection that Ungroup takes apart: unlocked ones (BUG-190). Built-in composites (text
- * shapes, sticky notes) only when selected alone, as before; a multi-selection takes apart plain groups only,
- * until the owner decides BUG-194.
+ * The groups of a selection that Ungroup takes apart: unlocked ones (BUG-190). Text shapes and sticky notes
+ * stay whole: apart they are only a box and a loose text (BUG-194).
  */
 export function ungroupable(objs: unknown[]): fabric.Group[] {
     return objs.filter(
-        (o) =>
-            isGroup(o) &&
-            !isLocked(o) &&
-            (objs.length === 1 || !(o as { isTextShape?: boolean }).isTextShape),
+        (o) => isGroup(o) && !isLocked(o) && !(o as { isTextShape?: boolean }).isTextShape,
     ) as fabric.Group[];
+}
+
+/** A placed prop, character or scene: its inspector works only while it is one group (BUG-276). */
+export function hasEditableArt(group: fabric.Group): boolean {
+    const g = group as unknown as Record<string, unknown>;
+    return !!(g.propData || g.characterData || g.sceneData);
 }
 
 /** What the arrange tools can do with the current selection. */
@@ -180,3 +185,28 @@ export const ARRANGE_RULES = {
     lock: (s: SelectionState) => s.unlocked >= 1,
     unlock: (s: SelectionState) => s.locked >= 1,
 };
+
+/**
+ * How far each box moves along one axis to be spaced evenly between the outer edges. An object that spans the
+ * whole selection stays put when the gap would turn negative: the others are spaced among themselves, instead
+ * of being stacked on one spot (BUG-193).
+ */
+export function distributeDeltas(rects: Rect[], axis: 'h' | 'v'): number[] {
+    const [lo, hi, size] = axis === 'h' ? (['l', 'r', 'w'] as const) : (['t', 'b', 'h'] as const);
+    const out = rects.map(() => 0);
+    const spread = (ids: number[]) => {
+        if (ids.length < 3) return;
+        const start = Math.min(...ids.map((i) => rects[i][lo]));
+        const extent = Math.max(...ids.map((i) => rects[i][hi])) - start;
+        const gap = (extent - ids.reduce((n, i) => n + rects[i][size], 0)) / (ids.length - 1);
+        const inner = ids.filter((i) => rects[i][size] < extent - 0.5);
+        if (gap < 0 && inner.length < ids.length) return spread(inner);
+        let at = start;
+        for (const i of [...ids].sort((a, b) => rects[a][lo] - rects[b][lo])) {
+            out[i] = at - rects[i][lo];
+            at += rects[i][size] + gap;
+        }
+    };
+    spread(rects.map((_, i) => i));
+    return out;
+}

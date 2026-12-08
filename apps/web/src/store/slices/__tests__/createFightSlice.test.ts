@@ -113,6 +113,20 @@ describe('fight slice (docs/COMBAT_PACK.md)', () => {
         await new Promise((r) => setTimeout(r, 0));
         expect(restore).toHaveBeenCalledTimes(1);
     });
+
+    it('an export started right after loading can wait for the clip (BUG-284)', async () => {
+        const canvas = createFakeCanvas();
+        const h = make({ canvas, currentTime: 0 });
+        h.get().registerFightClipEvents(canvas as never);
+        const poster: { fightClip: object; __clipReady?: () => Promise<boolean> } = {
+            fightClip: { recipe: {} },
+        };
+        restore.mockClear();
+        canvas.add(poster as never);
+        expect(poster.__clipReady).toBeTypeOf('function');
+        await poster.__clipReady!();
+        expect(restore).toHaveBeenCalledTimes(1);
+    });
 });
 
 // 2026-12-04 (owner): animation for one character too, and for two or more (docs/COMBAT_PACK.md "Acting clips")

@@ -1,5 +1,6 @@
 import { Point, Rect, util, type FabricObject, type TMat2D } from 'fabric';
 import { getAnimId, readProps, sampleTrack, usedProps, type Track, type Tracks } from '../engine';
+import { unmirrored } from '../sampling';
 
 /**
  * Cut-out rigs of board objects (ROADMAP F4 item 9d). A bone is a board object with a `rig` (saved custom prop):
@@ -242,7 +243,7 @@ export function restOfBone(obj: FabricObject, track?: Track): TransformProps {
 /** The bone's own pose at t (relative to its bind): its rest with its track's sampled transform. */
 export function frameAt(rest: TransformProps, track: Track | undefined, t: number): TransformProps {
     if (!track || track.muted || !track.keyframes.length) return rest;
-    return pickTransform(sampleTrack(track, t), rest);
+    return pickTransform(unmirrored(sampleTrack(track, t)), rest);
 }
 
 const trackOf = (tracks: Tracks, o: FabricObject) => {

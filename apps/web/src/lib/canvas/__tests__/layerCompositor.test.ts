@@ -185,6 +185,22 @@ describe('layer compositor', () => {
         expect(drawn.length).toBe(26); // drag over: full redraw
     });
 
+    it('a layer with rig bones that follow the dragged object is not cached (BUG-232)', () => {
+        setup([L('back'), L('arm'), L('body')]);
+        const many = Array.from({ length: 25 }, (_, i) => obj(`b${i}`, 'back'));
+        const hand = obj('hand', 'arm');
+        Object.assign(hand, { rig: { parent: 'torso' } });
+        const torso = obj('torso', 'body');
+        canvas.add(...many, hand, torso);
+        const main = fakeCtx('main', canvas.getElement());
+        (canvas as unknown as { _currentTransform: unknown })._currentTransform = { target: torso };
+        renderTo(main);
+        drawn = [];
+        renderTo(main);
+        expect(drawn).toEqual(['hand@main', 'torso@main']);
+        (canvas as unknown as { _currentTransform: unknown })._currentTransform = null;
+    });
+
     it('SVG export leaves out hidden layers and wraps layer opacity / blend', () => {
         setup([L('a', { visible: false }), L('b', { opacity: 0.5, blend: 'multiply' })]);
         const hidden = new fabric.Rect({ width: 10, height: 10, fill: '#ff0000' });
@@ -212,6 +228,41 @@ describe('layer compositor', () => {
         setup([L('a')], { underlay: () => [shown] });
         const svg = canvas.toSVG();
         expect(svg).toContain('rgb(0,0,255)');
+    });
+
+    it('SVG export clips a clipped layer to the layer below (BUG-231)', () => {
+        setup([L('base'), L('paint', { clip: true, blend: 'multiply' })]);
+        const base = new fabric.Rect({ width: 10, height: 10, fill: '#ff0000' });
+        const paint = new fabric.Rect({ width: 40, height: 40, fill: '#00ff00' });
+        Object.assign(base, { layerId: 'base' });
+        Object.assign(paint, { layerId: 'paint' });
+        canvas.add(base, paint);
+        const doc = new DOMParser().parseFromString(canvas.toSVG(), 'image/svg+xml');
+        const mask = doc.querySelector('mask')!;
+        const used = mask.querySelector('use')!.getAttribute('xlink:href')!.slice(1);
+        expect(doc.getElementById(used)!.innerHTML).toContain('rgb(255,0,0)');
+        const clipped = doc.querySelector(`g[mask="url(#${mask.id})"]`)!;
+        expect(clipped.innerHTML).toContain('rgb(0,255,0)');
+        expect(clipped.getAttribute('style')).toBe('mix-blend-mode: multiply');
+    });
+
+    it('master page underlay keeps its layer opacity and clipping (BUG-235)', () => {
+        const [low, high] = [obj('low', 'm1'), obj('high', 'm2')];
+        const underlay = Object.assign([low, high], {
+            layers: [L('m1', { opacity: 0.5 }), L('m2')],
+        });
+        setup([L('a')], { underlay: () => underlay });
+        renderTo(fakeCtx('main'));
+        expect(drawn).toEqual([expect.stringMatching(/^low@buf/), 'high@main']);
+
+        const blue = new fabric.Rect({ width: 5, height: 5, fill: '#0000ff' });
+        Object.assign(blue, { layerId: 'm1' });
+        uninstall();
+        canvas.dispose();
+        setup([L('a')], {
+            underlay: () => Object.assign([blue], { layers: [L('m1', { opacity: 0.5 })] }),
+        });
+        expect(canvas.toSVG()).toContain('<g opacity="0.5">');
     });
 
     it('page guides overlay: on the board only, never in exports', () => {

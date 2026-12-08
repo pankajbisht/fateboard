@@ -209,7 +209,7 @@ function styleNewPath(path: fabric.FabricObject | undefined, s: DrawState) {
         return;
     }
 
-    path.set({ perPixelTargetFind: true, targetFindTolerance: 4, isFreehand: true });
+    path.set({ perPixelTargetFind: true, isFreehand: true });
     if (path instanceof fabric.Path && s.canvas)
         finishFreehand(path, s, Math.max(12 / screenScale(s.canvas), s.width * 1.5));
     if (!usesRgbaColor(s.brush)) path.set('opacity', s.brushOpacity); // textures, spray, dots, pattern

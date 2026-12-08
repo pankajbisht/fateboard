@@ -185,6 +185,20 @@ Use `parts` mode to get keys, depths (draw order: higher = nearer), roles and bb
 - **Depth**: a part shows through when its depth is higher than the cloth over it (a shin through a long skirt).
   A cover's depth is based on everything it must cover, and on its limb's depth, not its own spot's.
 
+- **Shoe floating on the body in a kick** (BUG-320): the cloth's depth covered the kicking shin but not the foot.
+  `kickedOut` (`hangLoft.ts`) lifts that shin over the cloth only when the ankle is near hip height, the knee is open
+  (a knee strike folds back and looks right under the skirt) and the other foot is far below (not sitting). Leaving
+  the shin out of the cloth's depth is not enough: a nearer thigh still covers it.
+- **Far forearm cut flat on the shirt** (BUG-301): its average depth beat the torso's centre by a hair. A forearm not
+  clearly nearer than the torso (by its radius) stays just under it (`bentLimb.ts` `tucked`).
+- **Skin notch below a tank's armpit** (BUG-301): the panel covered the torso's side line; the armhole ink now runs
+  down to the panel's bottom corner (`mangaTank.ts`).
+- **Heavy coat steps out at elbow height** (BUG-301): its waist ring is not widened on a heavy torso.
+
+- **Skirt-coloured patch below a hem** (BUG-321): the hips loft's crotch ring follows each thigh well below the joint,
+  and showed past the hem on a lunge (front and side views). Under a skirt the loft ends at the joint ring and has no
+  crotch line (`mangaTorso.ts` `skirted`).
+
 ### Effects (wind, updraft, twirl, wet; 2026-11-27)
 - **Lift moved the whole hair off the head**: the field moved every hair point by how far it hung below the crown, so
   the cap and fringe (below the crown too) lifted and left a bald skull. Fix: `Field.start` (hair: two head radii, the
@@ -211,6 +225,9 @@ Use `parts` mode to get keys, depths (draw order: higher = nearer), roles and bb
 - **Tiny shapes smoothed and outlined**: three points through a smoothed outlined shell become a sausage (old lapels);
   small flat pieces (lapels, the bow) are sharp polygons with a thin edge. The hood is a low roll behind the neck, a
   high collar rides on the neck ring.
+- **Crossed forearms in "hands together" poses** (BUG-303: clap, namaste, worried, wai kru, laughing): the wrists were
+  past the midline. One shared `handsTogether` (`data/poseArms.ts`), angles searched on the rig for where the hand
+  centres land across builds; never a second copy of an arm constant in `poses.ts`.
 
 ## 4. Adding things (checklists)
 

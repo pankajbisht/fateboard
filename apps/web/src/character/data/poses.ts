@@ -1,3 +1,4 @@
+import { handsTogether } from './poseArms';
 import { MOVE_POSES } from '../combat/registry';
 import { mirrorPose } from '../rig/poseOps';
 import type { Pose } from '../schema/types';
@@ -27,7 +28,6 @@ const handToChin: Arm = { raise: 70, spread: 10, twist: -75, bend: 120 };
 const handToForehead: Arm = { raise: 60, spread: 120, twist: -90, bend: 120 };
 const handToEar: Arm = { raise: 80, twist: 0, bend: 140 };
 const handToMouth: Arm = { raise: 80, twist: -60, bend: 120 };
-const handsTogether: Arm = { raise: 30, spread: 60, twist: -75, bend: 130 };
 const handBehind: Arm = { spread: -10, twist: -135, bend: 70 };
 const relaxed: Arm = { spread: 2 };
 
@@ -117,6 +117,7 @@ const CORE_POSES: Pose[] = [
     pose('namaste', 'Namaste', 'gesture', ['namaste', 'greeting', 'pray'], {
         armL: handsTogether,
         armR: handsTogether,
+        head: { nod: 12 },
         hands: ['open', 'open'],
     }),
     pose('bow', 'Bow', 'gesture', ['bow', 'respect', 'greeting'], {

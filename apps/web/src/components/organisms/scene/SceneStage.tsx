@@ -16,13 +16,15 @@ import { sceneGuides } from '@/scene/render/guides';
 import { renderScene } from '@/scene/render/renderScene';
 import { ENVIRONMENTS } from '@/scene/sets/registry';
 import { svgPaint } from '../character/svgPaint';
+import { StageOverlay } from './StageOverlay';
+import { useCameraGestures } from './useCameraGestures';
 
 /**
  * The scene as the camera sees it (the same paths the page gets). Press a character or a prop to select it, drag
  * it to walk it on the ground (the drag follows the floor in perspective, one undo step per drag); arrow keys move
  * the selected one 10 cm (Shift: 50) as seen on screen (Up = away from the camera), [ and ] turn a character or
  * resize a prop, Delete removes a prop. A prop card from the Props tab drops where it lands. Guides are drawn on
- * top and never placed.
+ * top and never placed. The empty picture moves the camera (`useCameraGestures`).
  */
 const STEP = 10;
 
@@ -51,6 +53,7 @@ export function SceneStage() {
     const model = useMemo(() => (scene ? renderScene(scene) : null), [scene]);
     const lines = useMemo(() => (scene ? sceneGuides(scene, guides) : []), [scene, guides]);
     useEffect(() => () => cancelAnimationFrame(frame.current), []);
+    const camera = useCameraGestures(svg, scene);
     if (!scene || !model) return null;
 
     const { fills, defs } = svgPaint(model.items, uid, 5);
@@ -135,7 +138,10 @@ export function SceneStage() {
 
     const onKeyDown = (e: KeyboardEvent) => {
         const target = propSel ?? actor;
-        if (!target) return;
+        if (!target) {
+            camera.onKeyDown(e);
+            return;
+        }
         const k = e.shiftKey ? STEP * 5 : STEP;
         // left / right follow the screen, up / down go away from / toward the camera
         const yaw = (scene.camera.yaw * Math.PI) / 180;
@@ -206,7 +212,7 @@ export function SceneStage() {
         <div
             role="group"
             tabIndex={0}
-            aria-label="Scene stage. Arrow keys move the selection, [ and ] turn a character or resize a prop, Delete removes a prop."
+            aria-label="Scene stage. Arrow keys move the selection, [ and ] turn a character or resize a prop, Delete removes a prop. With nothing selected, arrows move the camera and plus or minus zoom."
             onKeyDown={onKeyDown}
             className="flex h-full w-full items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
         >
@@ -217,16 +223,30 @@ export function SceneStage() {
                 aria-label={`${scene.name}: ${env.name}, ${scene.actors.length} ${scene.actors.length === 1 ? 'character' : 'characters'}`}
                 preserveAspectRatio="xMidYMid meet"
                 className="h-full w-full touch-none select-none"
-                onPointerDown={() => {
+                onPointerDown={(e) => {
                     select(null);
                     selectProp(null);
+                    camera.onPointerDown(e);
                 }}
+                onContextMenu={(e) => e.preventDefault()}
                 onDragOver={onDragOver}
                 onDrop={onDrop}
-                onPointerMove={onMove}
-                onPointerUp={onUp}
-                onPointerCancel={onUp}
-                onLostPointerCapture={onUp}
+                onPointerMove={(e) => {
+                    onMove(e);
+                    camera.onPointerMove(e);
+                }}
+                onPointerUp={(e) => {
+                    onUp();
+                    camera.onPointerEnd(e);
+                }}
+                onPointerCancel={(e) => {
+                    onUp();
+                    camera.onPointerEnd(e);
+                }}
+                onLostPointerCapture={(e) => {
+                    onUp();
+                    camera.onPointerEnd(e);
+                }}
             >
                 {defs}
                 <clipPath id={`${uid}frame`}>
@@ -258,32 +278,7 @@ export function SceneStage() {
                         />
                     ))}
                 </g>
-                {lines.map((g) => (
-                    <path
-                        key={g.key}
-                        d={g.d}
-                        fill="none"
-                        strokeWidth={g.key === 'horizon' ? 1.6 : 0.8}
-                        strokeDasharray={g.key === 'grid' ? undefined : '6 5'}
-                        style={{ stroke: 'var(--color-primary-500)' }}
-                        opacity={g.key === 'grid' ? 0.45 : 0.8}
-                        pointerEvents="none"
-                    />
-                ))}
-                {box && box.x1 > box.x0 && box.y1 > box.y0 && (
-                    <rect
-                        x={box.x0}
-                        y={box.y0}
-                        width={box.x1 - box.x0}
-                        height={box.y1 - box.y0}
-                        rx={6}
-                        fill="none"
-                        strokeWidth={2}
-                        strokeDasharray="8 6"
-                        style={{ stroke: 'var(--color-primary-500)' }}
-                        pointerEvents="none"
-                    />
-                )}
+                <StageOverlay lines={lines} box={box} />
             </svg>
         </div>
     );

@@ -1,3 +1,5 @@
+import { SOLO_PRESETS, comboSeconds, parseSoloCombo, type SoloCombo } from './soloCombo';
+
 /**
  * Acting clips (docs/COMBAT_PACK.md "Acting clips", 2026-12-04, owner: "animation on a single character … posture,
  * eye, hair, mouth … on single, double and more characters"): what the chosen characters do, as four channels that
@@ -43,6 +45,13 @@ export const POSTURES = [
     { id: 'shadow-box', name: 'Punches (shadow boxing)', group: 'Fight', emotion: 'determined' },
     { id: 'kicks', name: 'Kicks and knees', group: 'Fight', emotion: 'determined' },
     { id: 'dodge', name: 'Dodge and weave', group: 'Fight', emotion: 'determined' },
+    {
+        id: 'combo',
+        name: 'Your combo (pick the moves)',
+        mouth: 'still',
+        group: 'Fight',
+        emotion: 'determined',
+    },
 ] as const;
 export const EYES = [
     { id: 'still', name: 'Eyes open' },
@@ -102,9 +111,13 @@ export interface Acting {
      * character (Character mode) always moves on the spot.
      */
     across?: boolean;
+    /** the moves of the `combo` motion; its length sets `seconds` */
+    combo?: SoloCombo;
 }
 
 export const ACTING_SECONDS = { min: 1, max: 10 } as const;
+/** the longest clip a combo or a sequence of actions may make */
+export const LONG_SECONDS = 20;
 
 export const DEFAULT_ACTING: Acting = {
     posture: 'breathe',
@@ -122,12 +135,17 @@ export function parseActing(raw: unknown): Acting | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     const s = typeof r.seconds === 'number' && Number.isFinite(r.seconds) ? r.seconds : 4;
+    const posture = pick(r.posture, POSTURES, DEFAULT_ACTING.posture);
+    const combo = posture === 'combo' ? (parseSoloCombo(r.combo) ?? SOLO_PRESETS[0]) : null;
     return {
-        posture: pick(r.posture, POSTURES, DEFAULT_ACTING.posture),
+        posture,
         eyes: pick(r.eyes, EYES, DEFAULT_ACTING.eyes),
         mouth: pick(r.mouth, MOUTHS, DEFAULT_ACTING.mouth),
         hair: pick(r.hair, HAIRS, DEFAULT_ACTING.hair),
-        seconds: Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, Math.round(s))),
+        seconds: combo
+            ? comboSeconds(combo)
+            : Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, Math.round(s))),
+        ...(combo ? { combo: parseSoloCombo(combo)! } : {}),
         ...(r.across === false ? { across: false } : {}),
     };
 }

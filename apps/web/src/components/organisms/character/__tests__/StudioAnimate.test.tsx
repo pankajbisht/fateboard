@@ -119,6 +119,7 @@ describe('Animate tab', () => {
         await waitFor(() => expect(useStore.getState().characterStudioOpen).toBe(false));
         expect(place.solo).toHaveBeenCalledWith(
             expect.objectContaining({ posture: 'wave', seconds: 2 }),
+            undefined,
         );
     });
 
@@ -138,7 +139,7 @@ describe('Animate tab', () => {
         expect(screen.queryByRole('option', { name: 'Take turns talking' })).toBeNull();
         fireEvent.keyDown(screen.getByRole('combobox', { name: 'Mouth' }), { key: 'Escape' });
 
-        pick('Who moves', `Everyone (${ids.length})`);
+        fireEvent.click(screen.getByRole('radio', { name: 'Group' }));
         pick('Mouth', 'Take turns talking');
         fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
         expect(screen.getByRole('img', { name: 'Animation preview' })).toBeTruthy();

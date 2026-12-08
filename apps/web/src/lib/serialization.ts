@@ -40,6 +40,7 @@ export const CUSTOM_PROPS = [
     'filterState', // image filters panel
     'animId', // animation tracks
     'isFreehand', // brush strokes
+    'perPixelTargetFind', // strokes are picked by their ink, also after a reload (BUG-315)
     'layerBlur', // layer blur radius (lib/canvas/layerBlur)
     'paintStack', // extra fills and strokes, inner shadow (lib/paintStack)
     'layerId', // the page layer an object sits on (lib/canvas/docLayers)
@@ -61,6 +62,7 @@ export const CUSTOM_PROPS = [
     'verticalText', // a text shown vertically (lib/text/verticalText) …
     'verticalSource', // … and what was typed (store/comicVerticalText)
     'fillBeforeTone', // the fill a tone replaced (Remove tone puts it back)
+    'arrowHeads', // trailing arrowheads of a Pen path, drawn solid (lib/canvas/solidArrowHeads)
     'comicPanel', // comic panel frame (border) …
     'comicPanelArea', // … and its fill twin on the clip base layer
     'panelId', // links a frame to its twin

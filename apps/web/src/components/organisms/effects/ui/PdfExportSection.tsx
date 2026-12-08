@@ -1,3 +1,4 @@
+import { documentPages } from '@/lib/document/pageSetup';
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store';
@@ -59,7 +60,8 @@ export function PdfExportSection() {
     const run = async () => {
         const state = useStore.getState();
         const start = state.currentPageId;
-        const ids = scope === 'all' ? state.pages.map((p) => p.id) : start ? [start] : [];
+        const all = () => documentPages(state.pages, start, state.pageRole).map((p) => p.id);
+        const ids = scope === 'all' ? all() : start ? [start] : [];
         if (ids.length === 0) return;
         setError(null);
         setProgress(0);

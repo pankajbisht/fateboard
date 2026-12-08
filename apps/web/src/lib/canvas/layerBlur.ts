@@ -18,6 +18,8 @@ import { boxBlurRGBA } from './boxBlur';
 export const LAYER_BLUR_MAX = 100;
 /** The JS fallback never allocates an offscreen side larger than this (the blur hides the down-scale). */
 const FALLBACK_MAX_SIDE = 2048;
+/** … and never blurs wider than this: a larger blur is done on a smaller copy, which looks the same. */
+const FALLBACK_BLUR_PX = 4;
 const INSTALLED = '__fbLayerBlur';
 
 type Matrix2D = { a: number; b: number; c: number; d: number; e: number; f: number };
@@ -118,7 +120,7 @@ function renderWithJsBlur(
     if (!t) return render.call(obj, ctx);
     const box = deviceBox(obj, t, Math.ceil(px * 3));
     if (box.w < 1 || box.h < 1) return;
-    const k = Math.min(1, FALLBACK_MAX_SIDE / Math.max(box.w, box.h));
+    const k = Math.min(1, FALLBACK_MAX_SIDE / Math.max(box.w, box.h), FALLBACK_BLUR_PX / px);
     const off = document.createElement('canvas');
     off.width = Math.max(1, Math.round(box.w * k));
     off.height = Math.max(1, Math.round(box.h * k));
@@ -132,6 +134,8 @@ function renderWithJsBlur(
     octx.putImageData(img, 0, 0);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // the object set its blend mode on the offscreen copy, where there is nothing to blend with
+    if (obj.globalCompositeOperation) ctx.globalCompositeOperation = obj.globalCompositeOperation;
     ctx.drawImage(off, box.x, box.y, box.w, box.h);
     ctx.restore();
 }

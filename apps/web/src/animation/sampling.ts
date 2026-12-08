@@ -220,6 +220,16 @@ export function sampleTrack(track: Track, t: number): PropValues {
     return out as PropValues;
 }
 
+/**
+ * Sampled values as an object may take them: Fabric mirrors an object given a negative scale, so an overshooting
+ * shrink stops at 0 (BUG-251).
+ */
+export function unmirrored<T extends PropValues>(values: T): T {
+    if (values.scaleX !== undefined) values.scaleX = Math.max(0, values.scaleX);
+    if (values.scaleY !== undefined) values.scaleY = Math.max(0, values.scaleY);
+    return values;
+}
+
 /** Props that appear in at least one keyframe of the track, in canonical order. */
 export function usedProps(track: Track): AnimProp[] {
     return ANIMATABLE_PROPS.filter((p) => propIndex(track.keyframes, p) !== null);

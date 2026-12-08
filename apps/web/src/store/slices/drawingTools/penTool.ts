@@ -29,7 +29,7 @@ import {
 } from '@/lib/canvas/penPath';
 import { screenScale } from '@/lib/canvas/screenScale';
 import { findContinuable, replacePathGeometry } from './penContinue';
-import { penArrowData, penStrokeProps, type PenMode, type PenStyle } from './penStyle';
+import { ARROWS, penArrowData, penStrokeProps, type PenMode, type PenStyle } from './penStyle';
 import { shapedOutline } from '@/lib/canvas/penShape';
 import {
     distance,
@@ -218,7 +218,8 @@ export function createPenTool(deps: PenToolDeps) {
                     strokeDashArray: null,
                 }),
             });
-            Object.assign(path, { customType: 'shape', name: 'Path' });
+            const arrowHeads = close || outline ? 0 : ARROWS.indexOf(style.arrow); // none, end, both
+            Object.assign(path, { customType: 'shape', name: 'Path', arrowHeads });
             canvas.add(path); // history + autosave + layers follow object:added
             select(canvas, path, keepTool);
         } catch (error) {

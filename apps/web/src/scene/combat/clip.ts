@@ -1,3 +1,9 @@
+import { applyCameraMove, type CameraMoveId } from '../camera/moves';
+import { hashId } from '@/character/acting/act';
+import { posturePose } from '@/character/acting/posture';
+import { LONG_DRAWINGS, MAX_DRAWINGS } from '@/character/acting/act';
+import { speedRate } from '@/character/acting/soloCombo';
+import { introSeconds, introTrack, type FightIntro } from './intro';
 import { apply, rotY, type V3 } from '@/character/rig/math';
 import type { Pose } from '@/character/schema/types';
 import { distanceOf, makeView, project, type P2, type View } from '../camera/projection';
@@ -17,18 +23,20 @@ import { EXCHANGES } from './exchanges';
 
 /**
  * A fight clip (docs/COMBAT_PACK.md, timeline playback; owner decision Q1: baked, cached drawings): a combo baked
- * into one scene per drawn frame. The place is drawn once (`base`: the set, props and everyone else); each frame
- * holds only the two fighters, their impact effects and the camera shake. Fighter `a` stays on the left: when `b`
+ * into one scene per drawn frame. The place is drawn once (`base`: the set and props); each frame
+ * holds the people (the two fighters and anyone watching), the impact effects and the camera shake. Fighter `a` stays on the left: when `b`
  * attacks, the exchange is turned half round the centre (positions and facing), which keeps both stances true.
  * Pure: the page side (`scene/board.ts`) turns it into Fabric drawings once, the timeline only picks one.
  */
 export interface ClipFrame {
-    /** only the fighters; with `full`, the whole picture through its own (zooming) camera */
+    /** only the people; with `full`, the whole picture through its own (zooming) camera */
     scene: Scene;
     full?: boolean;
     fx: FxShape[];
     /** camera shake offset in frame units */
     shake: [number, number];
+    /** the effects as another camera sees them (a moving camera redraws them) */
+    redraw?: (view: View) => FxShape[];
 }
 
 export interface FightClip {
@@ -45,6 +53,12 @@ export interface FightClip {
 }
 
 export interface ClipOptions {
+    /** what the people not fighting do (missing: they stand still) */
+    others?: 'cheer' | 'clap';
+    /** how the camera moves through the clip (missing: it holds still; a knockout zooms) */
+    camera?: CameraMoveId;
+    /** what the fighters do before the first exchange */
+    intro?: FightIntro;
     intensity?: FxIntensity | 'off';
     effects?: Partial<FxToggles>;
     /** at most this many drawings (memory on a 4 GB phone): longer combos are drawn at a lower frame rate */
@@ -142,8 +156,11 @@ export function buildFightClip(
     const on: FxToggles = { ...FX_ALL_ON, ...o.effects };
     const baked = bakeCombo(a0.character.body, b0.character.body, combo, { hitStop: on.hitStop });
     if (!baked.a.length || !baked.steps.length) return null;
-    const max = Math.max(12, o.maxDrawings ?? 72);
-    const every = Math.ceil(baked.a.length / max);
+    const rate = speedRate(combo.speed ?? 'normal');
+    const lead = o.intro ? introSeconds(o.intro) : 0;
+    const max = Math.max(12, o.maxDrawings ?? (lead ? LONG_DRAWINGS : MAX_DRAWINGS));
+    // the walk in plays at the same drawing rate as the fight, so it shares the drawings
+    const every = Math.ceil((baked.a.length + lead * BAKE_FPS * rate) / max);
     const cx = (a0.x + b0.x) / 2;
     const cz = (a0.z + b0.z) / 2;
     const v = makeView(scene.camera, scene.frame.aspect);
@@ -181,14 +198,15 @@ export function buildFightClip(
         ];
         const { fx, shake } = fxAt(v, i);
         if (baked.steps.some((s) => s.hit >= i && s.hit < i + every)) hits.push(frames.length);
-        frames.push({ scene: bare(scene, actors), fx, shake });
+        frames.push({ scene: bare(scene, actors), fx, shake, redraw: (vw) => fxAt(vw, i).fx });
     }
     // a knockout ends on a slow push-in: from its impact on, frames are drawn whole through a zooming camera
     const others = scene.actors.filter((x) => x.id !== aId && x.id !== bId);
     const koStep = baked.steps.find(
         (st) => EXCHANGES.all.find((x) => x.id === st.exchange)?.defend === 'cs-knockdown',
     );
-    const koFrom = koStep ? frames.findIndex((_, i) => i * every >= koStep.hit) : -1;
+    // a chosen camera move takes the place of the knockout's own zoom
+    const koFrom = koStep && !o.camera ? frames.findIndex((_, i) => i * every >= koStep.hit) : -1;
     if (koStep && koFrom >= 0) {
         const at = placement(koStep, cx, cz);
         const point = toWorld(at.attacker === 'a' ? at.a : at.b, koStep.impact);
@@ -204,17 +222,59 @@ export function buildFightClip(
             f.shake = zoomed.shake;
         }
     }
+    // before the first exchange: the fighters come in, at the same drawing rate
+    let intro = 0;
+    if (o.intro && lead) {
+        intro = Math.max(2, Math.round((lead * BAKE_FPS * rate) / every));
+        const at = placement(baked.steps[0], cx, cz);
+        const first = introTrack(a0, at.a, baked.a[0], o.intro, intro);
+        const second = introTrack(b0, at.b, baked.b[0], o.intro, intro);
+        frames.unshift(
+            ...first.map(({ pose, ...to }, i): ClipFrame => {
+                const { pose: other, ...there } = second[i];
+                const actors = [withPose(a0, to, pose, b0.id), withPose(b0, there, other, a0.id)];
+                return { scene: bare(scene, actors), fx: [], shake: [0, 0] };
+            }),
+        );
+    }
     // the nearest the fighters ever come to the camera, less a body depth: set pieces nearer than that are in front
     let near = Infinity;
     for (const f of frames)
-        for (const x of f.scene.actors) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
+        for (const x of f.scene.actors)
+            if (x.id === aId || x.id === bId) near = Math.min(near, distanceOf(v, [x.x, 100, x.z]));
     near = Number.isFinite(near) ? near - 40 : 0;
-    return {
-        base: bare(scene, others),
+    // everyone else is drawn with every frame: the set layer draws no actors (BUG-302). With `others` they
+    // cheer or clap, each in their own time; else they stand as they are
+    if (others.length) {
+        const seconds = frames.length / ((BAKE_FPS / every) * rate);
+        frames.forEach((f, i) => {
+            const watching = !o.others
+                ? others
+                : others.map((x) => ({
+                      ...x,
+                      character: {
+                          ...x.character,
+                          rig: {
+                              pose: posturePose(
+                                  o.others!,
+                                  x.character.rig.pose,
+                                  { i, n: frames.length, seconds, lag: (hashId(x.id) % 100) / 100 },
+                                  x.character.body,
+                              ).pose,
+                          },
+                      },
+                  }));
+            const rest = f.scene.actors.filter((x) => !others.some((w) => w.id === x.id));
+            f.scene = { ...f.scene, actors: [...watching, ...rest] };
+        });
+    }
+    const clip: FightClip = {
+        base: bare(scene, []),
         frames,
-        fps: BAKE_FPS / every,
-        hits,
+        fps: (BAKE_FPS / every) * rate,
+        hits: hits.map((h) => h + intro),
         near,
-        fullFrom: koStep && koFrom >= 0 ? koFrom : frames.length,
+        fullFrom: koStep && koFrom >= 0 ? koFrom + intro : frames.length,
     };
+    return applyCameraMove(clip, scene, o.camera);
 }

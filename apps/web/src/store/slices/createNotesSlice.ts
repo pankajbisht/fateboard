@@ -81,6 +81,13 @@ export interface NotesSlice {
 }
 
 type NotesCanvas = Canvas & { pageNotes?: PageNote[] };
+/** Resolves after the next frame has been drawn (at once without animation frames: tests, workers). */
+const afterPaint = () =>
+    new Promise<void>((done) =>
+        typeof requestAnimationFrame === 'function'
+            ? requestAnimationFrame(() => requestAnimationFrame(() => done()))
+            : done(),
+    );
 type Peers = NotesSlice & {
     canvas?: NotesCanvas | null;
     activeTool?: string;
@@ -340,6 +347,8 @@ export const createNotesSlice: SliceCreator<NotesSlice> = (set, get, store) => {
                 if (pageId && pageId !== peers().currentPageId) {
                     get().setActiveNote(null); // recorded / dropped before the page is saved
                     await peers().switchPage?.(pageId);
+                    // the board re-fits the new page's size before the view can be centred on it (BUG-245)
+                    await afterPaint();
                 }
                 const c = peers().canvas;
                 const note = c?.pageNotes?.find((n) => n.id === id);

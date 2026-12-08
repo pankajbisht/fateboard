@@ -287,3 +287,17 @@ components/organisms/scene/        Scene mode UI inside the Character Studio
 | Pose capture from a photo (MediaPipe) | Not built                                                                                                                                                                                                                                  | Model download of several MB, WASM + GPU paths, privacy questions; the 120-pose search plus the pose editor cover it. Revisit with the backend (docs/BACKEND.md) |
 | Timeline integration                  | A placed scene or character is one Fabric group, so the existing timeline already moves, scales, turns and fades it. Pose animation (phase 10): keyframes hold poses, playback swaps cached drawings (stepped); tweening poses comes later | Swapping a cached drawing is cheap; re-rendering every frame is not                                                                                              |
 | Order of the remaining phases         | 6 world → 7 backgrounds → 8 groups (contact poses wait for phase 3) → 2 face → 9 styles → 3 content → 10 crowds / export → 4 import → 5 polish                                                                                             | The owner's priority is scenes and backgrounds; the scene pipeline is the riskiest architecture, so it goes first while the character model is still small       |
+
+## 11. Camera by hand and in clips (2026-12-07)
+
+Owner: "camera system is not good".
+
+- **By hand** (`scene/camera/control.ts`, `useCameraGestures`): drag the empty picture to circle the cast, Shift /
+  right / middle drag to slide, wheel or pinch to come closer; arrows and + / − with nothing selected. One drag is one
+  undo step. The Camera tab's Turn and Tilt now orbit the cast (they turned the camera on the spot), plus **Distance**
+  and **Frame everyone**.
+- **In clips** (`scene/camera/moves.ts`, Animate > Camera in the clip): push in, pull out, circle round, follow them,
+  and for fights close in on each hit. Every frame is then drawn whole with the effects remade for its camera (so
+  long clips are drawn softer: the frame cache's budget). A chosen move replaces the knockout zoom.
+- **Not yet**: start and end shots of your own, a preview of the export camera (`animation/camera.ts`) on the board,
+  camera moves in Character mode.

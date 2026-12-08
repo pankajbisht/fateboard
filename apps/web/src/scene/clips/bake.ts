@@ -1,15 +1,20 @@
 import { actCharacter, actTiming, hashId } from '@/character/acting/act';
 import { faceTracks } from '@/character/acting/face';
-import { ACTING_SECONDS, reachesFar } from '@/character/acting/types';
+import { ACTING_SECONDS, LONG_SECONDS, reachesFar } from '@/character/acting/types';
 import { PX_PER_CM } from '@/character/render/pageScale';
 import { renderCharacter } from '@/character/render/renderCharacter';
 import { characterSvg } from '@/character/render/toSvg';
+import { sequenceTrack, stepsSeconds } from '@/character/acting/sequence';
 import { clampSeconds, samplePoseTrack } from '@/character/rig/poseTrack';
+import { project, viewMatrix } from '@/character/render/camera';
 import type { Character, CharacterCamera } from '@/character/schema/types';
 import { seeded } from '@fateboard/core/random';
 import { buildActingClip } from '../acting/clip';
+import { buildPairClip } from '../acting/pairClip';
+import { soloFx } from '../acting/soloFx';
 import { FRAME_W, SCENE_PX } from '../camera/projection';
 import { buildFightClip, type FightClip } from '../combat/clip';
+import { fxSvg } from '../fx/impact';
 import { renderScene } from '../render/renderScene';
 import { sceneSvg } from '../render/toSvg';
 import type { SceneDrawable } from '../render/types';
@@ -51,10 +56,14 @@ export interface BakedClip {
 
 /** Screentone cell on the page, px (the Comic tone the vector drawings get, `character/board.ts`). */
 const TONE_PX = 6;
+/** The frame height the effect shapes are sized for (their line widths are in its pixels). */
+const FX_HEIGHT = 720;
 
 /** The clip a scene recipe bakes (null when it no longer fits its scene). */
 export function bakeSceneRecipe(r: ClipRecipe): FightClip | null {
     if (r.kind === 'character' || r.kind === 'keys') return null;
+    if (r.kind === 'pair')
+        return buildPairClip(r.scene, r.a, r.b, r.action, r.seconds, { camera: r.camera });
     return r.kind === 'acting'
         ? buildActingClip(r.scene, r.ids, r.acting, r.options)
         : buildFightClip(r.scene, r.a, r.b, r.combo, r.options);
@@ -126,21 +135,41 @@ function bakeScene(clip: FightClip): BakedClip {
 }
 
 function bakeCharacter(r: CharacterClipRecipe): BakedClip {
-    const seconds = Math.min(ACTING_SECONDS.max, Math.max(ACTING_SECONDS.min, r.acting.seconds));
+    const wanted = r.steps ? stepsSeconds(r.steps) : r.acting.seconds;
+    const seconds = Math.min(LONG_SECONDS, Math.max(ACTING_SECONDS.min, wanted));
     const { n, fps } = actTiming(seconds);
     const timed = { ...r.acting, seconds };
     const seed = hashId(r.character.id);
-    const face = faceTracks(timed, n, fps, seeded(seed), r.character.face, null);
+    const own = r.steps && sequenceTrack(r.character, timed, r.steps, n, seconds, seed);
+    const face = own?.face ?? faceTracks(timed, n, fps, seeded(seed), r.character.face, null);
+    const now = (i: number) => own?.moments[i] ?? { acting: timed, beat: { i, n, seconds, seed } };
     // the hair blows on top of the character's own wind, its way (Effects tab)
     const wind = { base: r.character.effects?.wind ?? 0, dir: r.character.effects?.windDir ?? 0 };
     // on its own the character walks or runs on the spot (there is no floor to cross)
     const at = (i: number): Character =>
-        actCharacter(r.character, timed, face[i], { i, n, seconds, seed }, wind);
+        actCharacter(r.character, now(i).acting, face[i], now(i).beat, wind, own?.body[i]);
     // the views of a dozen frames; every frame for steps, jumps and kicks, whose far reach lasts a frame or two
-    const step = reachesFar(r.acting.posture) ? 1 : Math.max(1, Math.floor(n / 12));
+    const far = (r.steps ?? [r.acting]).some((s) => reachesFar(s.posture));
+    const step = far ? 1 : Math.max(1, Math.floor(n / 12));
     const sampled: number[] = [];
     for (let i = 0; i < n; i += step) sampled.push(i);
-    return figureClip(at, n, fps, r.camera, sampled);
+    // motion lines of a combo, in the camera's view of the character
+    const view = viewMatrix(r.camera);
+    const effects = (i: number, height: number) => {
+        const k = FX_HEIGHT / height;
+        const shapes = soloFx(
+            r.character.body,
+            now(i).acting,
+            now(i).beat,
+            (p) => {
+                const q = project(view, p);
+                return [q[0] * k, q[1] * k];
+            },
+            FX_HEIGHT,
+        );
+        return shapes.length ? `<g transform="scale(${1 / k})">${fxSvg(shapes)}</g>` : '';
+    };
+    return figureClip(at, n, fps, r.camera, sampled, effects);
 }
 
 /** Keyed poses (pro animation phase 5): each drawing is the track's pose at its time, the face as it is. */
@@ -170,6 +199,8 @@ function figureClip(
     fps: number,
     camera: CharacterCamera,
     sampled: number[],
+    /** drawn over the figure on frame `i`, `height` = the frame's height in rig units */
+    effects?: (i: number, height: number) => string,
 ): BakedClip {
     const u: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
     for (const i of sampled) {
@@ -187,13 +218,14 @@ function figureClip(
         meta: { width, height, count: n, fps, hits: [], fullFrom: n },
         base: null,
         over: null,
-        frame: (i) => ({
-            svg: characterSvg(renderCharacter(at(i), camera), Math.round(height), {
+        frame: (i) => {
+            const svg = characterSvg(renderCharacter(at(i), camera), Math.round(height), {
                 view,
                 toneCell: TONE_PX / PX_PER_CM,
-            }),
-            box: [0, 0, width, height],
-        }),
+            });
+            const over = effects?.(i, view[3]) ?? '';
+            return { svg: svg.replace('</svg>', `${over}</svg>`), box: [0, 0, width, height] };
+        },
     };
 }
 

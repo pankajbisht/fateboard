@@ -1,7 +1,13 @@
 // @vitest-environment node
 /** BUG-108: the design board draws at the screen's density, within the browser's canvas limit. */
 import { describe, expect, it } from 'vitest';
-import { MAX_BACKSTORE_AREA, MAX_BACKSTORE_PX, boardDensity, isAppleTouch } from './renderRatio';
+import {
+    MAX_BACKSTORE_AREA,
+    MAX_BACKSTORE_PX,
+    boardDensity,
+    isAppleTouch,
+    exportScale,
+} from './renderRatio';
 
 const IPHONE = {
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15',
@@ -51,5 +57,14 @@ describe('isAppleTouch (BUG-238: only there is a canvas limited by area)', () =>
         expect(isAppleTouch(MAC)).toBe(false);
         expect(isAppleTouch(WINDOWS_TOUCH)).toBe(false);
         expect(isAppleTouch(undefined)).toBe(false);
+    });
+});
+
+describe('export scale (BUG-316)', () => {
+    it('lowers the scale to fit the area limit, and only then', () => {
+        expect(exportScale(2, 1000, 1000, Infinity)).toBe(2);
+        expect(exportScale(2, 1000, 1000, MAX_BACKSTORE_AREA)).toBe(2);
+        const k = exportScale(4, 4096, 2048, MAX_BACKSTORE_AREA);
+        expect(4096 * k * 2048 * k).toBeCloseTo(MAX_BACKSTORE_AREA);
     });
 });

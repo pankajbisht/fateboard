@@ -122,7 +122,7 @@ changed code:
 1. Create `src/components/organisms/<feature>/ui/<Feature>Panel.tsx` (+ `index.ts`). Read state with selectors;
    call store actions.
 2. Add an item to `organisms/editorsidebar/editorsidebar.config.tsx`:
-   `{ id: '<feature>', label, icon: 'fa-solid fa-…', kind: 'panel', panel: <FeaturePanel />, activateTool?: '<tool>' }`.
+   `{ id: '<feature>', label, icon: '<IconName>', kind: 'panel', panel: <FeaturePanel />, activateTool?: '<tool>' }`.
 3. If it needs props, wrap it in a small container component that reads them from the store. Do not render a
    props-driven panel without props (BUG-041).
 

@@ -1,3 +1,4 @@
+import { documentPages } from '@/lib/document/pageSetup';
 import { useStore } from '@store';
 import { applyTimelineAt, clipsReady } from '@/animation/clips';
 import { parseAudioClips } from '@/animation/audio/audioClip';
@@ -23,7 +24,8 @@ export async function runScenesExport(
     const startPage = st.currentPageId;
     const startTime = st.currentTime;
     st.pause();
-    const scenes: SceneSpec[] = st.pages.map((page) => {
+    const pages = documentPages(st.pages, startPage, st.pageRole);
+    const scenes: SceneSpec[] = pages.map((page) => {
         const open = page.id === startPage;
         const duration = open ? st.animDuration : (page.animation?.duration ?? 0);
         const tracks = open ? st.tracks : (page.animation?.tracks ?? {});

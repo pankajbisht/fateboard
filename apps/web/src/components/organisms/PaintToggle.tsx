@@ -87,14 +87,14 @@ export function PaintToggle({ paint }: { paint: PaintKind }) {
                 />
                 {/* … and on hover, what a click does: add (+) or remove (red slash) */}
                 {applicable && (
-                    <Icon
-                        name={`${paint}-${none ? 'add' : 'remove'}`}
-                        size="1rem"
-                        className={clsx(
-                            'col-start-1 row-start-1 hidden group-hover:inline-block',
-                            none && 'text-primary-ink',
-                        )}
-                    />
+                    // Icon is inline-block itself, which beats `hidden`: the wrapper hides it (BUG-230)
+                    <span className="col-start-1 row-start-1 hidden group-hover:inline-flex">
+                        <Icon
+                            name={`${paint}-${none ? 'add' : 'remove'}`}
+                            size="1rem"
+                            className={clsx(none && 'text-primary-ink')}
+                        />
+                    </span>
                 )}
             </button>
         </Tooltip>

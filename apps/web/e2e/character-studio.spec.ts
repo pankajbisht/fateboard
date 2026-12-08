@@ -61,9 +61,14 @@ test('make a character, pose and turn it, place it; it stays after a reload and 
     const b = await page.evaluate(() => window.__fateboard!.bounds(0));
     const box = (await editor.settledCanvasBox())!;
     const k = box.width / b.canvasWidth;
-    await page.mouse.click(box.x + (b.left + b.width / 2) * k, box.y + (b.top + b.height / 2) * k);
-    await editor.openPanel('Characters');
-    await page.getByRole('button', { name: 'Edit Meera' }).click();
+    const at = [box.x + (b.left + b.width / 2) * k, box.y + (b.top + b.height / 2) * k] as const;
+    // right-click offers the studio; double-click opens it
+    await page.mouse.click(...at, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Edit character' }).click();
+    await expect(studio.getByRole('button', { name: 'Update on page' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(studio).toHaveCount(0);
+    await page.mouse.dblclick(...at);
     await expect(studio.getByRole('button', { name: 'Update on page' })).toBeVisible();
     await studio.getByRole('radio', { name: 'Look' }).click();
     await studio.getByRole('combobox', { name: 'Hair style' }).click();

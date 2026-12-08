@@ -115,3 +115,39 @@ describe('installLayerBlur (Fabric patch)', () => {
         expect(rect().toSVG()).not.toContain('feGaussianBlur');
     });
 });
+
+describe('JS blur fallback (BUG-224)', () => {
+    it('blurs a smaller copy for a large radius and keeps the blend mode', () => {
+        setCanvasFilterSupportForTests(false);
+        const sizes: number[] = [];
+        const off = {
+            setTransform: vi.fn(),
+            transform: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            getImageData: (_x: number, _y: number, w: number, h: number) => {
+                sizes.push(w);
+                return { data: new Uint8ClampedArray(w * h * 4) };
+            },
+            putImageData: vi.fn(),
+        };
+        const get = vi
+            .spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockReturnValue(off as never);
+        const r = rect({ layerBlur: 20, globalCompositeOperation: 'multiply' });
+        vi.spyOn(r, 'drawObject').mockImplementation(() => {});
+        r.set('objectCaching', false);
+        const painted: string[] = [];
+        const ctx = Object.assign(recordingCtx().ctx, {
+            drawImage: () => painted.push(ctx.globalCompositeOperation),
+            setTransform: vi.fn(),
+        });
+        (ctx as unknown as Record<string, unknown>).transform = vi.fn();
+        r.render(ctx);
+        get.mockRestore();
+
+        // 20 × context scale 2 = 40 device px: drawn at a tenth (blur 4 px there)
+        expect(sizes[0]).toBeLessThan(60);
+        expect(painted).toEqual(['multiply']);
+    });
+});

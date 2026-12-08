@@ -1,4 +1,4 @@
-import type { Canvas, TMat2D } from 'fabric';
+import type { Canvas, FabricObject, TMat2D } from 'fabric';
 import { celIdOf, isCelLayer } from '@/lib/canvas/cels';
 import { isLayerVisible, type DocLayer } from '@/lib/canvas/docLayers';
 import { getAnimId, type Tracks } from '../engine';
@@ -49,15 +49,28 @@ export interface OverlayInput {
     motionPath: boolean;
 }
 
+const NO_LAYERS: DocLayer[] = [];
+
+/** Shown itself, and not on a hidden page layer (BUG-248). */
+function isShown(obj: FabricObject, layers: DocLayer[]): boolean {
+    if (obj.visible === false) return false;
+    const id = (obj as { layerId?: string }).layerId;
+    return !layers.some((l) => l.id === id) || isLayerVisible(layers, id!);
+}
+
 /** Animated objects on the board: tracks that are not muted, with keyframes, whose object is shown. */
-export function animatedObjects(canvas: Canvas, tracks: Tracks): Animated[] {
+export function animatedObjects(
+    canvas: Canvas,
+    tracks: Tracks,
+    layers: DocLayer[] = NO_LAYERS,
+): Animated[] {
     const ids = Object.keys(tracks);
     if (!ids.length) return [];
     const out: Animated[] = [];
     for (const obj of canvas.getObjects()) {
         const id = getAnimId(obj);
         const track = id ? tracks[id] : undefined;
-        if (track && !track.muted && track.keyframes.length && obj.visible !== false)
+        if (track && !track.muted && track.keyframes.length && isShown(obj, layers))
             out.push({ obj, track });
     }
     return out;
@@ -68,7 +81,7 @@ export function animatedObjects(canvas: Canvas, tracks: Tracks): Animated[] {
  * hidden now included: the ghost of another time shows them).
  */
 export function ghostItems(canvas: Canvas, tracks: Tracks, layers: DocLayer[]): GhostItem[] {
-    const animated = animatedObjects(canvas, tracks);
+    const animated = animatedObjects(canvas, tracks, layers);
     const objects = canvas.getObjects();
     const cels = new Map(
         layers.filter((l) => isCelLayer(l) && isLayerVisible(layers, l.id)).map((l) => [l.id, l]),
@@ -94,7 +107,7 @@ export function ghostItems(canvas: Canvas, tracks: Tracks, layers: DocLayer[]): 
         };
         for (const obj of objects) {
             const id = getAnimId(obj);
-            if (!id || !hangs(obj) || obj.visible === false) continue;
+            if (!id || !hangs(obj) || !isShown(obj, layers)) continue;
             const item = byObj.get(obj) ?? { obj };
             item.rigAt = (t) => poseAt(t).get(id);
             byObj.set(obj, item);
@@ -102,8 +115,6 @@ export function ghostItems(canvas: Canvas, tracks: Tracks, layers: DocLayer[]): 
     }
     return [...byObj.values()];
 }
-
-const NO_LAYERS: DocLayer[] = [];
 
 const sameKey = (a: unknown[], b: unknown[]) =>
     a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
@@ -178,7 +189,7 @@ export function createAnimationOverlay(
         const all = wantGhosts ? ghostItems(s.canvas, s.tracks, layers) : [];
         const items = wantGhosts
             ? all.filter((i): i is Animated => !!i.track)
-            : animatedObjects(s.canvas, s.tracks);
+            : animatedObjects(s.canvas, s.tracks, layers);
         if (!items.length && !all.length) return;
         const m = ctx.getTransform();
         const scale = Math.hypot(m.a, m.b) || 1;
@@ -202,11 +213,8 @@ export function createAnimationOverlay(
                 o.after,
                 zoomStep,
             ];
-            // no ghost for objects inside a selection or group (their positions are relative to it,
-            // BUG-250) nor for a text being typed in (swapping its text would move the cursor)
-            const free = all.filter(
-                (i) => !i.obj.group && !(i.obj as { isEditing?: boolean }).isEditing,
-            );
+            // no ghost for a text being typed in (swapping its text would move the cursor)
+            const free = all.filter((i) => !(i.obj as { isEditing?: boolean }).isEditing);
             key.push(...free.map((i) => i.obj));
             if (!sameKey(key, ghostKey)) {
                 dropGhosts();
@@ -217,7 +225,7 @@ export function createAnimationOverlay(
         }
 
         if (s.motionPath) {
-            const key: unknown[] = [s.tracks, s.fps, ...objs];
+            const key: unknown[] = [s.tracks, s.fps, layers, ...objs];
             if (!sameKey(key, pathKey)) {
                 pathKey = key;
                 paths = [];

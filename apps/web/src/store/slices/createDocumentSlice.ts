@@ -251,12 +251,8 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get, store
                             (o) => !isLayerHelper(o) && isLayerVisible(layers, leaf(o)),
                         );
                         numberFields(shown, num);
-                        master = {
-                            id,
-                            json,
-                            num,
-                            objects: sortByRank(shown, (o) => rank.get(leaf(o)) ?? 0) ?? shown,
-                        };
+                        const sorted = sortByRank(shown, (o) => rank.get(leaf(o)) ?? 0) ?? shown;
+                        master = { id, json, num, objects: Object.assign(sorted, { layers }) };
                         peers().canvas?.requestRenderAll();
                     })
                     .catch((err) => {

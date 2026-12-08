@@ -210,4 +210,18 @@ describe('page layers', () => {
         expect(layerOf(r)).toBeUndefined();
         expect(Array.isArray(docLayers())).toBe(true);
     });
+
+    it('selecting a comic panel frame leaves the active layer alone (BUG-236)', async () => {
+        const borders = h.get().activeLayerId!;
+        const frame = rect({ comicPanel: true });
+        canvas.add(frame);
+        await flush();
+        const art = h.get().addPageLayer()!;
+        canvas.setActiveObject(frame);
+        expect(h.get().activeLayerId).toBe(art);
+        const plain = rect({ layerId: borders });
+        canvas.add(plain);
+        canvas.setActiveObject(plain);
+        expect(h.get().activeLayerId).toBe(borders);
+    });
 });

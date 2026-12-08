@@ -53,9 +53,8 @@ const markPainted = (o: any) => {
 };
 
 // opacity preview: remembers each object's original opacity (was a single module variable)
-const previewBase = new Map<any, number>();
 
-export const createShapeStyleSlice = (set: any, get: any, _store?: any) => ({
+export const createShapeStyleSlice = (set: any, get: any, _?: any, previewBase = new Map()) => ({
     activePaint: 'fill', // 'fill' | 'stroke' | 'shadow'
     fill: 'rgba(0, 0, 0, 0)',
     stroke: '#000000',

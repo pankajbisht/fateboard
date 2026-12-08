@@ -198,6 +198,9 @@ app (slices, panels)
   `opendbIndexed` turns every reported failure back into a rejection and rejects every call after the memory fallback
   (`opendbBackend.test.ts`, against the real library on fake-indexeddb). A failed read must never look like "nothing
   saved" (BUG-154, BUG-172).
+- **Autosave layout** (`lib/storage/splitLayout.ts`): index `project.v2` lists content-keyed pages and large `data:`
+  strings. Parts are written first, the index last, unused parts deleted after; one write at a time. A hidden or
+  closing tab writes the whole board under `project` in one step (`saveWhole`). Load takes the newer of the two.
 - **Rescue copy on unload** (BUG-292): an IndexedDB write started while the page unloads may never commit, so the
   unload (`persistence.saveOnUnload`, on `beforeunload` / `pagehide`, only when a change is waiting or a write is
   running) also writes the same capture synchronously to localStorage key `app.project.rescue` (`projectStorage.rescue`;

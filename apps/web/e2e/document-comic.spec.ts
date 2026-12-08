@@ -194,6 +194,15 @@ test('a scene filled into a panel shows only in that panel, also after a drag; p
             .getBoundingRect();
         return { x: f.left + 1, y: f.top + f.height / 2 };
     });
+    const sceneBefore = await sceneLeft();
     await drag(page, await toScreen(editor, edge.x, edge.y), 60, 30);
+    // the drag may box-select: positions inside a selection are relative to it, so let go first
+    await page.evaluate(() =>
+        (
+            window.__fateboard!.state('canvas') as { discardActiveObject: () => void }
+        ).discardActiveObject(),
+    );
     expect(await frameLeft()).toEqual(before);
+    // the hidden part of the left panel's scene does not catch a drag over the right panel (BUG-278)
+    expect(await sceneLeft()).toBeCloseTo(sceneBefore, 0);
 });

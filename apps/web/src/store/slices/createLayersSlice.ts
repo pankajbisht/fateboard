@@ -7,6 +7,7 @@ import {
     isGroup,
     isSelection,
     setLocked,
+    distributeDeltas,
     syncSelectionLock,
     ungroupable,
     ungroupInto,
@@ -14,6 +15,7 @@ import {
     unionRect,
     viewRect,
 } from '@/lib/canvas/arrange';
+import { askBeforeTakingApart } from '@/lib/canvas/takeApart';
 import { trackConnectorCopies } from '@/lib/utils/connectorCopies';
 import { drawLockBadges } from '@/lib/canvas/lockBadges';
 import {
@@ -136,8 +138,6 @@ export const LAYER_PROPS = ['id', 'name', '_locked'];
 
 const PASTE_STEP = 12;
 let idCounter = 0;
-let pasteCount = 0;
-let anchorId: LayerId | null = null;
 const makeId = () => `l_${Date.now().toString(36)}_${(idCounter++).toString(36)}`;
 
 const typeOf = (o?: { type?: string }) => String(o?.type ?? 'object').toLowerCase();
@@ -317,6 +317,8 @@ function placeClone(canvas: fabric.Canvas, clone: FObj, left: number, top: numbe
 
 export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) => {
     const cv = () => get().canvas as LayerCanvas | null;
+    let pasteCount = 0;
+    let anchorId: LayerId | null = null;
     /** A part picked inside a group moves in its group; true when that was the case. */
     const partMoved = (order: Order) => {
         const canvas = cv();
@@ -762,13 +764,19 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
         },
 
         /** Takes apart every unlocked group of the selection (a locked one stays whole, BUG-190). */
-        ungroupSelected: () => {
-            const canvas = cv();
+        ungroupSelected: async () => {
+            let canvas = cv();
             if (!canvas) return;
-            const selected: FObj[] = canvas.getActiveObjects();
-            const groups = ungroupable(selected);
+            let selected: FObj[] = canvas.getActiveObjects();
+            let groups = ungroupable(selected);
             if (!groups.length) return;
 
+            const asked = askBeforeTakingApart(groups, get().confirmDialog);
+            if (asked) {
+                if (!(await asked) || !(canvas = cv())) return; // page may have changed
+                selected = canvas.getActiveObjects();
+                groups = ungroupable(selected);
+            }
             canvas.discardActiveObject(); // objects of a multi-selection return to scene coordinates
             const parts = groups.flatMap((g) => ungroupInto(canvas, g));
             const others = selected.filter((o) => !groups.includes(o as FGroup));
@@ -980,24 +988,16 @@ export const createLayersSlice: SliceCreator<LayerSlice> = (set, get, _store) =>
                 case 'align-bottom':
                     items.forEach(({ o, r }) => move(o, 0, frame.b - r.b));
                     break;
-                case 'distribute-h': {
-                    const s = [...items].sort((a, b) => a.r.l - b.r.l);
-                    const gap = (sel.w - s.reduce((n, i) => n + i.r.w, 0)) / (s.length - 1);
-                    let x = sel.l;
-                    s.forEach(({ o, r }) => {
-                        move(o, x - r.l, 0);
-                        x += r.w + gap;
-                    });
-                    break;
-                }
+                case 'distribute-h':
                 case 'distribute-v': {
-                    const s = [...items].sort((a, b) => a.r.t - b.r.t);
-                    const gap = (sel.h - s.reduce((n, i) => n + i.r.h, 0)) / (s.length - 1);
-                    let y = sel.t;
-                    s.forEach(({ o, r }) => {
-                        move(o, 0, y - r.t);
-                        y += r.h + gap;
-                    });
+                    const axis = key === 'distribute-h' ? 'h' : 'v';
+                    const by = distributeDeltas(
+                        items.map((i) => i.r),
+                        axis,
+                    );
+                    items.forEach(({ o }, i) =>
+                        axis === 'h' ? move(o, by[i], 0) : move(o, 0, by[i]),
+                    );
                     break;
                 }
             }

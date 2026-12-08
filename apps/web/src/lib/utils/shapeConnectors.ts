@@ -12,6 +12,7 @@
  * Everything is installed once per canvas by installConnectorBehavior(). Handles are
  * helper circles flagged `excludeFromExport`, so they are never saved.
  */
+import '@/lib/canvas/solidArrowHeads';
 import { BRAND } from '@/lib/theme';
 import * as fabric from 'fabric';
 import { isConnectorLabel, placeConnectorLabel, setConnectorLabel } from './connectorLabels';

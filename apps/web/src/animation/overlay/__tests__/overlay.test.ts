@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ActiveSelection, Rect } from 'fabric';
 import type { Track } from '../../engine';
 import { makeLayer } from '@/lib/canvas/docLayers';
-import { createAnimationOverlay, ghostItems } from '../animationOverlay';
+import { animatedObjects, createAnimationOverlay, ghostItems } from '../animationOverlay';
 import { GHOST_TINT, ghostTimes, keyGhostTimes, renderGhost } from '../ghosts';
 import { MAX_PATH_SAMPLES, computeMotionPath, movesPosition } from '../motionPath';
 import { captureLook, putBackLook, showSample } from '../objectLook';
@@ -148,6 +148,22 @@ describe('onion skin: ghost bitmaps', () => {
             fakeBuffer,
         );
         expect(set).toHaveBeenCalledTimes(2); // show the sample, put it back
+    });
+
+    it('ghosts an object of a multi-selection in scene coordinates and puts it back (BUG-250)', () => {
+        const r = box({ left: 100, top: 200 });
+        const sel = new ActiveSelection([r, box({ left: 400, top: 600 })]);
+        const [left, top] = [r.left, r.top]; // relative to the selection
+        const seen: unknown[] = [];
+        vi.spyOn(r, 'render').mockImplementation(() => void seen.push([r.group, r.left, r.top]));
+        const track = { ...slide(0, 300), rest: { ...slide().rest, left: 100, top: 200 } };
+        const at = { time: 500, side: 'before' as const, alpha: 0.35 };
+        const g = renderGhost([{ obj: r, track }], at, 1000, 2, fakeBuffer)!;
+
+        expect(seen).toEqual([[undefined, 150, 200]]); // the track moves `left` only
+        expect(g).toMatchObject({ x: 149, y: 199 });
+        expect(r.group).toBe(sel);
+        expect([r.left, r.top]).toEqual([left, top]);
     });
 
     it('skips an object that looks the same at the ghost time', () => {
@@ -399,5 +415,18 @@ describe('onion skin: cut-out rigs (9d)', () => {
         expect(drawn[0][1]).toBeCloseTo(100, 6);
         expect(fore.calcTransformMatrix()).toEqual(before);
         expect((fore as any).__rigRest).toBeUndefined();
+    });
+});
+
+describe('overlays and hidden page layers (BUG-248)', () => {
+    it('objects on a hidden layer are not animated on screen', () => {
+        const shown = makeLayer({ name: 'A' });
+        const hidden = makeLayer({ name: 'B', visible: false });
+        const canvas: any = { getObjects: () => [box({ layerId: hidden.id })] };
+        const tracks = { a1: slide() };
+        expect(animatedObjects(canvas, tracks, [shown, hidden])).toHaveLength(0);
+        expect(animatedObjects(canvas, tracks, [shown, { ...hidden, visible: true }])).toHaveLength(
+            1,
+        );
     });
 });

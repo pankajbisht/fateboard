@@ -19,6 +19,7 @@ import { createSettingsStorage } from './settingsStorage';
 import { createUiPrefsStorage } from './uiPrefs';
 import { createPropStorage } from './propStorage';
 import { createComboStorage } from './comboStorage';
+import { createSoloComboStorage } from './soloComboStorage';
 import { createCharacterStorage } from './characterStorage';
 import { createSceneStorage } from './sceneStorage';
 import type { KeyValueBackend } from './types';
@@ -70,6 +71,8 @@ export const propStorage = createPropStorage(projectBackend);
 export const clipStorage = createClipStorage(projectBackend);
 /** Fight combos: the user's own sequences of exchanges, in the same project database. */
 export const comboStorage = createComboStorage(projectBackend);
+/** Solo combos: one fighter's move sequences. */
+export const soloComboStorage = createSoloComboStorage(projectBackend);
 /** My templates: saved pages, in the same project database. */
 export const pageTemplateStorage = createPageTemplateStorage(projectBackend);
 /** Fonts the user added, in the same project database. */

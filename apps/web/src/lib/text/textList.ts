@@ -13,14 +13,23 @@ const MAX_LEVEL = 4;
 const BULLETS = ['•', '◦', '▪'];
 const PREFIX = /^((?: {4})*)([•◦▪☐☑]|\d{1,3}\.) /;
 
-type Line = { start: number; text: string; level: number; kind: ListKind | null; prefix: number };
+type Line = {
+    start: number;
+    text: string;
+    level: number;
+    kind: ListKind | null;
+    prefix: number;
+    /** a ticked checklist item: read from the marker, not from the words (BUG-293) */
+    done?: boolean;
+};
 
 const readLine = (text: string, start: number): Line => {
     const m = PREFIX.exec(text);
     if (!m) return { start, text, level: 0, kind: null, prefix: 0 };
     const mark = m[2]!;
     const kind = BULLETS.includes(mark) ? 'bullet' : /\d/.test(mark) ? 'number' : 'check';
-    return { start, text, level: m[1]!.length / INDENT.length, kind, prefix: m[0].length };
+    const level = m[1]!.length / INDENT.length;
+    return { start, text, level, kind, prefix: m[0].length, done: mark === '☑' };
 };
 
 const readLines = (text: string): Line[] => {
@@ -116,7 +125,7 @@ export function toggleList(text: string, kind: ListKind, from = 0, to = text.len
         .map((l) => ({
             at: l.start,
             remove: l.prefix,
-            insert: off ? '' : prefixOf(kind, l.level),
+            insert: off ? '' : prefixOf(kind, l.level, 1, l.done),
         }));
     return withNumbers(text, edits);
 }
@@ -124,7 +133,7 @@ export function toggleList(text: string, kind: ListKind, from = 0, to = text.len
 const reindent = (l: Line, level: number): TextEdit => ({
     at: l.start,
     remove: l.prefix,
-    insert: prefixOf(l.kind!, level, 1, l.text.includes('☑')),
+    insert: prefixOf(l.kind!, level, 1, l.done),
 });
 
 /** Tab / Shift + Tab on list lines; null when there is nothing to do. */

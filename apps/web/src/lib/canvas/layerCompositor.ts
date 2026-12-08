@@ -8,13 +8,14 @@
  * - drag cache: while an object is transformed, the layers below it are drawn once into a cached picture (and
  *   the ones above too, when none of them blends), so each drag frame redraws only the edited layers.
  * - `_checkTarget` + a selection guard: objects on hidden or locked layers cannot be clicked or kept selected.
- * - `_setSVGObjects`: SVG export leaves out hidden layers and wraps layer opacity / blend in `<g>` (layerSvg). Clipping is
- *   not exported to SVG (the clipped layer is written whole; BUG-231).
+ * - `_setSVGObjects`: SVG export leaves out hidden layers, wraps layer opacity / blend in `<g>` and masks
+ *   clipped layers (layerSvg).
  * - frame-by-frame layers (lib/canvas/cels): objects of a drawing that is not exposed are left out of the
  *   render, hit testing and SVG through the host's `celFilter`; the objects themselves are never changed.
  * It also keeps `canvas._objects` in layer order (hit testing walks that array), helpers always on top.
  */
 import { ActiveSelection, type FabricObject, type Point, type StaticCanvas } from 'fabric';
+import { cutAwayByPanel } from './panelHit';
 import {
     isLayerHelper,
     isLayerLocked,
@@ -27,6 +28,7 @@ import {
 import { drawIsolated, isolates } from './layerIsolate';
 import { planLayers, splitForCache, stepLeaves, type Step } from './layerPlan';
 import { writeLayerSvg } from './layerSvg';
+import { underlayPlan, type Underlay } from './underlay';
 
 export interface LayerCompositorHost {
     /** The page's layers (`canvas.docLayers`); a new array means they changed. */
@@ -36,7 +38,7 @@ export interface LayerCompositorHost {
     /** Offscreen buffers (tests pass fakes); default: a canvas from the editor canvas's own document. */
     createBuffer?: () => HTMLCanvasElement;
     /** Objects drawn under every layer (a master page): not in the stack, never hit, in exports too. */
-    underlay?: () => FabricObject[];
+    underlay?: () => Underlay;
     /** Board-only marks drawn over everything (page guides); never in exports or thumbnails. */
     paintOverlay?: (ctx: CanvasRenderingContext2D) => void;
     /** The layer whose mask is being painted: its mask shows as a red tint on the board (2026-12-01). */
@@ -216,8 +218,9 @@ export function installLayerCompositor(
         if (!target || ctx.canvas !== c.getElement()) return false;
         const moving = isSelection(target) ? target.getObjects() : [target];
         const live = new Set(moving.map((o) => leafOf(v, topLevel(o as Obj))));
-        // connectors follow the dragged shape, so their layers redraw too
-        for (const [id, list] of buckets) if (list.some((o) => o.connectorData)) live.add(id);
+        // connectors and rig bones follow the dragged object, so their layers redraw too (BUG-232)
+        const follows = (o: Obj) => o.connectorData || (o.rig as { parent?: string })?.parent;
+        for (const [id, list] of buckets) if (list.some(follows)) live.add(id);
         const split = splitForCache(v.steps, live);
         if (!split) return false;
         const outside = [...split.below, ...split.above]
@@ -284,7 +287,12 @@ export function installLayerCompositor(
         const objects = exposed(all);
         const board = ctx.canvas === c.getElement();
         const under = () => {
-            for (const o of host.underlay?.() ?? []) o.render(ctx);
+            const master = underlayPlan(host.underlay?.() ?? []);
+            run(ctx, master.steps, (target, id) => {
+                const list = (master.buckets.get(id) ?? []) as Obj[];
+                if (list.some(isolates)) drawIsolated(target, list, { take, give, tint: false });
+                else for (const o of list) o.render(target);
+            });
         };
         const overlay = () => {
             if (host.paintOverlay && board) host.paintOverlay(ctx);
@@ -329,18 +337,20 @@ export function installLayerCompositor(
 
     if (origCheck)
         c._checkTarget = function (obj: FabricObject, pointer: Point) {
-            return allowed(obj) && origCheck.call(c, obj, pointer);
+            return allowed(obj) && !cutAwayByPanel(obj, pointer) && origCheck.call(c, obj, pointer);
         };
 
     c._setSVGObjects = function (markup: string[], reviver?: unknown) {
         const v = derive();
-        for (const o of host.underlay?.() ?? []) c._setSVGObject(markup, o, reviver);
+        const master = underlayPlan(host.underlay?.() ?? []);
+        const put = (o: FabricObject) => c._setSVGObject(markup, o, reviver);
+        writeLayerSvg(markup, master.steps, master.buckets, put, 'master');
         if (v.trivial && !host.celFilter?.()) return origSVG.call(c, markup, reviver);
         const { buckets, helpers } = bucket(
             v,
             exposed(c._objects).filter((o) => !o.excludeFromExport),
         );
-        writeLayerSvg(markup, v.steps, buckets, (o) => c._setSVGObject(markup, o, reviver));
+        writeLayerSvg(markup, v.steps, buckets, put);
         for (const h of helpers) c._setSVGObject(markup, h, reviver);
     };
 

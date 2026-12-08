@@ -104,12 +104,16 @@ function fillWith(
     ctx.restore();
 }
 
-/** Paper grain (knocked out) and screentone (dots kept) over the stroke's box, in object units. */
+/**
+ * Paper grain (knocked out) and screentone (dots kept) over the stroke's box, in object units. `origin` is where
+ * the object's units start on the page, so a saved stroke keeps the pattern it was drawn with (BUG-225).
+ */
 export function applyStrokeTexture(
     ctx: Ctx,
     P: StampParams,
     box: { minX: number; minY: number; maxX: number; maxY: number },
     pixelScale: number,
+    origin: readonly number[] = [0, 0],
 ): void {
     if (typeof DOMMatrix === 'undefined') return;
     if (P.screentone > 0) {
@@ -124,7 +128,7 @@ export function applyStrokeTexture(
         fillWith(
             ctx,
             dots,
-            new DOMMatrix().rotateSelf(45).scaleSelf(k, k),
+            new DOMMatrix().translateSelf(-origin[0], -origin[1]).rotateSelf(45).scaleSelf(k, k),
             'destination-in',
             1,
             box,
@@ -140,6 +144,7 @@ export function applyStrokeTexture(
             }
             t.putImageData(img, 0, 0);
         });
-        fillWith(ctx, grain, new DOMMatrix().scaleSelf(0.5, 0.5), 'destination-out', P.grain, box);
+        const m = new DOMMatrix().translateSelf(-origin[0], -origin[1]).scaleSelf(0.5, 0.5);
+        fillWith(ctx, grain, m, 'destination-out', P.grain, box);
     }
 }

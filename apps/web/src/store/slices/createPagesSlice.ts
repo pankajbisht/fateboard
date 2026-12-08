@@ -96,6 +96,13 @@ const nextPageName = (pages: Page[]) => {
     return `Page ${Math.max(0, ...nums) + 1}`;
 };
 
+/** A new page keeps the page setup (bleed, margins) and master of the page it follows (BUG-242). */
+const inheritedSetup = (ref: Page): Page['canvasJSON'] => {
+    const { pageSetup, masterId } = (ref.canvasJSON ?? {}) as Record<string, unknown>;
+    if (!pageSetup && !masterId) return null;
+    return { objects: [], ...(pageSetup ? { pageSetup } : {}), ...(masterId ? { masterId } : {}) };
+};
+
 /** Canvas slice: THE page size (BUG-007). */
 type PresetPeers = {
     selectedPreset?: CanvasPreset;
@@ -318,7 +325,7 @@ export const createPagesSlice: SliceCreator<PagesSlice> = (set, get) => {
                 const blank: Page = {
                     id: newId(),
                     name: nextPageName(saved),
-                    canvasJSON: null,
+                    canvasJSON: inheritedSetup(ref),
                     format: ref.format,
                     orientation: ref.orientation,
                     customSize: ref.customSize,

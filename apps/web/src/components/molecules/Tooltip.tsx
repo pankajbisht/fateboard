@@ -89,7 +89,8 @@ export const Tooltip: React.FC<TooltipProps> = ({ content, position = 'top', chi
         setFinalPos(pos);
         setCoords({
             top: Math.max(6, Math.round(top)),
-            left: Math.max(6, Math.round(left)),
+            // inside both edges of the window (BUG-229)
+            left: Math.max(6, Math.min(Math.round(left), window.innerWidth - tip.width - 6)),
         });
     }, [visible, position]);
 

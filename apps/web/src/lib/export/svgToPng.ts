@@ -3,6 +3,7 @@
  * the scene and character SVGs, which are self-contained (paths, gradients, no fonts, no external images). Corners
  * outside the picture stay transparent.
  */
+import { exportScale } from '@/lib/canvas/renderRatio';
 export const MAX_PNG_SIDE = 8192;
 
 /** The pixel size an SVG document declares (`width` / `height` on the root), or null. */
@@ -33,11 +34,12 @@ export async function drawSvg(
             img.src = url;
         });
         const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
+        const k = exportScale(1, w, h); // iPhone / iPad: a smaller picture rather than a blank one
+        canvas.width = Math.floor(w * k);
+        canvas.height = Math.floor(h * k);
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('No canvas to draw on.');
-        ctx.drawImage(img, 0, 0, w, h);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         return canvas;
     } finally {
         URL.revokeObjectURL(url);

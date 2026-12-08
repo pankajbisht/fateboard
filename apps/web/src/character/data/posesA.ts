@@ -109,8 +109,8 @@ export const POSES_A: Pose[] = [
         hands: ['relaxed', 'peace'],
     }),
     pose('clap', 'Clap', 'gesture', ['clap', 'applause', 'happy'], {
-        armL: { raise: 60, spread: 30, twist: -80, bend: 95 },
-        armR: { raise: 60, spread: 30, twist: -80, bend: 95 },
+        armL: handsTogether,
+        armR: handsTogether,
         hands: ['open', 'open'],
     }),
     pose('hands-up', 'Hands up', 'gesture', ['surrender', 'hands up', 'caught', 'robbery'], {

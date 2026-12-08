@@ -76,7 +76,6 @@ export interface TemplateSlice {
  * Prevents older async template loads from overwriting
  * a newer template selection.
  */
-let applyRequestId = 0;
 
 // ============================================================
 // HELPERS
@@ -124,7 +123,7 @@ function topLeftOf(object: FabricObject) {
 // SLICE
 // ============================================================
 
-export const createTemplateSlice: SliceCreator<TemplateSlice> = (set, get, _store) => ({
+export const createTemplateSlice: SliceCreator<TemplateSlice> = (set, get, _, last = { n: 0 }) => ({
     // ========================================================
     // INITIAL STATE
     // ========================================================
@@ -412,7 +411,7 @@ export const createTemplateSlice: SliceCreator<TemplateSlice> = (set, get, _stor
          * and A finishes loading after C,
          * A will not overwrite C.
          */
-        const requestId = ++applyRequestId;
+        const requestId = ++last.n;
 
         try {
             // ==================================================
@@ -427,7 +426,7 @@ export const createTemplateSlice: SliceCreator<TemplateSlice> = (set, get, _stor
             // CANCEL OLD REQUEST
             // ==================================================
 
-            if (requestId !== applyRequestId || get().canvas !== canvas) {
+            if (requestId !== last.n || get().canvas !== canvas) {
                 return;
             }
 

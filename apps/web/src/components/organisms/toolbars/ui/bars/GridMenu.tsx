@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/store';
 import { Icon } from '@/components/atoms/Icon';
@@ -8,6 +8,7 @@ import { Switch } from '@/components/atoms/Switch';
 import { Button } from '@/components/atoms/Button';
 import { SliderField } from '@/components/molecules/LabeledSlider';
 import { Tooltip } from '@/components/molecules/Tooltip';
+import { useAnchoredPopover } from '@/components/molecules/useAnchoredPopover';
 import {
     DEFAULT_GRID_SIZE,
     GRID_STYLES,
@@ -52,10 +53,11 @@ const PREVIEW: Record<GridStyle, ReactNode> = {
 
 /** Grid options next to the top-bar grid toggle: style, cell size, snap. */
 export const GridMenu = () => {
-    const [open, setOpen] = useState(false);
-    const [pos, setPos] = useState({ top: 0, right: 0 });
-    const anchorRef = useRef<HTMLDivElement>(null);
-    const panelRef = useRef<HTMLDivElement>(null);
+    const { open, setOpen, pos, anchorRef, panelRef } = useAnchoredPopover<HTMLDivElement>({
+        align: 'right',
+        gap: 8,
+        focus: ['[aria-pressed="true"]'], // the current style
+    });
 
     const gridEnabled = useStore((s) => s.gridEnabled);
     const gridStyle = useStore((s) => s.gridStyle);
@@ -66,44 +68,6 @@ export const GridMenu = () => {
     const setGridStyle = useStore((s) => s.setGridStyle);
     const setGridSize = useStore((s) => s.setGridSize);
     const setSnapEnabled = useStore((s) => s.setSnapEnabled);
-
-    // The top bar clips its overflow, so the panel is portaled to <body> and placed under the button.
-    useLayoutEffect(() => {
-        if (!open) return;
-        const place = () => {
-            const r = anchorRef.current?.getBoundingClientRect();
-            if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
-        };
-        place();
-        window.addEventListener('resize', place);
-        return () => window.removeEventListener('resize', place);
-    }, [open]);
-
-    // keyboard: opening moves focus into the panel (the current style), like ColorPickerPopover
-    useEffect(() => {
-        if (open) panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-    }, [open]);
-
-    // close on a click outside and on Escape (Escape gives focus back to the button)
-    useEffect(() => {
-        if (!open) return;
-        const onDown = (e: PointerEvent) => {
-            const t = e.target as Node;
-            if (!anchorRef.current?.contains(t) && !panelRef.current?.contains(t)) setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || e.defaultPrevented) return;
-            e.preventDefault();
-            setOpen(false);
-            anchorRef.current?.querySelector<HTMLElement>('button')?.focus();
-        };
-        document.addEventListener('pointerdown', onDown, true);
-        document.addEventListener('keydown', onKey);
-        return () => {
-            document.removeEventListener('pointerdown', onDown, true);
-            document.removeEventListener('keydown', onKey);
-        };
-    }, [open]);
 
     const pickStyle = (style: GridStyle) => {
         setGridStyle(style);

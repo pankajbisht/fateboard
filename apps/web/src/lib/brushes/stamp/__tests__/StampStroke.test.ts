@@ -66,3 +66,11 @@ describe('StampStroke', () => {
         expect(s.containsPoint(new fabric.Point(60, 49))).toBe(false); // inside the box, off the stroke
     });
 });
+
+describe('texture origin (BUG-225)', () => {
+    it('is saved with the stroke, and older strokes keep their own corner', () => {
+        const stroke = new StampStroke({ stampOrigin: [40, 12] });
+        expect(stroke.toObject().stampOrigin).toEqual([40, 12]);
+        expect(new StampStroke({}).stampOrigin).toEqual([0, 0]);
+    });
+});

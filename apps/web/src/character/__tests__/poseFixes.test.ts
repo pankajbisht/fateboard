@@ -105,3 +105,20 @@ describe('lying poses', () => {
         }
     });
 });
+
+describe('palms together (BUG-303)', () => {
+    for (const id of ['clap', 'namaste', 'laughing'])
+        it(`${id}: the hands stay close without the forearms crossing`, () => {
+            for (const bodyStyle of ['manga', 'classic'] as const)
+                for (const r of [0, 4, 8]) {
+                    const L = arm(id, r, bodyStyle, 'L');
+                    const R = arm(id, r, bodyStyle, 'R');
+                    // chest frame, head heights: each hand stays on its own side of the other
+                    const own = Math.sign(L.shoulder[0] - R.shoulder[0]);
+                    expect(own * (L.fist[0] - R.fist[0])).toBeGreaterThan(
+                        id === 'laughing' ? -0.4 : -0.1,
+                    ); // the belly hands overlap
+                    expect(Math.abs(L.fist[0] - R.fist[0])).toBeLessThan(0.45);
+                }
+        });
+});

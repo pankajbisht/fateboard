@@ -31,7 +31,7 @@ const VARIANT: Record<ButtonVariant, string> = {
     danger: 'bg-danger text-white shadow-sm hover:bg-danger-hover',
     /** Destructive action inside a panel (not the main action): red text, quiet border. */
     'danger-outline':
-        'border border-line-strong bg-surface text-danger hover:border-danger/50 hover:bg-danger/10',
+        'border border-line-strong bg-surface text-danger-ink hover:border-danger/50 hover:bg-danger/10',
 };
 
 const SIZE: Record<ButtonSize, string> = {

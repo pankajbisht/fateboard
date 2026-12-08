@@ -264,3 +264,18 @@ describe('copies of bones', () => {
         expect(rigOf(b2)!.parent).toBe('A');
     });
 });
+
+describe('copies of animated objects (BUG-314)', () => {
+    it('a copy of a plain animated object gets its own id, so the original keeps its track', async () => {
+        const { a } = arm();
+        const lone = (await a.clone(['name'])) as Bone;
+        lone.animId = 'solo';
+        canvas.add(lone);
+        await Promise.resolve();
+        const copy = (await lone.clone(['animId'])) as Bone;
+        canvas.add(copy);
+        await Promise.resolve();
+        expect(lone.animId).toBe('solo');
+        expect(copy.animId).not.toBe('solo');
+    });
+});

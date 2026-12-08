@@ -80,7 +80,7 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
         color?: string;
         unit?: Unit;
         boardMode?: 'design' | 'whiteboard' | null;
-        saveState?: () => void;
+        saveState?: (immediate?: boolean) => void;
         showToast?: (o: { message: string }) => void;
         isPageSwitching?: boolean;
         _isRestoring?: boolean;
@@ -145,6 +145,7 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
     const addAndRecord = (canvas: fabric.Canvas, obj: fabric.FabricObject) => {
         canvas.add(obj);
         canvas.requestRenderAll();
+        peers().saveState?.(true); // one click, one undo step, however fast the next (BUG-223)
     };
 
     return {
@@ -212,7 +213,8 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
                     screen: screen(),
                     whiteboard: s.boardMode === 'whiteboard',
                 });
-                if (result.kind === 'shape') s.saveState?.(); // a set() fires no canvas event
+                // a fill is its own undo step; a set() on a shape also fires no canvas event
+                if (result.kind === 'shape' || result.kind === 'region') s.saveState?.(true);
                 if (result.kind === 'open')
                     toast(
                         'That area is open to the edge of the view. Close the gap or raise "Gap".',
@@ -276,6 +278,7 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
         reflectSelection: async (options = {}) => {
             const canvas = peers().canvas;
             if (!canvas) return 0;
+            const pageId = peers().currentPageId;
             const active = canvas.getActiveObject();
             const objects = canvas
                 .getActiveObjects()
@@ -336,7 +339,8 @@ export const createPaintToolsSlice: SliceCreator<PaintToolsSlice> = (set, get, s
                     await Promise.all(objects.map((o) => copiesForPlan(o, copyPlan)))
                 ).flat();
                 // the page may have changed while clones (images) loaded: never add to another page
-                if (peers().canvas !== canvas || peers().isPageSwitching) return 0;
+                const { canvas: now, isPageSwitching, currentPageId } = peers();
+                if (now !== canvas || isPageSwitching || currentPageId !== pageId) return 0;
                 if (!copies.length) return 0;
                 const before = canvas.renderOnAddRemove;
                 canvas.renderOnAddRemove = false;

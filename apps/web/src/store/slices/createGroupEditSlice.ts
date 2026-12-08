@@ -1,6 +1,7 @@
 import { Group, Point, type Canvas, type FabricObject } from 'fabric';
 import { BRAND } from '@/lib/theme';
 import { canEnterGroup, groupOf, partAt, refitParts } from '@/lib/canvas/groupEdit';
+import { placedKind } from '@/lib/canvas/placedEditor';
 import { screenScale } from '@/lib/canvas/screenScale';
 import { canvasKeysBlocked } from '@/lib/keyboard/modalOpen';
 import type { SliceCreator } from '../types';
@@ -18,7 +19,12 @@ export interface GroupEditSlice {
     leaveGroup: (select?: boolean) => void;
 }
 
-type Peers = { canvas?: Canvas | null; activeTool?: string };
+type Peers = {
+    canvas?: Canvas | null;
+    activeTool?: string;
+    openCharacterStudio?: () => Promise<void>;
+    openSceneStudio?: () => Promise<void>;
+};
 type Open = Group & { toObject: Group['toObject'] };
 
 export const createGroupEditSlice: SliceCreator<GroupEditSlice> = (set, get, store) => {
@@ -90,8 +96,13 @@ export const createGroupEditSlice: SliceCreator<GroupEditSlice> = (set, get, sto
 
     const bind = (canvas: Canvas) => [
         canvas.on('mouse:dblclick', ({ target, scenePoint }) => {
-            if (peers().activeTool === 'select' && canEnterGroup(target))
-                get().enterGroup(target, scenePoint);
+            if (peers().activeTool !== 'select') return;
+            // a placed character or scene has its own editor, which reads the selection
+            const placed = placedKind(target);
+            if (placed && canvas.getActiveObject() === target) {
+                if (placed === 'scene') void peers().openSceneStudio?.();
+                else void peers().openCharacterStudio?.();
+            } else if (canEnterGroup(target)) get().enterGroup(target, scenePoint);
         }),
         canvas.on('selection:created', onSelection),
         canvas.on('selection:updated', onSelection),

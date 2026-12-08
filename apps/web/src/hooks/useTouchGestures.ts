@@ -5,7 +5,7 @@ import { attachTouchGestures } from '@/lib/canvas/touchGestures';
 import { attachPenInput } from '@/lib/canvas/penInput';
 
 /** Tools that draw on a finger drag: after a pen was used, one finger pans with these instead. */
-const DRAW_TOOLS = new Set(['draw', 'pencil', 'pen', 'laser', 'copySpray']);
+const DRAW_TOOLS = new Set(['draw', 'pencil', 'pen', 'laser', 'copySpray', 'lasso', 'drafter']);
 
 /** Fabric's own handlers: a synthetic event on the canvas goes through its target lookup. */
 function fireMouse(canvas: Canvas, type: 'contextmenu' | 'dblclick', x: number, y: number) {

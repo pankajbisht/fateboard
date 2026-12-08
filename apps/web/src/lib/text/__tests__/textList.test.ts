@@ -78,3 +78,14 @@ it('a checklist box ticks; the same sign inside a sentence does not', () => {
     expect(toggleCheck('see ☐ a', 4)).toBeNull();
     expect(toggleCheck('☐ a ☐', 4)).toBeNull();
 });
+
+describe('ticks come from the marker (BUG-293)', () => {
+    it('indenting an unticked item that mentions the tick leaves it unticked', () => {
+        const text = '☐ press ☑ to finish';
+        expect(applyChange(text, indentList(text, 0, 0, 1)!)).toBe('    ☐ press ☑ to finish');
+    });
+    it('turning a mixed selection into a checklist keeps ticked items ticked', () => {
+        const text = '☑ done\nplain';
+        expect(applyChange(text, toggleList(text, 'check'))).toBe('☑ done\n☐ plain');
+    });
+});
