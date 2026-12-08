@@ -1,4 +1,5 @@
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import { useSelectionStyle } from '@hooks/useSelectionStyle';
 import { gradientOfKind, type FillKind, type GradientFill } from '@/lib/fillStyle';
 import { Field } from '../molecules/Field';
@@ -14,14 +15,6 @@ import { FillHarmony } from './FillHarmony';
 import { ShadowControls } from './ShadowControls';
 import { LayerEffectsSection } from './LayerEffectsSection';
 
-const FILL_TYPES: { value: FillKind; label: string }[] = [
-    { value: 'none', label: 'None' },
-    { value: 'solid', label: 'Solid' },
-    { value: 'linear', label: 'Linear' },
-    { value: 'radial', label: 'Radial' },
-    { value: 'conic', label: 'Conic' },
-];
-
 /* -------------------------------- panel ------------------------------- */
 
 /**
@@ -30,6 +23,7 @@ const FILL_TYPES: { value: FillKind; label: string }[] = [
  * store actions (undoable; slider drags preview without undo steps and commit on release).
  */
 export function FillShadowPanel() {
+    const t = useT();
     const [style, refresh] = useSelectionStyle();
     const setFill = useStore((s) => s.setFill);
     const applyGradientFill = useStore((s) => s.applyGradientFill);
@@ -40,13 +34,23 @@ export function FillShadowPanel() {
         return (
             <EmptyState
                 icon="palette"
-                title="Nothing selected"
-                description="Select a shape or text on the canvas to edit its fill, gradient and shadow."
+                title={t('appearance.emptyTitle', 'Nothing selected')}
+                description={t(
+                    'appearance.emptyHint',
+                    'Select a shape or text on the canvas to edit its fill, gradient and shadow.',
+                )}
             />
         );
     }
 
     const { fill, shadow } = style;
+    const fillTypes: { value: FillKind; label: string }[] = [
+        { value: 'none', label: t('appearance.none', 'None') },
+        { value: 'solid', label: t('appearance.solid', 'Solid') },
+        { value: 'linear', label: t('appearance.linear', 'Linear') },
+        { value: 'radial', label: t('appearance.radial', 'Radial') },
+        { value: 'conic', label: t('appearance.conic', 'Conic') },
+    ];
     const gradient = (g: GradientFill, history = true) => {
         applyGradientFill(g, { history });
         refresh();
@@ -65,23 +69,25 @@ export function FillShadowPanel() {
         <>
             {style.count > 1 && (
                 <p className="text-caption text-ink-muted">
-                    Changes apply to {style.count} objects.
+                    {t('appearance.many', 'Changes apply to {count} objects.', {
+                        count: style.count,
+                    })}
                 </p>
             )}
 
             {style.canFill && (
-                <PanelSection title="Fill">
+                <PanelSection title={t('appearance.fill', 'Fill')}>
                     <SegmentedControl<FillKind>
-                        aria-label="Fill type"
+                        aria-label={t('appearance.fillType', 'Fill type')}
                         value={fill.kind}
                         onChange={setKind}
-                        options={FILL_TYPES}
+                        options={fillTypes}
                     />
                     {fill.kind === 'solid' && (
-                        <Field label="Color" inline>
+                        <Field label={t('appearance.color', 'Color')} inline>
                             <PaintTargetSwatch
                                 id="fill-solid"
-                                label="Fill color"
+                                label={t('appearance.fillColor', 'Fill color')}
                                 value={fill.color ?? '#000000'}
                                 onChange={(c) => {
                                     setFill(c);
@@ -97,7 +103,7 @@ export function FillShadowPanel() {
             )}
 
             {style.canFill && (
-                <PanelSection title="Color harmony">
+                <PanelSection title={t('appearance.harmony', 'Color harmony')}>
                     <FillHarmony
                         fill={fill}
                         onSolid={(c) => {
@@ -115,7 +121,7 @@ export function FillShadowPanel() {
 
             <LayerEffectsSection style={style} refresh={refresh} />
 
-            <PanelSection title="Shadow">
+            <PanelSection title={t('appearance.shadow', 'Shadow')}>
                 <ShadowControls
                     shadow={shadow}
                     onChange={(s, history = true) => {

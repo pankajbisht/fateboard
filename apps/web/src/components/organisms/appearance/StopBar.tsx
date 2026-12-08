@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { gradientCss, type GradientStop } from '@/lib/fillStyle';
+import { useT } from '@hooks/useT';
 
 const pct = (v: number) => Math.round(v * 100);
 
@@ -23,6 +24,7 @@ export function StopBar({
     onCommit: () => void;
     onAdd: (offset: number) => void;
 }) {
+    const t = useT();
     const barRef = useRef<HTMLDivElement>(null);
     const drag = useRef<number | null>(null);
 
@@ -45,7 +47,7 @@ export function StopBar({
             <div
                 ref={barRef}
                 role="presentation"
-                title="Click to add a color stop"
+                title={t('appearance.clickToAdd', 'Click to add a color stop')}
                 className="h-6 cursor-copy rounded-md border border-line-strong"
                 style={{ background: gradientCss({ stops }) }}
                 onPointerDown={(e) => {
@@ -56,7 +58,10 @@ export function StopBar({
                 <button
                     key={i}
                     type="button"
-                    aria-label={`Color stop ${i + 1} at ${pct(s.offset)}%`}
+                    aria-label={t('appearance.stopAt', 'Color stop {n} at {at}%', {
+                        n: i + 1,
+                        at: pct(s.offset),
+                    })}
                     aria-pressed={i === selected}
                     onClick={() => onSelect(i)}
                     onKeyDown={(e) => onKey(e, i)}

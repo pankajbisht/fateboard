@@ -1,3 +1,4 @@
+import { useT } from '@hooks/useT';
 import LayersPanel from './LayersPanel';
 import { PageLayersSection } from './PageLayersSection';
 
@@ -6,11 +7,12 @@ import { PageLayersSection } from './PageLayersSection';
  * the page below (LayersPanel, one row per object, unchanged).
  */
 export default function LayersTab() {
+    const t = useT();
     return (
         <div className="flex h-full min-h-0 w-full min-w-64 flex-col bg-surface">
             <PageLayersSection />
             <h2 className="border-t border-line px-4 pt-3 text-sm font-semibold text-ink">
-                Objects
+                {t('layers.objects', 'Objects')}
             </h2>
             <div className="min-h-0 flex-1">
                 <LayersPanel />

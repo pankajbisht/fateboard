@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-
 import { afterQuiet } from '@/lib/afterQuiet';
 import { Button } from '@/components/atoms/Button';
 import { Icon } from '@/components/atoms/Icon';
@@ -10,6 +9,7 @@ import { PanelSection } from '@/components/molecules/PanelSection';
 
 import { canvasKeysBlocked } from '@/lib/keyboard/modalOpen';
 import { useStore } from '@store'; // your combined zustand hook
+import { useT } from '@hooks/useT';
 import type { Page } from '@/store/slices/createPagesSlice';
 import { PaintTargetSwatch } from '../../molecules/PaintTargetSwatch';
 import { PageCard } from './PageCard';
@@ -27,6 +27,7 @@ const isTypingTarget = (el: EventTarget | null) => {
 /* -------------------------------- panel -------------------------------- */
 
 export default function PagePanel() {
+    const t = useT();
     const canvas = useStore((s) => s.canvas);
 
     const pages = useStore((s) => s.pages);
@@ -110,9 +111,12 @@ export default function PagePanel() {
     const handleDelete = async (id: string, name: string) => {
         if (pages.length <= 1) return;
         const ok = await confirmDialog({
-            title: `Delete "${name}"?`,
-            message: "This page and everything on it will be removed. This can't be undone.",
-            confirmLabel: 'Delete page',
+            title: t('pages.deleteTitle', 'Delete "{name}"?', { name }),
+            message: t(
+                'pages.deleteMessage',
+                "This page and everything on it will be removed. This can't be undone.",
+            ),
+            confirmLabel: t('pages.delete', 'Delete page'),
             tone: 'danger',
         });
         if (!ok) return;
@@ -121,9 +125,9 @@ export default function PagePanel() {
 
     const handleClear = async () => {
         const ok = await confirmDialog({
-            title: 'Clear this page?',
-            message: 'Every object on this page will be removed.',
-            confirmLabel: 'Clear page',
+            title: t('pages.clearTitle', 'Clear this page?'),
+            message: t('pages.clearMessage', 'Every object on this page will be removed.'),
+            confirmLabel: t('pages.clear', 'Clear page'),
             tone: 'danger',
         });
         if (!ok) return;
@@ -151,8 +155,8 @@ export default function PagePanel() {
                 <div className="flex items-center rounded-md bg-surface-strong p-0.5">
                     <IconButton
                         icon={<Icon name="chevron-left" />}
-                        title="Previous page (PageUp)"
-                        aria-label="Previous page (PageUp)"
+                        title={t('pages.previous', 'Previous page (PageUp)')}
+                        aria-label={t('pages.previous', 'Previous page (PageUp)')}
                         onClick={() => void goToPrevPage()}
                         disabled={currentIndex <= 0 || isPageSwitching}
                     />
@@ -160,12 +164,15 @@ export default function PagePanel() {
                         aria-live="polite"
                         className="min-w-[3.75rem] text-center text-xs font-medium tabular-nums text-ink"
                     >
-                        {currentIndex + 1 > 0 ? currentIndex + 1 : '–'} of {pages.length}
+                        {t('pages.position', '{n} of {total}', {
+                            n: currentIndex + 1 > 0 ? currentIndex + 1 : '–',
+                            total: pages.length,
+                        })}
                     </span>
                     <IconButton
                         icon={<Icon name="chevron-right" />}
-                        title="Next page (PageDown)"
-                        aria-label="Next page (PageDown)"
+                        title={t('pages.next', 'Next page (PageDown)')}
+                        aria-label={t('pages.next', 'Next page (PageDown)')}
                         onClick={() => void goToNextPage()}
                         disabled={
                             currentIndex === -1 ||
@@ -181,7 +188,7 @@ export default function PagePanel() {
                     onClick={() => void addPage()}
                     disabled={isPageSwitching}
                 >
-                    Add page
+                    {t('pages.add', 'Add page')}
                 </Button>
             </div>
 
@@ -190,12 +197,15 @@ export default function PagePanel() {
                 {pages.length === 0 ? (
                     <EmptyState
                         icon="file-lines"
-                        title="No pages yet"
-                        description="Add a page to start a multi-page project."
+                        title={t('pages.emptyTitle', 'No pages yet')}
+                        description={t(
+                            'pages.emptyHint',
+                            'Add a page to start a multi-page project.',
+                        )}
                     />
                 ) : (
                     <ul
-                        aria-label="Pages"
+                        aria-label={t('pages.list', 'Pages')}
                         aria-busy={isPageSwitching || undefined}
                         className={clsx(
                             'grid grid-cols-2 items-start gap-x-3 gap-y-4',
@@ -249,18 +259,21 @@ export default function PagePanel() {
                 )}
                 {pages.length > 1 && (
                     <p className="mt-4 text-caption text-ink-muted">
-                        Drag a page to reorder. PageUp / PageDown switch pages.
+                        {t(
+                            'pages.reorderHint',
+                            'Drag a page to reorder. PageUp / PageDown switch pages.',
+                        )}
                     </p>
                 )}
             </div>
 
             {/* The open page. Size: Settings > Canvas; zoom: footer; export: Export tab */}
             <div className="flex max-h-[55%] shrink-0 flex-col gap-3 overflow-y-auto border-t border-line px-4 py-3">
-                <PanelSection title="This page">
+                <PanelSection title={t('pages.thisPage', 'This page')}>
                     <div className="flex items-center justify-between gap-2">
                         <PaintTargetSwatch
                             id="page-background"
-                            label="Page background"
+                            label={t('pages.background', 'Page background')}
                             value={bgValue}
                             showLabel
                             onChange={(hex) => {
@@ -274,7 +287,7 @@ export default function PagePanel() {
                             icon="eraser"
                             onClick={handleClear}
                         >
-                            Clear page
+                            {t('pages.clear', 'Clear page')}
                         </Button>
                     </div>
                 </PanelSection>

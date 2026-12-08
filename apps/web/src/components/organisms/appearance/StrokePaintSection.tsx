@@ -1,4 +1,5 @@
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import type { SelectionStyle } from '@hooks/useSelectionStyle';
 import { gradientOfKind, type FillKind, type GradientFill } from '@/lib/fillStyle';
 import { Select } from '../../atoms/Select';
@@ -6,14 +7,6 @@ import { Field } from '../../molecules/Field';
 import { PaintTargetSwatch } from '../../molecules/PaintTargetSwatch';
 import { PanelSection } from '../../molecules/PanelSection';
 import { GradientControls } from './GradientControls';
-
-const STROKE_TYPES: { value: FillKind; label: string }[] = [
-    { value: 'none', label: 'None' },
-    { value: 'solid', label: 'Solid' },
-    { value: 'linear', label: 'Linear gradient' },
-    { value: 'radial', label: 'Radial gradient' },
-    { value: 'conic', label: 'Conic gradient' },
-];
 
 /** Fill & Shadow "Stroke": what the stroke is painted with. Width and dashes stay in the footer. */
 export function StrokePaintSection({
@@ -23,6 +16,14 @@ export function StrokePaintSection({
     style: SelectionStyle;
     refresh: () => void;
 }) {
+    const t = useT();
+    const strokeTypes: { value: FillKind; label: string }[] = [
+        { value: 'none', label: t('appearance.none', 'None') },
+        { value: 'solid', label: t('appearance.solid', 'Solid') },
+        { value: 'linear', label: t('appearance.linearGradient', 'Linear gradient') },
+        { value: 'radial', label: t('appearance.radialGradient', 'Radial gradient') },
+        { value: 'conic', label: t('appearance.conicGradient', 'Conic gradient') },
+    ];
     const setStroke = useStore((s) => s.setStroke);
     const toggleStroke = useStore((s) => s.toggleStroke);
     const applyGradientStroke = useStore((s) => s.applyGradientStroke);
@@ -44,18 +45,18 @@ export function StrokePaintSection({
     };
 
     return (
-        <PanelSection title="Stroke">
+        <PanelSection title={t('appearance.stroke', 'Stroke')}>
             <Select<FillKind>
-                aria-label="Stroke type"
+                aria-label={t('appearance.strokeType', 'Stroke type')}
                 value={kind}
                 onChange={setKind}
-                options={STROKE_TYPES}
+                options={strokeTypes}
             />
             {kind === 'solid' && (
-                <Field label="Color" inline>
+                <Field label={t('appearance.color', 'Color')} inline>
                     <PaintTargetSwatch
                         id="stroke-solid"
-                        label="Stroke color"
+                        label={t('appearance.strokeColor', 'Stroke color')}
                         value={stroke.color ?? '#000000'}
                         onChange={(c) => {
                             setStroke(c);

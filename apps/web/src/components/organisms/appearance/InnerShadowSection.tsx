@@ -1,4 +1,5 @@
 import { useStore } from '@store';
+import { useT } from '@hooks/useT';
 import type { SelectionStyle } from '@hooks/useSelectionStyle';
 import type { ShadowStyle } from '@/lib/fillStyle';
 import { DEFAULT_INNER_SHADOW } from '@/lib/paintStack';
@@ -16,6 +17,7 @@ export function InnerShadowSection({
     style: SelectionStyle;
     refresh: () => void;
 }) {
+    const t = useT();
     const setInnerShadow = useStore((s) => s.setInnerShadow);
     const { inner } = style.stack;
     if (!style.support.inner) return null;
@@ -39,24 +41,24 @@ export function InnerShadowSection({
         );
 
     return (
-        <PanelSection title="Inner shadow">
+        <PanelSection title={t('appearance.inner', 'Inner shadow')}>
             <LabeledToggle
-                label="Inner shadow"
+                label={t('appearance.inner', 'Inner shadow')}
                 checked={!!inner}
                 onChange={(on) => apply(on ? DEFAULT_INNER_SHADOW : null)}
             />
             {inner && (
                 <>
-                    <Field label="Inner shadow color" inline>
+                    <Field label={t('appearance.innerColor', 'Inner shadow color')} inline>
                         <PaintTargetSwatch
                             id="inner-shadow-color"
-                            label="Inner shadow color"
+                            label={t('appearance.innerColor', 'Inner shadow color')}
                             value={inner.color}
                             onChange={(color) => apply({ ...inner, color })}
                         />
                     </Field>
                     <SliderField
-                        label="Inner shadow opacity"
+                        label={t('appearance.innerOpacity', 'Inner shadow opacity')}
                         min={0}
                         max={100}
                         step={1}
@@ -65,9 +67,9 @@ export function InnerShadowSection({
                         onChange={(v) => apply({ ...inner, opacity: v / 100 }, false)}
                         onCommit={(v) => apply({ ...inner, opacity: v / 100 })}
                     />
-                    {slider('blur', 'Inner shadow blur', 0)}
-                    {slider('offsetX', 'Inner offset X', -100)}
-                    {slider('offsetY', 'Inner offset Y', -100)}
+                    {slider('blur', t('appearance.innerBlur', 'Inner shadow blur'), 0)}
+                    {slider('offsetX', t('appearance.innerX', 'Inner offset X'), -100)}
+                    {slider('offsetY', t('appearance.innerY', 'Inner offset Y'), -100)}
                 </>
             )}
         </PanelSection>

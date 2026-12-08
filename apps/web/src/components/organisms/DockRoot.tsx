@@ -5,6 +5,7 @@ import { TABS_CONFIG } from '../config/tabs.config';
 import { DockPanel } from './DockPanel';
 import { SIDE_PANEL_WIDTH } from './sidebar/sidebar.const';
 import { PanelLayout } from '../templates/PanelLayout';
+import { useT } from '@hooks/useT';
 
 /** Section headings of the phone "More" sheet (hidden on wider screens). */
 const PHONE_HEADING = 'hidden px-4 pt-2 text-xs font-medium text-ink-muted max-sm:block';
@@ -12,6 +13,7 @@ const PHONE_HEADING = 'hidden px-4 pt-2 text-xs font-medium text-ink-muted max-s
 const LEGACY_PANEL_TABS: Record<string, string> = { Pages: 'pages', layers: 'layers' };
 
 export const DockRoot = () => {
+    const t = useT();
     const [tabs, setTabs] = useState<TabConfig[]>([...TABS_CONFIG]);
     // a link from Help can name the tab to open (/draw?tab=export): read once, when the dock mounts
     const [linkedTab] = useState(() => {
@@ -55,7 +57,7 @@ export const DockRoot = () => {
         setTabs(next);
     };
 
-    const activeTab = tabs.find((t) => t.id === active);
+    const activeTab = tabs.find((tab) => tab.id === active);
 
     return (
         // upright phones: tabs and colors are rows in the editor's "More" sheet (BUG-219); `static`
@@ -65,7 +67,7 @@ export const DockRoot = () => {
             <DockPanel open={open} width={width}>
                 {activeTab && (
                     <PanelLayout
-                        title={activeTab.label}
+                        title={t(`dock.tab.${activeTab.id}`, activeTab.label)}
                         icon={activeTab.icon}
                         onClose={() => setOpen(false)}
                         fullSize={activeTab.fullSize}

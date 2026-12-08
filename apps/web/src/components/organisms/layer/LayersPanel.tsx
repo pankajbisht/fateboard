@@ -7,14 +7,6 @@ import { Field } from '@/components/molecules/Field';
 import { EmptyState } from '@/components/molecules/EmptyState';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    AlignCenterHorizontal,
-    AlignCenterVertical,
-    AlignEndHorizontal,
-    AlignEndVertical,
-    AlignHorizontalSpaceBetween,
-    AlignStartHorizontal,
-    AlignStartVertical,
-    AlignVerticalSpaceBetween,
     Box,
     ChevronDown,
     ChevronRight,
@@ -38,15 +30,13 @@ import {
     Ungroup,
 } from 'lucide-react';
 import { useStore } from '@store';
-import type {
-    AlignKey,
-    LayerItem as Layer,
-    ReorderPosition,
-} from '@/store/slices/createLayersSlice';
+import { useT } from '@hooks/useT';
+import type { LayerItem as Layer, ReorderPosition } from '@/store/slices/createLayersSlice';
 import { Input } from '@/components/atoms/Input';
 import { visibleRange } from './visibleRange';
 import { useArrangeCan } from '@/hooks/useArrangeState';
 import { KEYS } from './layerKeys';
+import { ALIGN_TOOLS, BLEND_MODES, layerMenuItems, type MenuItem } from './layerMenu';
 
 /** `Group (Ctrl+G)`, or just the name when the command has no key. */
 const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
@@ -60,42 +50,6 @@ const ROW_HEIGHT = 44;
 const ROW_OVERSCAN = 6;
 /** List height assumed until it has been measured. */
 const INITIAL_LIST_HEIGHT = 600;
-
-const BLEND_MODES: [string, string][] = [
-    ['source-over', 'Normal'],
-    ['multiply', 'Multiply'],
-    ['screen', 'Screen'],
-    ['overlay', 'Overlay'],
-    ['darken', 'Darken'],
-    ['lighten', 'Lighten'],
-    ['color-dodge', 'Color dodge'],
-    ['color-burn', 'Color burn'],
-    ['hard-light', 'Hard light'],
-    ['soft-light', 'Soft light'],
-    ['difference', 'Difference'],
-    ['exclusion', 'Exclusion'],
-];
-
-const ALIGN_TOOLS: { key: AlignKey; label: string; Icon: typeof Copy; min: number }[] = [
-    { key: 'align-left', label: 'Align left', Icon: AlignStartVertical, min: 1 },
-    { key: 'align-hcenter', label: 'Align horizontal centers', Icon: AlignCenterVertical, min: 1 },
-    { key: 'align-right', label: 'Align right', Icon: AlignEndVertical, min: 1 },
-    { key: 'align-top', label: 'Align top', Icon: AlignStartHorizontal, min: 1 },
-    { key: 'align-vcenter', label: 'Align vertical centers', Icon: AlignCenterHorizontal, min: 1 },
-    { key: 'align-bottom', label: 'Align bottom', Icon: AlignEndHorizontal, min: 1 },
-    {
-        key: 'distribute-h',
-        label: 'Distribute horizontally',
-        Icon: AlignHorizontalSpaceBetween,
-        min: 3,
-    },
-    {
-        key: 'distribute-v',
-        label: 'Distribute vertically',
-        Icon: AlignVerticalSpaceBetween,
-        min: 3,
-    },
-];
 
 const TYPE_ICONS: Record<string, typeof Box> = {
     rect: Square,
@@ -134,15 +88,6 @@ function IconButton({
             onClick={onClick}
         />
     );
-}
-
-interface MenuItem {
-    label: string;
-    shortcut?: string;
-    onClick: () => void;
-    disabled?: boolean;
-    danger?: boolean;
-    dividerBefore?: boolean;
 }
 
 function ContextMenu({
@@ -289,6 +234,7 @@ interface RowProps {
 }
 
 const LayerRow = memo(function LayerRow(p: RowProps) {
+    const t = useT();
     const { layer } = p;
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(layer.name);
@@ -361,7 +307,11 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
                 <AtomIconButton
                     size="sm"
                     icon={p.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                    aria-label={p.collapsed ? 'Expand group' : 'Collapse group'}
+                    aria-label={
+                        p.collapsed
+                            ? t('layers.expandGroup', 'Expand group')
+                            : t('layers.collapseGroup', 'Collapse group')
+                    }
                     aria-expanded={!p.collapsed}
                     onClick={(e) => {
                         e.stopPropagation();
@@ -387,7 +337,7 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
                     <Input
                         ref={inputRef}
                         size="sm"
-                        aria-label="Layer name"
+                        aria-label={t('layers.name', 'Layer name')}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onBlur={() => finishEdit(true)}
@@ -409,8 +359,12 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
                 <AtomIconButton
                     size="sm"
                     icon={layer.locked ? <Lock size={14} /> : <LockOpen size={14} />}
-                    aria-label={layer.locked ? 'Unlock layer' : 'Lock layer'}
-                    title={layer.locked ? 'Unlock' : 'Lock'}
+                    aria-label={
+                        layer.locked
+                            ? t('layers.unlockLayer', 'Unlock layer')
+                            : t('layers.lockLayer', 'Lock layer')
+                    }
+                    title={layer.locked ? t('layers.unlock', 'Unlock') : t('layers.lock', 'Lock')}
                     onClick={(e) => {
                         e.stopPropagation();
                         p.onToggleLock();
@@ -426,8 +380,12 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
             <AtomIconButton
                 size="sm"
                 icon={layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                aria-label={layer.visible ? 'Hide layer' : 'Show layer'}
-                title={layer.visible ? 'Hide' : 'Show'}
+                aria-label={
+                    layer.visible
+                        ? t('layers.hideLayer', 'Hide layer')
+                        : t('layers.showLayer', 'Show layer')
+                }
+                title={layer.visible ? t('layers.hide', 'Hide') : t('layers.show', 'Show')}
                 onClick={(e) => {
                     e.stopPropagation();
                     p.onToggleVisible();
@@ -440,6 +398,7 @@ const LayerRow = memo(function LayerRow(p: RowProps) {
 /* ───────────── panel ───────────── */
 
 export default function LayersPanel() {
+    const t = useT();
     const canvas = useStore((s) => s.canvas);
     const layers = useStore((s) => s.layers) as Layer[];
     const selectedIds = useStore((s) => s.selectedLayerIds);
@@ -543,62 +502,6 @@ export default function LayersPanel() {
         setOpacityDraft(null);
     };
 
-    const menuItems = (id: string | number): MenuItem[] => {
-        const layer = layers.find((l) => l.id === id);
-        return [
-            {
-                label: 'Duplicate',
-                shortcut: KEYS.duplicate,
-                onClick: () => store.duplicateLayer(id),
-            },
-            { label: 'Copy', shortcut: KEYS.copy, onClick: store.copy },
-            {
-                label: 'Paste',
-                shortcut: KEYS.paste,
-                onClick: store.paste,
-                disabled: !store.canPaste(),
-            },
-            {
-                label: 'Group',
-                shortcut: KEYS.group,
-                onClick: () => store.groupLayers(),
-                disabled: !can('group'),
-                dividerBefore: true,
-            },
-            {
-                label: 'Ungroup',
-                shortcut: KEYS.ungroup,
-                onClick: store.ungroupSelected,
-                disabled: !can('ungroup'),
-            },
-            {
-                label: 'Bring to front',
-                shortcut: KEYS.toFront,
-                onClick: store.bringToFront,
-                dividerBefore: true,
-            },
-            { label: 'Bring forward', shortcut: KEYS.forward, onClick: store.bringForward },
-            { label: 'Send backward', shortcut: KEYS.backward, onClick: store.sendBackward },
-            { label: 'Send to back', shortcut: KEYS.toBack, onClick: store.sendToBack },
-            {
-                label: layer?.locked ? 'Unlock' : 'Lock',
-                shortcut: layer?.locked ? KEYS.unlock : KEYS.lock,
-                onClick: () => store.toggleLayerLock(id),
-                dividerBefore: true,
-            },
-            { label: layer?.visible ? 'Hide' : 'Show', onClick: () => store.toggleVisibility(id) },
-            { label: 'Show only this layer', onClick: () => store.soloLayer(id) },
-            { label: 'Show all layers', onClick: store.showAllLayers },
-            {
-                label: 'Delete',
-                shortcut: KEYS.delete,
-                onClick: () => store.removeLayer(),
-                danger: true,
-                dividerBefore: true,
-            },
-        ];
-    };
-
     return (
         <aside className="flex h-full w-full min-w-64 flex-col bg-surface text-ink">
             <div className="flex items-center gap-2 px-4 pt-4">
@@ -607,8 +510,8 @@ export default function LayersPanel() {
                     leadingIcon="magnifying-glass"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Find an object"
-                    aria-label="Find an object"
+                    placeholder={t('layers.find', 'Find an object')}
+                    aria-label={t('layers.find', 'Find an object')}
                     className="min-w-0 flex-1"
                 />
                 <Badge>{layers.length}</Badge>
@@ -616,21 +519,21 @@ export default function LayersPanel() {
 
             <div className="flex items-center gap-0.5 px-3 pt-2">
                 <IconButton
-                    label={withKeys('Group', KEYS.group)}
+                    label={withKeys(t('layers.group', 'Group'), KEYS.group)}
                     disabled={!can('group')}
                     onClick={() => store.groupLayers()}
                 >
                     <GroupIcon size={15} />
                 </IconButton>
                 <IconButton
-                    label={withKeys('Ungroup', KEYS.ungroup)}
+                    label={withKeys(t('layers.ungroup', 'Ungroup'), KEYS.ungroup)}
                     disabled={!can('ungroup')}
                     onClick={store.ungroupSelected}
                 >
                     <Ungroup size={15} />
                 </IconButton>
                 <IconButton
-                    label={withKeys('Duplicate', KEYS.duplicate)}
+                    label={withKeys(t('layers.duplicate', 'Duplicate'), KEYS.duplicate)}
                     disabled={!selected.length}
                     onClick={store.duplicate}
                 >
@@ -638,7 +541,9 @@ export default function LayersPanel() {
                 </IconButton>
                 <IconButton
                     label={
-                        allLocked ? withKeys('Unlock', KEYS.unlock) : withKeys('Lock', KEYS.lock)
+                        allLocked
+                            ? withKeys(t('layers.unlock', 'Unlock'), KEYS.unlock)
+                            : withKeys(t('layers.lock', 'Lock'), KEYS.lock)
                     }
                     disabled={!selected.length}
                     onClick={() => store.toggleLayerLock()}
@@ -647,7 +552,7 @@ export default function LayersPanel() {
                 </IconButton>
                 <span className="flex-1" />
                 <IconButton
-                    label={withKeys('Delete', KEYS.delete)}
+                    label={withKeys(t('layers.deleteItem', 'Delete'), KEYS.delete)}
                     disabled={!selected.length || allLocked}
                     onClick={() => store.removeLayer()}
                 >
@@ -656,10 +561,10 @@ export default function LayersPanel() {
             </div>
 
             <div className="flex items-center gap-0.5 border-b border-line px-3 pb-2">
-                {ALIGN_TOOLS.map(({ key, label, Icon, min }) => (
+                {ALIGN_TOOLS.map(({ key, english, Icon, min }) => (
                     <IconButton
                         key={key}
-                        label={label}
+                        label={t(`layers.align.${key}`, english)}
                         disabled={selected.length < min}
                         onClick={() => store.alignObjects(key)}
                     >
@@ -670,19 +575,22 @@ export default function LayersPanel() {
 
             {single && (
                 <div className="flex flex-col gap-3 border-b border-line px-4 py-3">
-                    <Field label="Blend" inline>
+                    <Field label={t('layers.blendLabel', 'Blend')} inline>
                         <div className="w-36">
                             <Select
-                                aria-label="Blend mode"
+                                aria-label={t('layers.blendMode', 'Blend mode')}
                                 size="sm"
                                 value={single.blendMode}
                                 onChange={(v) => store.setLayerBlendMode(single.id, v)}
-                                options={BLEND_MODES.map(([value, label]) => ({ value, label }))}
+                                options={BLEND_MODES.map(([value, english]) => ({
+                                    value,
+                                    label: t(`layers.blend.${value}`, english),
+                                }))}
                             />
                         </div>
                     </Field>
                     <Field
-                        label="Opacity"
+                        label={t('layers.opacity', 'Opacity')}
                         trailing={
                             <span className="font-semibold tabular-nums text-ink">
                                 {opacityDraft ?? Math.round(single.opacity * 100)}%
@@ -690,7 +598,7 @@ export default function LayersPanel() {
                         }
                     >
                         <Slider
-                            aria-label="Layer opacity"
+                            aria-label={t('layers.layerOpacity', 'Layer opacity')}
                             min={0}
                             max={100}
                             value={opacityDraft ?? Math.round(single.opacity * 100)}
@@ -707,7 +615,7 @@ export default function LayersPanel() {
             <div
                 role="listbox"
                 aria-multiselectable
-                aria-label="Layers"
+                aria-label={t('layers.title', 'Layers')}
                 ref={listRef}
                 className="min-h-0 flex-1 overflow-y-auto"
                 onScroll={onListScroll}
@@ -718,11 +626,18 @@ export default function LayersPanel() {
                 {rows.length === 0 ? (
                     <EmptyState
                         icon="layer-group"
-                        title={query ? `No object named “${query}”` : 'No objects yet'}
+                        title={
+                            query
+                                ? t('layers.noMatch', 'No object named “{query}”', { query })
+                                : t('layers.empty', 'No objects yet')
+                        }
                         description={
                             query
                                 ? undefined
-                                : 'Add a shape, text or image and it will appear here.'
+                                : t(
+                                      'layers.emptyHint',
+                                      'Add a shape, text or image and it will appear here.',
+                                  )
                         }
                     />
                 ) : (
@@ -781,7 +696,7 @@ export default function LayersPanel() {
                 <ContextMenu
                     x={menu.x}
                     y={menu.y}
-                    items={menuItems(menu.id)}
+                    items={layerMenuItems(menu.id, { t, layers, store, can })}
                     onClose={() => setMenu(null)}
                 />
             )}
