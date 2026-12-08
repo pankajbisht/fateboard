@@ -1,0 +1,166 @@
+# Desktop release builds (apps/web/docs/DESKTOP.md §9, D5), the part that needs no certificates: installers for
+# Windows, macOS and Linux, SHA256SUMS, releases.json, an SBOM and build provenance, kept as a workflow artifact.
+# NOTHING is signed or published here. Signing and the GitHub Release come with the certificates, behind the
+# protected "release" environment.
+#
+#   tag v<version> ─▶ Check ─▶ Web bundle ─▶ Installers (windows, macos, linux) ─▶ Checksums, SBOM, provenance
+#
+# Also runs (without provenance) on a pull request that changes how installers are made, and by hand.
+name: Desktop release
+
+on:
+    push:
+        tags: ['v*']
+    pull_request:
+        branches: [main]
+        paths:
+            - .github/workflows/desktop-release.yml
+            - apps/desktop/electron-builder.yml
+            - apps/desktop/scripts/release-manifest.mjs
+            - apps/desktop/build/**
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    check:
+        name: Check
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: The tag names the package version
+              if: github.ref_type == 'tag'
+              run: |
+                  version="$(node -p "require('./apps/desktop/package.json').version")"
+                  if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+                      echo "::error::tag $GITHUB_REF_NAME does not match apps/desktop version $version"
+                      exit 1
+                  fi
+            - uses: ./.github/actions/setup-node-deps
+              with:
+                  filter: fateboard-desktop
+            - name: Lint, type-check, format, unit tests + coverage thresholds
+              working-directory: apps/desktop
+              run: pnpm run check
+            - name: Dependency audit (fails on high / critical)
+              working-directory: apps/desktop
+              run: pnpm run audit
+
+    web-bundle:
+        name: Web bundle
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-node-deps
+              with:
+                  filter: fateboard...
+            - name: Build web app
+              working-directory: apps/web
+              run: pnpm run build
+              env:
+                  VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: web-dist-for-release
+                  path: apps/web/dist
+                  retention-days: 3
+
+    installers:
+        name: Installers (${{ matrix.name }})
+        needs: [check, web-bundle]
+        strategy:
+            matrix:
+                include:
+                    - { name: windows, os: windows-latest }
+                    - { name: macos, os: macos-latest }
+                    # the oldest supported glibc (DESKTOP.md §11)
+                    - { name: linux, os: ubuntu-22.04 }
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-node-deps
+              with:
+                  filter: fateboard-desktop
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: web-dist-for-release
+                  path: web-dist
+            - name: Copy web build and bundle main process
+              working-directory: apps/desktop
+              shell: bash
+              run: pnpm run web:copy && pnpm run build
+              env:
+                  FATEBOARD_WEB_DIST: ${{ github.workspace }}/web-dist
+            - name: Install rpmbuild (Linux)
+              if: runner.os == 'Linux'
+              run: sudo apt-get update && sudo apt-get install -y rpm
+            - name: Package installers (unsigned)
+              working-directory: apps/desktop
+              shell: bash
+              run: pnpm exec electron-builder --publish never
+              env:
+                  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+            # Same sandbox allowance as Desktop CI.
+            - name: Packaged app smoke (fuses, starts, refuses debugging)
+              working-directory: apps/desktop
+              shell: bash
+              run: |
+                  if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a pnpm run smoke:packaged; else pnpm run smoke:packaged; fi
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: installers-${{ matrix.name }}
+                  path: |
+                      apps/desktop/release/*.exe
+                      apps/desktop/release/*.msi
+                      apps/desktop/release/*.dmg
+                      apps/desktop/release/*.zip
+                      apps/desktop/release/*.AppImage
+                      apps/desktop/release/*.deb
+                      apps/desktop/release/*.rpm
+                  if-no-files-found: error
+                  compression-level: 0
+                  retention-days: 3
+
+    manifest:
+        name: Checksums, SBOM, provenance
+        needs: installers
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+            id-token: write
+            attestations: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-node-deps
+              with:
+                  filter: fateboard...
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: installers-*
+                  path: out
+                  merge-multiple: true
+            - name: SHA256SUMS and releases.json
+              run: node apps/desktop/scripts/release-manifest.mjs out "$GITHUB_REPOSITORY"
+            # both packages: the app ships the web build inside Electron
+            - name: SBOM (CycloneDX)
+              run: pnpm sbom --sbom-format cyclonedx --filter fateboard-desktop --filter fateboard --out out/sbom.cdx.json
+            - name: Build provenance
+              if: github.event_name != 'pull_request'
+              uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+              with:
+                  subject-checksums: out/SHA256SUMS
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: fateboard-desktop-unsigned
+                  path: out
+                  compression-level: 0
+                  retention-days: 14

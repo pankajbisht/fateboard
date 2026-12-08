@@ -21,6 +21,16 @@ describe('packaging config', () => {
         expect(yml).toMatch(/^asar: true$/m);
     });
 
+    it('asks macOS for the fewest hardened runtime exceptions', () => {
+        expect(yml).toContain('entitlements: build/entitlements.mac.plist');
+        expect(yml).toContain('entitlementsInherit: build/entitlements.mac.plist');
+        const keys = [...read('build/entitlements.mac.plist').matchAll(/<key>(.*?)<\/key>/g)];
+        expect(keys.map((k) => k[1])).toEqual([
+            'com.apple.security.cs.allow-jit',
+            'com.apple.security.device.audio-input',
+        ]);
+    });
+
     it('ships no source maps and no web source', () => {
         expect(yml).toContain("'!dist/**/*.map'");
         expect(yml).not.toMatch(/src\//);

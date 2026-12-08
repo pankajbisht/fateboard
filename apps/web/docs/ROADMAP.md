@@ -281,7 +281,7 @@ Owner (2026-12-05): "execute the plan", in this order. Status: ✅ done · ⏳ i
 | 4   | Medium bugs BUG-159, BUG-160, BUG-238, BUG-288 + a `fate-perf` pass on the editor route (+66 KB gzip, `store` chunk 208 KB) | ✅ 2026-12-05 / 12-08 (BUG-238: iPad check left; editor route weight: PERFORMANCE_AUDIT P13) |
 | 5   | Minor bugs by area: animation (183, 184, 248–251, 284, 302–304, 314; re-check after 9a–d), perf (149, 150, 164, 226, 232, 233, 239), pages / layers / export (231, 235, 236, 237, 240, 242, 245), phones / touch (217, 218, 229, 241, 274, 312), canvas tools (193–195, 198, 203, 207, 223, 225, 230, 244, 278, 293, 315), characters / props (273, 276, 301), tests / a11y / docs / SEO (197, 199, 201, 205, 210, 277, 297, 313) | ⏳ mostly done 2026-12-07 / 12-08; left: BUG-239 (undo and files), 273, 301, 319, and device checks (see BUGS.md) |
 | 6   | i18n (task 17 above): measure what is left, then panel by panel with `i18nCoverage.test.ts` widened each time | ⬜ |
-| 7   | Desktop without certificates: D4 security review; D7 download page + the unsigned parts of D5 (CI matrix, checksums, SBOM) | ⏳ D4 fixes 2026-12-08 (DESKTOP.md §5.6); D5, D7 not started |
+| 7   | Desktop without certificates: D4 security review; D7 download page + the unsigned parts of D5 (CI matrix, checksums, SBOM) | ⏳ D4 fixes 2026-12-08 (DESKTOP.md §5.6); D5 unsigned part 2026-12-08; D7 not started |
 
 Blocked on the owner: signing certificates (D5 signing, D6 auto-update, D8), the backend (gap 12, in-app AI),
 browser extension, mobile apps, smudge / paint mixing (raster layer type). BUG-305 waits on electron-builder + tar 8.

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened runtime exceptions of the signed macOS app (DESKTOP.md §5.2): keep this the smallest set. -->
+<plist version="1.0">
+<dict>
+    <!-- V8 compiles JavaScript at run time -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <!-- the microphone track and sound-reactive symmetry -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+</dict>
+</plist>
